@@ -1,0 +1,880 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  BadgeCheck,
+  Building2,
+  CheckCircle2,
+  Pencil,
+  Plus,
+  Search,
+  Shield,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+  Users,
+  X,
+} from "lucide-react";
+import { useAppContext } from "@/components/LanguageProvider";
+import { clientApiFetch } from "@/lib/api";
+import type {
+  AdminOverview,
+  AdminUserStats,
+  FieldVerificationTask,
+  UserRole,
+} from "@/lib/types";
+
+type RoleTab = "all" | UserRole;
+
+const ROLE_LABELS: Record<UserRole, string> = {
+  tenant: "Tenant",
+  landlord: "Owner",
+  field_agent: "Field Assistant",
+  admin: "Admin",
+};
+
+const ROLE_BADGE_CLASS: Record<UserRole, string> = {
+  tenant: "bg-sky-50 text-sky-700 ring-1 ring-sky-200",
+  landlord: "bg-saffron-50 text-saffron-700 ring-1 ring-saffron-200",
+  field_agent: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+  admin: "bg-brand-50 text-brand-700 ring-1 ring-brand-200",
+};
+
+export default function AdminDashboardPage() {
+  const { user } = useAppContext();
+
+  const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [users, setUsers] = useState<AdminUserStats[]>([]);
+  const [verifications, setVerifications] = useState<FieldVerificationTask[]>([]);
+  const [activeSection, setActiveSection] = useState<"users" | "verifications">(
+    "users"
+  );
+  const [roleTab, setRoleTab] = useState<RoleTab>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Create user modal state
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newRole, setNewRole] = useState<UserRole>("field_agent");
+  const [newVerified, setNewVerified] = useState(true);
+
+  // Edit user modal state
+  const [editingUser, setEditingUser] = useState<AdminUserStats | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editRole, setEditRole] = useState<UserRole>("tenant");
+  const [editVerified, setEditVerified] = useState(true);
+  const [editPassword, setEditPassword] = useState("");
+
+  const loadAdminData = useCallback(async () => {
+    if (!user || user.role !== "admin") return;
+    setLoading(true);
+    try {
+      const [overviewRes, usersRes, verRes] = await Promise.all([
+        clientApiFetch<AdminOverview>("/api/v1/admin/overview"),
+        clientApiFetch<AdminUserStats[]>("/api/v1/admin/users"),
+        clientApiFetch<FieldVerificationTask[]>("/api/v1/admin/verifications"),
+      ]);
+      setOverview(overviewRes);
+      setUsers(usersRes);
+      setVerifications(verRes);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load admin console."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    loadAdminData();
+  }, [loadAdminData]);
+
+  const openEditUser = (u: AdminUserStats) => {
+    setEditingUser(u);
+    setEditName(u.name);
+    setEditEmail(u.email || "");
+    setEditRole(u.role);
+    setEditVerified(u.is_phone_verified);
+    setEditPassword("");
+    setError(null);
+  };
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setFeedback(null);
+    try {
+      const created = await clientApiFetch<AdminUserStats>(
+        "/api/v1/admin/users",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            name: newName,
+            phone: newPhone,
+            email: newEmail.trim() || null,
+            password: newPassword,
+            role: newRole,
+            is_phone_verified: newVerified,
+          }),
+        }
+      );
+      setFeedback(
+        `Created ${ROLE_LABELS[created.role]} account for ${created.name} (${created.phone}).`
+      );
+      setShowCreateModal(false);
+      setNewName("");
+      setNewPhone("");
+      setNewEmail("");
+      setNewPassword("");
+      setNewRole("field_agent");
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create user.");
+    }
+  };
+
+  const handleSaveUserEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    setError(null);
+    setFeedback(null);
+    try {
+      const payload: Record<string, unknown> = {
+        name: editName.trim(),
+        email: editEmail.trim() || null,
+        role: editRole,
+        is_phone_verified: editVerified,
+      };
+      if (editPassword.trim()) {
+        payload.new_password = editPassword.trim();
+      }
+      const updated = await clientApiFetch<AdminUserStats>(
+        `/api/v1/admin/users/${editingUser.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        }
+      );
+      setEditingUser(null);
+      setFeedback(`Updated user "${updated.name}".`);
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update user.");
+    }
+  };
+
+  const handleQuickRoleChange = async (target: AdminUserStats, role: UserRole) => {
+    setError(null);
+    setFeedback(null);
+    try {
+      await clientApiFetch(`/api/v1/admin/users/${target.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ role }),
+      });
+      setFeedback(`Changed ${target.name} to ${ROLE_LABELS[role]}.`);
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Role update failed.");
+    }
+  };
+
+  const handleTogglePhoneVerified = async (target: AdminUserStats) => {
+    setError(null);
+    setFeedback(null);
+    try {
+      await clientApiFetch(`/api/v1/admin/users/${target.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_phone_verified: !target.is_phone_verified }),
+      });
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update status.");
+    }
+  };
+
+  const handleDeleteUser = async (target: AdminUserStats) => {
+    if (
+      !window.confirm(
+        `Delete ${target.name} (${target.phone})? This will also remove any properties or inquiries linked to this account.`
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    setFeedback(null);
+    try {
+      await clientApiFetch(`/api/v1/admin/users/${target.id}`, {
+        method: "DELETE",
+      });
+      setFeedback(`Deleted user ${target.name}.`);
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete user.");
+    }
+  };
+
+  const handleAssignAgent = async (
+    verificationId: string,
+    agentId: string
+  ) => {
+    if (!agentId) return;
+    setError(null);
+    setFeedback(null);
+    try {
+      await clientApiFetch(`/api/v1/admin/verifications/${verificationId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: "Assigned",
+          assigned_agent_id: agentId,
+        }),
+      });
+      setFeedback("Assigned field assistant to verification visit.");
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Assignment failed.");
+    }
+  };
+
+  const handleVerificationDecision = async (
+    verificationId: string,
+    status: "Verified" | "Rejected"
+  ) => {
+    setError(null);
+    setFeedback(null);
+    try {
+      await clientApiFetch(`/api/v1/admin/verifications/${verificationId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status,
+          visit_notes: `Marked ${status} by Bala Tech Admin.`,
+        }),
+      });
+      setFeedback(`Verification updated to ${status}.`);
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Update failed.");
+    }
+  };
+
+  if (!user || user.role !== "admin") {
+    return (
+      <div className="mx-auto max-w-lg rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-card">
+        <Shield className="mx-auto h-10 w-10 text-brand-700" />
+        <h1 className="mt-3 text-xl font-extrabold text-slate-900">
+          Admin Console Restricted
+        </h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Sign in as a Bala Tech Admin to manage Field Assistants, Property
+          Owners, and Tenants.
+        </p>
+        <Link
+          href="/login"
+          className="mt-5 inline-flex rounded-full bg-brand-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-600"
+        >
+          Go to Login
+        </Link>
+      </div>
+    );
+  }
+
+  const fieldAssistants = users.filter((u) => u.role === "field_agent");
+  const filteredUsers = users.filter((u) => {
+    if (roleTab !== "all" && u.role !== roleTab) return false;
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      u.name.toLowerCase().includes(q) ||
+      u.phone.toLowerCase().includes(q) ||
+      (u.email || "").toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <div className="space-y-8">
+      {/* Header Banner */}
+      <div className="rounded-3xl bg-gradient-to-r from-slate-950 via-brand-900 to-brand-700 p-6 text-white shadow-xl sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-saffron-400">
+              Bala Tech IT Solution • Super Admin
+            </p>
+            <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">
+              Admin Users &amp; Operations Dashboard
+            </h1>
+            <p className="mt-1 text-sm text-brand-100">
+              Manage Field Assistants, Property Owners, Tenants, and Assisted
+              Field Verifications across Rayachoti.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setNewRole("field_agent");
+                setShowCreateModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-saffron-500 px-4 py-2 text-xs font-extrabold text-slate-950 shadow transition hover:bg-saffron-400"
+            >
+              <Plus className="h-4 w-4" />
+              Add Field Assistant / User
+            </button>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20"
+            >
+              <Building2 className="h-3.5 w-3.5" />
+              Edit Properties
+            </Link>
+          </div>
+        </div>
+
+        {/* KPI Strip */}
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur">
+            <p className="text-[11px] text-brand-100">Total Users</p>
+            <p className="mt-1 text-2xl font-extrabold">
+              {overview?.total_users ?? users.length}
+            </p>
+          </div>
+          <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur">
+            <p className="text-[11px] text-emerald-200">Field Assistants</p>
+            <p className="mt-1 text-2xl font-extrabold text-emerald-300">
+              {overview?.field_agents_count ?? fieldAssistants.length}
+            </p>
+          </div>
+          <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur">
+            <p className="text-[11px] text-saffron-100">Property Owners</p>
+            <p className="mt-1 text-2xl font-extrabold text-saffron-400">
+              {overview?.landlords_count ?? 0}
+            </p>
+          </div>
+          <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur">
+            <p className="text-[11px] text-sky-100">Tenants</p>
+            <p className="mt-1 text-2xl font-extrabold text-sky-300">
+              {overview?.tenants_count ?? 0}
+            </p>
+          </div>
+          <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur">
+            <p className="text-[11px] text-brand-100">Total Properties</p>
+            <p className="mt-1 text-2xl font-extrabold">
+              {overview?.total_properties ?? 0}
+            </p>
+          </div>
+          <div className="rounded-2xl bg-white/10 p-3.5 backdrop-blur">
+            <p className="text-[11px] text-amber-100">Pending Visits</p>
+            <p className="mt-1 text-2xl font-extrabold text-amber-300">
+              {overview?.pending_verifications ?? 0}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {feedback && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
+          {feedback}
+        </div>
+      )}
+      {error && (
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700">
+          {error}
+        </div>
+      )}
+
+      {/* Primary Section Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-full border border-stone-200 bg-white p-1 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setActiveSection("users")}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+              activeSection === "users"
+                ? "bg-brand-700 text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            Manage Users ({users.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSection("verifications")}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+              activeSection === "verifications"
+                ? "bg-emerald-600 text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Assign Field Assistants ({verifications.length})
+          </button>
+        </div>
+      </div>
+
+      {activeSection === "users" ? (
+        <section className="space-y-4">
+          {/* Role Filter Pills + Search */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: "all", label: "All Users" },
+                  { id: "field_agent", label: "Field Assistants" },
+                  { id: "landlord", label: "Owners" },
+                  { id: "tenant", label: "Tenants" },
+                  { id: "admin", label: "Admins" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setRoleTab(tab.id)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    roleTab === tab.id
+                      ? "bg-slate-900 text-white"
+                      : "bg-stone-100 text-slate-600 hover:bg-stone-200"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name, phone, email..."
+                className="w-full rounded-full border border-stone-200 bg-stone-50/70 py-2 pl-9 pr-3 text-xs focus:border-brand-600 focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="h-40 animate-pulse rounded-3xl bg-stone-200" />
+          ) : filteredUsers.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
+              No users match this role or search filter.
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {filteredUsers.map((u) => {
+                const isSelf = u.id === user.id;
+                return (
+                  <div
+                    key={u.id}
+                    className="flex flex-col justify-between rounded-3xl border border-stone-200 bg-white p-5 shadow-card"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-base font-extrabold text-brand-700">
+                            {u.name.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <h3 className="text-base font-extrabold text-slate-900">
+                              {u.name}{" "}
+                              {isSelf && (
+                                <span className="ml-1 text-[11px] font-semibold text-brand-600">
+                                  (You)
+                                </span>
+                              )}
+                            </h3>
+                            <p className="text-xs font-medium text-slate-500">
+                              {u.phone}
+                              {u.email ? ` • ${u.email}` : ""}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                            ROLE_BADGE_CLASS[u.role]
+                          }`}
+                        >
+                          {ROLE_LABELS[u.role]}
+                        </span>
+                      </div>
+
+                      {/* Role-specific stats */}
+                      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePhoneVerified(u)}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold transition ${
+                            u.is_phone_verified
+                              ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                              : "bg-stone-100 text-slate-600 hover:bg-stone-200"
+                          }`}
+                          title="Click to toggle phone verification"
+                        >
+                          <UserCheck className="h-3.5 w-3.5" />
+                          {u.is_phone_verified
+                            ? "Phone Verified"
+                            : "Unverified Phone"}
+                        </button>
+
+                        {u.role === "landlord" && (
+                          <span className="rounded-full bg-stone-100 px-2.5 py-1 font-semibold text-slate-700">
+                            {u.property_count} Listings
+                          </span>
+                        )}
+                        {u.role === "tenant" && (
+                          <span className="rounded-full bg-stone-100 px-2.5 py-1 font-semibold text-slate-700">
+                            {u.inquiry_count} Inquiries
+                          </span>
+                        )}
+                        {u.role === "field_agent" && (
+                          <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800">
+                            {u.assigned_verification_count} Assigned Visits
+                          </span>
+                        )}
+                        <span className="rounded-full bg-stone-100 px-2.5 py-1 font-medium text-slate-500">
+                          Lang: {u.preferred_lang.toUpperCase()}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3.5">
+                      <div className="flex items-center gap-2">
+                        <label className="text-[11px] font-bold text-slate-500">
+                          Role:
+                        </label>
+                        <select
+                          value={u.role}
+                          disabled={isSelf}
+                          onChange={(e) =>
+                            handleQuickRoleChange(u, e.target.value as UserRole)
+                          }
+                          className="rounded-full border border-stone-200 bg-canvas px-3 py-1 text-xs font-semibold text-slate-800 disabled:opacity-60"
+                        >
+                          <option value="tenant">Tenant</option>
+                          <option value="landlord">Owner (Landlord)</option>
+                          <option value="field_agent">Field Assistant</option>
+                          <option value="admin">Admin</option>
+                        </select>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditUser(u)}
+                          className="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-canvas px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-brand-50 hover:text-brand-700"
+                        >
+                          <Pencil className="h-3 w-3" /> Edit
+                        </button>
+                        {!isSelf && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteUser(u)}
+                            className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3 w-3" /> Delete
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : (
+        <section className="space-y-4">
+          {verifications.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
+              No Assisted Field Plan verification tasks right now.
+            </div>
+          ) : (
+            verifications.map((task) => (
+              <div
+                key={task.id}
+                className="rounded-3xl border border-stone-200 bg-white p-6 shadow-card"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-bold ${
+                          task.status === "Verified"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : task.status === "Rejected"
+                              ? "bg-red-50 text-red-700"
+                              : "bg-saffron-100 text-saffron-700"
+                        }`}
+                      >
+                        {task.status}
+                      </span>
+                      {task.assigned_agent_name && (
+                        <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
+                          Assigned: {task.assigned_agent_name}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-2 text-base font-extrabold text-slate-900">
+                      {task.property_title || `Property ${task.property_id}`}
+                    </h3>
+                    <p className="text-xs font-medium text-slate-500">
+                      {task.property_neighborhood || "Rayachoti"} • Requested{" "}
+                      {new Date(task.created_at).toLocaleDateString("en-IN")}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={task.assigned_agent_id || ""}
+                      onChange={(e) =>
+                        handleAssignAgent(task.id, e.target.value)
+                      }
+                      className="rounded-full border border-stone-200 bg-canvas px-3.5 py-2 text-xs font-bold text-slate-800"
+                    >
+                      <option value="">Assign Field Assistant...</option>
+                      {fieldAssistants.map((agent) => (
+                        <option key={agent.id} value={agent.id}>
+                          {agent.name} ({agent.phone})
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleVerificationDecision(task.id, "Verified")
+                      }
+                      className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Verify
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </section>
+      )}
+
+      {/* Create User Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+              <h2 className="text-lg font-extrabold text-slate-900">
+                Add New Platform User
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="rounded-full p-1.5 text-slate-500 hover:bg-stone-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateUser} className="mt-4 space-y-4">
+              <div>
+                <label className="text-xs font-bold text-slate-700">Role</label>
+                <select
+                  value={newRole}
+                  onChange={(e) => setNewRole(e.target.value as UserRole)}
+                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm font-semibold"
+                >
+                  <option value="field_agent">Field Assistant</option>
+                  <option value="landlord">Property Owner (Landlord)</option>
+                  <option value="tenant">Tenant</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="e.g. Mahesh Field Executive"
+                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700">
+                  10-Digit Mobile Number
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={newPhone}
+                  onChange={(e) => setNewPhone(e.target.value)}
+                  placeholder="9848055111"
+                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700">
+                  Email (Optional)
+                </label>
+                <input
+                  type="email"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="assistant@balatech.in"
+                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700">
+                  Temporary Password (min 6 chars)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={newVerified}
+                  onChange={(e) => setNewVerified(e.target.checked)}
+                />
+                Mark mobile number as verified
+              </label>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="rounded-full border border-stone-200 px-4 py-2 text-xs font-bold text-slate-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-full bg-brand-700 px-5 py-2 text-xs font-bold text-white hover:bg-brand-600"
+                >
+                  Create Account
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit User Modal */}
+      {editingUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900">
+                  Edit User Account
+                </h2>
+                <p className="text-xs text-slate-500">{editingUser.phone}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                className="rounded-full p-1.5 text-slate-500 hover:bg-stone-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveUserEdit} className="mt-4 space-y-4">
+              <div>
+                <label className="text-xs font-bold text-slate-700">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700">
+                  Email (Optional)
+                </label>
+                <input
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700">Role</label>
+                <select
+                  value={editRole}
+                  disabled={editingUser.id === user.id}
+                  onChange={(e) => setEditRole(e.target.value as UserRole)}
+                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm font-semibold disabled:opacity-60"
+                >
+                  <option value="tenant">Tenant</option>
+                  <option value="landlord">Owner (Landlord)</option>
+                  <option value="field_agent">Field Assistant</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700">
+                  Reset Password (Leave blank to keep existing)
+                </label>
+                <input
+                  type="password"
+                  minLength={6}
+                  value={editPassword}
+                  onChange={(e) => setEditPassword(e.target.value)}
+                  placeholder="Optional new password"
+                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={editVerified}
+                  onChange={(e) => setEditVerified(e.target.checked)}
+                />
+                <BadgeCheck className="h-4 w-4 text-emerald-600" />
+                Phone Verified
+              </label>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingUser(null)}
+                  className="rounded-full border border-stone-200 px-4 py-2 text-xs font-bold text-slate-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-full bg-brand-700 px-5 py-2 text-xs font-bold text-white hover:bg-brand-600"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,333 @@
+"""Property CRUD, priority search query builder, and lead tracking services."""
+
+from datetime import datetime, timezone
+import math
+import re
+import urllib.parse
+import uuid
+
+from fastapi import HTTPException, status
+from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.config import settings
+from app.models.inquiry import PropertyInquiry
+from app.models.property import (
+    BHKType,
+    FurnishingType,
+    PlanTier,
+    Property,
+    TargetTenant,
+)
+from app.models.user import User, UserRole
+from app.schemas.property import (
+    ContactRevealRequest,
+    ContactRevealResponse,
+    OwnerPropertyStatsResponse,
+    PropertyCreate,
+    PropertyDetailResponse,
+    PropertyListResponse,
+    PropertySortBy,
+    PropertySummary,
+    PropertyUpdate,
+)
+
+SLUG_CLEAN_RE = re.compile(r"[^a-z0-9]+")
+
+
+def build_property_slug(title: str, neighborhood: str) -> str:
+    """Create a URL-safe, collision-resistant SEO slug."""
+    base = f"{title}-{neighborhood}".lower()
+    cleaned = SLUG_CLEAN_RE.sub("-", base).strip("-")[:180]
+    suffix = uuid.uuid4().hex[:6]
+    return f"{cleaned or 'rayachoti-rental'}-{suffix}"
+
+
+def _priority_rank_expr(now: datetime):
+    """Order active Assisted > active Boost > Free (or expired paid plans)."""
+    is_paid_active = or_(
+        Property.plan_expires_at.is_(None),
+        Property.plan_expires_at > now,
+    )
+    return case(
+        (and_(Property.plan_tier == PlanTier.ASSISTED, is_paid_active), 1),
+        (and_(Property.plan_tier == PlanTier.BOOST, is_paid_active), 2),
+        else_=3,
+    )
+
+
+async def create_property(
+    owner: User, payload: PropertyCreate, db: AsyncSession
+) -> Property:
+    """Create a new property listing while enforcing free-tier anti-spam quota."""
+    if owner.role not in {UserRole.LANDLORD, UserRole.ADMIN}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only landlords or admins can publish property listings.",
+        )
+
+    if owner.role != UserRole.ADMIN:
+        active_free_count_stmt = select(func.count(Property.id)).where(
+            Property.owner_id == owner.id,
+            Property.is_active.is_(True),
+            Property.plan_tier == PlanTier.FREE,
+        )
+        active_free_count = (await db.execute(active_free_count_stmt)).scalar_one()
+        if active_free_count >= settings.FREE_PLAN_MAX_ACTIVE_LISTINGS:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=(
+                    f"Free tier allows up to {settings.FREE_PLAN_MAX_ACTIVE_LISTINGS} "
+                    "active listing per phone number. Upgrade an existing listing or "
+                    "deactivate an older Free listing."
+                ),
+            )
+
+    prop = Property(
+        owner_id=owner.id,
+        slug=build_property_slug(payload.title, payload.neighborhood),
+        title=payload.title.strip(),
+        description=payload.description.strip() if payload.description else None,
+        rent_amount=payload.rent_amount,
+        security_deposit=payload.security_deposit,
+        bhk_type=payload.bhk_type,
+        target_tenant=payload.target_tenant,
+        furnishing=payload.furnishing,
+        neighborhood=payload.neighborhood.strip(),
+        landmark=payload.landmark.strip() if payload.landmark else None,
+        full_address=payload.full_address.strip(),
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        images=payload.images,
+        video_url=payload.video_url,
+        amenities=payload.amenities,
+        plan_tier=PlanTier.FREE,
+        is_verified=False,
+        is_active=True,
+    )
+    db.add(prop)
+    await db.commit()
+
+    stmt = (
+        select(Property)
+        .options(selectinload(Property.owner))
+        .where(Property.id == prop.id)
+    )
+    return (await db.execute(stmt)).scalar_one()
+
+
+async def search_properties(
+    db: AsyncSession,
+    *,
+    neighborhoods: list[str] | None = None,
+    bhk_types: list[BHKType] | None = None,
+    target_tenant: TargetTenant | None = None,
+    furnishing: FurnishingType | None = None,
+    min_rent: int | None = None,
+    max_rent: int | None = None,
+    verified_only: bool = False,
+    plan_tier: PlanTier | None = None,
+    q: str | None = None,
+    sort_by: PropertySortBy = "recommended",
+    page: int = 1,
+    page_size: int = 12,
+) -> PropertyListResponse:
+    """Execute optimized async multi-filter search with paid-plan priority ranking."""
+    conditions = [Property.is_active.is_(True)]
+
+    if neighborhoods:
+        normalized = [n.strip().lower() for n in neighborhoods if n.strip()]
+        if normalized:
+            conditions.append(func.lower(Property.neighborhood).in_(normalized))
+
+    if bhk_types:
+        conditions.append(Property.bhk_type.in_(bhk_types))
+
+    if target_tenant is not None and target_tenant != TargetTenant.ANY:
+        conditions.append(
+            Property.target_tenant.in_([target_tenant, TargetTenant.ANY])
+        )
+
+    if furnishing is not None:
+        conditions.append(Property.furnishing == furnishing)
+
+    if min_rent is not None:
+        conditions.append(Property.rent_amount >= min_rent)
+
+    if max_rent is not None:
+        conditions.append(Property.rent_amount <= max_rent)
+
+    if verified_only:
+        conditions.append(Property.is_verified.is_(True))
+
+    if plan_tier is not None:
+        conditions.append(Property.plan_tier == plan_tier)
+
+    if q and q.strip():
+        pattern = f"%{q.strip()}%"
+        conditions.append(
+            or_(
+                Property.title.ilike(pattern),
+                Property.neighborhood.ilike(pattern),
+                Property.landmark.ilike(pattern),
+                Property.description.ilike(pattern),
+            )
+        )
+
+    total_stmt = select(func.count(Property.id)).where(*conditions)
+    total = (await db.execute(total_stmt)).scalar_one()
+
+    now = datetime.now(timezone.utc)
+    priority_expr = _priority_rank_expr(now)
+
+    order_clauses = {
+        "recommended": (
+            priority_expr.asc(),
+            Property.is_verified.desc(),
+            Property.created_at.desc(),
+        ),
+        "rent_asc": (Property.rent_amount.asc(), priority_expr.asc()),
+        "rent_desc": (Property.rent_amount.desc(), priority_expr.asc()),
+        "newest": (Property.created_at.desc(),),
+    }[sort_by]
+
+    offset = (page - 1) * page_size
+    data_stmt = (
+        select(Property)
+        .options(selectinload(Property.owner))
+        .where(*conditions)
+        .order_by(*order_clauses)
+        .offset(offset)
+        .limit(page_size)
+    )
+    items = list((await db.execute(data_stmt)).scalars().all())
+    total_pages = math.ceil(total / page_size) if total > 0 else 0
+
+    return PropertyListResponse(
+        items=[PropertySummary.model_validate(item) for item in items],
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
+
+
+async def get_property_by_slug_or_id(
+    slug_or_id: str, db: AsyncSession, *, increment_views: bool = True
+) -> Property:
+    """Fetch an active property by UUID or SEO slug and optionally increment views."""
+    stmt = select(Property).options(selectinload(Property.owner))
+    try:
+        prop_uuid = uuid.UUID(slug_or_id)
+        stmt = stmt.where(Property.id == prop_uuid)
+    except ValueError:
+        stmt = stmt.where(Property.slug == slug_or_id)
+
+    prop = (await db.execute(stmt)).scalar_one_or_none()
+    if prop is None or not prop.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Property listing not found.",
+        )
+
+    if increment_views:
+        prop.view_count += 1
+        await db.commit()
+        await db.refresh(prop)
+        prop = (await db.execute(stmt)).scalar_one()
+
+    return prop
+
+
+async def update_property(
+    property_id: uuid.UUID,
+    payload: PropertyUpdate,
+    actor: User,
+    db: AsyncSession,
+) -> Property:
+    """Update a property owned by actor (or any property for admins)."""
+    stmt = (
+        select(Property)
+        .options(selectinload(Property.owner))
+        .where(Property.id == property_id)
+    )
+    prop = (await db.execute(stmt)).scalar_one_or_none()
+    if prop is None:
+        raise HTTPException(status_code=404, detail="Property listing not found.")
+    if prop.owner_id != actor.id and actor.role != UserRole.ADMIN:
+        raise HTTPException(status_code=403, detail="Not authorized to modify this listing.")
+
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        setattr(prop, field, value)
+
+    await db.commit()
+    return (await db.execute(stmt)).scalar_one()
+
+
+async def list_owner_properties(
+    owner: User, db: AsyncSession
+) -> list[OwnerPropertyStatsResponse]:
+    """List properties for landlord (or all properties for admin) with inquiry counts."""
+    stmt = (
+        select(
+            Property,
+            func.count(PropertyInquiry.id).label("inquiry_count"),
+        )
+        .options(selectinload(Property.owner))
+        .outerjoin(PropertyInquiry, PropertyInquiry.property_id == Property.id)
+        .group_by(Property.id)
+        .order_by(Property.created_at.desc())
+    )
+    if owner.role != UserRole.ADMIN:
+        stmt = stmt.where(Property.owner_id == owner.id)
+
+    rows = (await db.execute(stmt)).all()
+    results: list[OwnerPropertyStatsResponse] = []
+    for prop, inquiry_count in rows:
+        detail = PropertyDetailResponse.model_validate(prop).model_dump()
+        detail["inquiry_count"] = int(inquiry_count or 0)
+        results.append(OwnerPropertyStatsResponse(**detail))
+    return results
+
+
+async def reveal_property_contact(
+    property_id: uuid.UUID,
+    tenant: User,
+    payload: ContactRevealRequest,
+    db: AsyncSession,
+) -> ContactRevealResponse:
+    """Log tenant inquiry and reveal owner phone + WhatsApp deep link."""
+    stmt = (
+        select(Property)
+        .options(selectinload(Property.owner))
+        .where(Property.id == property_id, Property.is_active.is_(True))
+    )
+    prop = (await db.execute(stmt)).scalar_one_or_none()
+    if prop is None:
+        raise HTTPException(status_code=404, detail="Active property listing not found.")
+
+    inquiry = PropertyInquiry(
+        property_id=prop.id,
+        tenant_id=tenant.id,
+        inquiry_type=payload.inquiry_type,
+        message=payload.message.strip() if payload.message else None,
+    )
+    db.add(inquiry)
+    await db.commit()
+    await db.refresh(inquiry)
+
+    owner_phone = prop.owner.phone
+    digits = re.sub(r"\D+", "", owner_phone)
+    wa_text = urllib.parse.quote(
+        f"Hello {prop.owner.name}, I saw your rental listing '{prop.title}' "
+        f"in {prop.neighborhood}, Rayachoti on Rayachoti Rentals."
+    )
+    return ContactRevealResponse(
+        property_id=prop.id,
+        owner_name=prop.owner.name,
+        owner_phone=owner_phone,
+        whatsapp_url=f"https://wa.me/{digits}?text={wa_text}",
+        inquiry_id=inquiry.id,
+    )

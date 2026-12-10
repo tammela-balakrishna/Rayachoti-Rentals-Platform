@@ -1,0 +1,150 @@
+"use client";
+
+import Link from "next/link";
+import {
+  ArrowUpRight,
+  BadgeCheck,
+  Car,
+  Droplets,
+  Eye,
+  Home,
+  MapPin,
+  Sparkles,
+  Users,
+  Video,
+  Zap,
+} from "lucide-react";
+import { formatINR } from "@/lib/rayachoti";
+import type { PropertySummary } from "@/lib/types";
+import { useAppContext } from "./LanguageProvider";
+
+export function PropertyCard({ property }: { property: PropertySummary }) {
+  const { t } = useAppContext();
+  const coverImage = property.images[0];
+
+  return (
+    <article className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-card-hover">
+      <Link href={`/properties/${property.slug}`} className="relative block h-52 w-full overflow-hidden bg-slate-100">
+        {coverImage ? (
+          <img
+            src={coverImage}
+            alt={property.title}
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-brand-50 via-white to-saffron-50 text-slate-400">
+            <Home className="h-10 w-10 text-brand-600/50" />
+            <span className="text-xs font-semibold text-slate-600">
+              {property.bhk_type} • {property.neighborhood}
+            </span>
+          </div>
+        )}
+
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-slate-950/80 via-slate-950/30 to-transparent" />
+
+        {/* Top badges */}
+        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+          {property.is_verified && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/95 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur">
+              <BadgeCheck className="h-3.5 w-3.5" />
+              {t("verifiedBadge")}
+            </span>
+          )}
+          {!property.is_verified && property.plan_tier !== "Free" && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-brand-600/95 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur">
+              <Sparkles className="h-3.5 w-3.5" />
+              {t("featuredBadge")}
+            </span>
+          )}
+        </div>
+
+        {/* Bottom price overlay */}
+        <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between text-white">
+          <div>
+            <p className="text-xl font-extrabold leading-none tracking-tight">
+              {formatINR(property.rent_amount)}
+              <span className="ml-1 text-xs font-medium text-slate-200">
+                {t("perMonth")}
+              </span>
+            </p>
+            <p className="mt-1 text-[11px] font-medium text-slate-200">
+              {t("deposit")}: {formatINR(property.security_deposit)}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {property.video_url && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/70 px-2 py-0.5 text-[10px] font-semibold backdrop-blur">
+                <Video className="h-3 w-3" /> Video
+              </span>
+            )}
+            <span className="rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-bold text-slate-900 shadow-sm">
+              {property.bhk_type}
+            </span>
+          </div>
+        </div>
+      </Link>
+
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900 transition group-hover:text-brand-700">
+          <Link href={`/properties/${property.slug}`}>{property.title}</Link>
+        </h3>
+
+        <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-slate-600">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-saffron-600" />
+          <span className="truncate">
+            {property.neighborhood}
+            {property.landmark ? ` • ${property.landmark}` : ""}
+          </span>
+        </p>
+
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-600">
+          <span className="inline-flex items-center gap-1 rounded-lg bg-stone-100 px-2 py-1">
+            <Users className="h-3 w-3 text-slate-500" />
+            {property.target_tenant}
+          </span>
+          <span className="rounded-lg bg-stone-100 px-2 py-1">
+            {property.furnishing}
+          </span>
+          {property.amenities?.water_24x7 && (
+            <span
+              className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2 py-1 text-sky-800"
+              title="24x7 Water"
+            >
+              <Droplets className="h-3 w-3" /> Water
+            </span>
+          )}
+          {property.amenities?.car_parking && (
+            <span
+              className="inline-flex items-center gap-1 rounded-lg bg-stone-100 px-2 py-1"
+              title="Car Parking"
+            >
+              <Car className="h-3 w-3" /> Parking
+            </span>
+          )}
+          {property.amenities?.power_backup && (
+            <span
+              className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-amber-800"
+              title="Power Backup"
+            >
+              <Zap className="h-3 w-3" /> Backup
+            </span>
+          )}
+        </div>
+
+        <div className="mt-auto flex items-center justify-between border-t border-stone-100 pt-3.5 text-xs">
+          <span className="inline-flex items-center gap-1 font-medium text-slate-400">
+            <Eye className="h-3.5 w-3.5" />
+            {property.view_count} views
+          </span>
+          <Link
+            href={`/properties/${property.slug}`}
+            className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3.5 py-1.5 font-semibold text-white transition hover:bg-brand-700"
+          >
+            {t("viewDetails")}
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}

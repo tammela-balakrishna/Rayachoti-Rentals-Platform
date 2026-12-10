@@ -1,0 +1,53 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: rayachoti-rentals-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rayachoti_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rayachoti_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-rayachoti_rentals}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - rayachoti_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rayachoti_admin} -d ${POSTGRES_DB:-rayachoti_rentals}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: rayachoti-rentals-backend
+    restart: unless-stopped
+    profiles: ["full"]
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-rayachoti_admin}:${POSTGRES_PASSWORD:-rayachoti_dev_pass}@postgres:5432/${POSTGRES_DB:-rayachoti_rentals}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: rayachoti-rentals-frontend
+    restart: unless-stopped
+    profiles: ["full"]
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      INTERNAL_API_URL: http://backend:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  rayachoti_pgdata:

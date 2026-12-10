@@ -1,0 +1,32 @@
+"""Re-export Base and all ORM models for Alembic autogeneration."""
+
+from app.database import Base
+from app.models.field_visit import FieldVerification, FieldVerificationStatus
+from app.models.inquiry import InquiryType, PropertyInquiry
+from app.models.payment import Payment, PaymentStatus, PlanPurchaseTier
+from app.models.property import (
+    BHKType,
+    FurnishingType,
+    PlanTier,
+    Property,
+    TargetTenant,
+)
+from app.models.user import User, UserRole
+
+__all__ = [
+    "Base",
+    "User",
+    "UserRole",
+    "Property",
+    "BHKType",
+    "TargetTenant",
+    "FurnishingType",
+    "PlanTier",
+    "Payment",
+    "PlanPurchaseTier",
+    "PaymentStatus",
+    "PropertyInquiry",
+    "InquiryType",
+    "FieldVerification",
+    "FieldVerificationStatus",
+]

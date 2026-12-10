@@ -1,0 +1,100 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowLeft, MapPin } from "lucide-react";
+import { PropertyCard } from "@/components/PropertyCard";
+import { SearchFilters } from "@/components/SearchFilters";
+import { fetchPropertiesSSR } from "@/lib/api";
+import { findNeighborhoodBySlug } from "@/lib/rayachoti";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ neighborhood: string }>;
+}): Promise<Metadata> {
+  const { neighborhood: slug } = await params;
+  const locality = findNeighborhoodBySlug(slug);
+  const label = locality ? locality.nameEn : slug.replace(/-/g, " ");
+
+  return {
+    title: `Houses & Shops for Rent in ${label}, Rayachoti`,
+    description: `Browse verified 1BHK, 2BHK, 3BHK houses and commercial shops for rent in ${label}, Rayachoti (Annamayya District) with zero brokerage.`,
+  };
+}
+
+export default async function NeighborhoodSeoPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ neighborhood: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { neighborhood: slug } = await params;
+  const sp = await searchParams;
+  const locality = findNeighborhoodBySlug(slug);
+  const localityName = locality ? locality.nameEn : slug.replace(/-/g, " ");
+
+  const pick = (key: string): string | undefined => {
+    const val = sp[key];
+    return Array.isArray(val) ? val[0] : val;
+  };
+
+  const { data } = await fetchPropertiesSSR({
+    neighborhood: localityName,
+    bhk_type: pick("bhk_type"),
+    target_tenant: pick("target_tenant"),
+    max_rent: pick("max_rent"),
+    verified_only: pick("verified_only"),
+    q: pick("q"),
+    page: pick("page"),
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-3xl bg-gradient-to-r from-brand-900 to-brand-700 p-6 text-white shadow-md sm:p-8">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white transition hover:bg-white/25"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> All Rayachoti Areas
+        </Link>
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 text-saffron-400">
+            <MapPin className="h-6 w-6" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+              Rentals in {localityName}, Rayachoti
+            </h1>
+            {locality && (
+              <p className="mt-1 text-sm text-brand-100">
+                {locality.nameTe} • {locality.zone} • Landmarks:{" "}
+                {locality.landmarks.join(", ")}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <Suspense
+        fallback={
+          <div className="h-24 animate-pulse rounded-2xl bg-stone-200" />
+        }
+      >
+        <SearchFilters fixedNeighborhood={localityName} />
+      </Suspense>
+
+      {data.items.length > 0 ? (
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {data.items.map((property) => (
+            <PropertyCard key={property.id} property={property} />
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-3xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-600">
+          No active listings found in {localityName} right now.
+        </div>
+      )}
+    </div>
+  );
+}
