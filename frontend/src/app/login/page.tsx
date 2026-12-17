@@ -7,12 +7,16 @@ import { Building2, KeyRound, Smartphone } from "lucide-react";
 import { useAppContext } from "@/components/LanguageProvider";
 import { clientApiFetch } from "@/lib/api";
 import { googleConfigured, startGoogleLogin } from "@/lib/google-auth";
+import { createClient } from "@/lib/supabase/client";
 import type { TokenResponse } from "@/lib/types";
 
 export default function LoginPage() {
   const router = useRouter();
   const { setAuthSession } = useAppContext();
 
+  const [email,setEmail]=useState("");
+  const [emailOtp,setEmailOtp]=useState("");
+  const [emailSent,setEmailSent]=useState(false);
   const [mode, setMode] = useState<"password" | "otp">("password");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -134,7 +138,8 @@ export default function LoginPage() {
           </button>
         </div>
 
-        {googleConfigured && <button type="button" disabled={loading} className="mt-5 w-full rounded-xl border border-slate-300 bg-white py-3 text-sm font-bold" onClick={async () => {setLoading(true);setError(null);try {await startGoogleLogin();} catch {setError("Unable to start Google login.");setLoading(false);}}}>Continue with Google (Tenants)</button>}
+        {googleConfigured && <div className="mt-5 space-y-3 border rounded-xl p-4"><h2 className="font-bold">Sign in with email</h2><input aria-label="Email" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email address" className="w-full border rounded-lg p-2"/><input aria-label="Email password" type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Password" className="w-full border rounded-lg p-2"/><button type="button" disabled={loading||!email||!password} className="w-full bg-brand-700 text-white rounded-lg p-2" onClick={async()=>{setLoading(true);setError(null);try{const {error}=await createClient().auth.signInWithPassword({email,password});if(error)throw error;router.push("/auth/callback");}catch(e){setError(e instanceof Error?e.message:"Sign-in failed.");}finally{setLoading(false);}}}>Sign in with email</button><button type="button" disabled={loading||!email} className="underline text-brand-700" onClick={async()=>{setLoading(true);setError(null);try{const {error}=await createClient().auth.signInWithOtp({email,options:{shouldCreateUser:false}});if(error)throw error;setEmailSent(true);}catch(e){setError(e instanceof Error?e.message:"Unable to send code.");}finally{setLoading(false);}}}>Send email login code</button>{emailSent&&<><input aria-label="Email verification code" value={emailOtp} onChange={e=>setEmailOtp(e.target.value)} autoComplete="one-time-code" className="w-full border rounded-lg p-2"/><button type="button" disabled={loading||!emailOtp} onClick={async()=>{setLoading(true);try{const {error}=await createClient().auth.verifyOtp({email,token:emailOtp,type:"email"});if(error)throw error;router.push("/auth/callback");}catch(e){setError(e instanceof Error?e.message:"Invalid code.");}finally{setLoading(false);}}}>Verify email code</button></>}</div>}
+        {googleConfigured && <button type="button" disabled={loading} className="mt-5 w-full rounded-xl border border-slate-300 bg-white py-3 text-sm font-bold" onClick={async () => {setLoading(true);setError(null);try {await startGoogleLogin();} catch {setError("Unable to start Google login.");setLoading(false);}}}>Continue with Google</button>}
 
         {error && (
           <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
