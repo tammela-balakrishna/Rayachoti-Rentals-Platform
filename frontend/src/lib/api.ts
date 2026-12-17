@@ -1,3 +1,4 @@
+import { uploadCloudinaryMedia } from "./cloudinary-upload";
 import type {
   OwnerPlan,
   PropertyDetail,
@@ -126,63 +127,10 @@ export async function clientApiFetch<T>(
 
 export async function uploadMediaFile(
   file: File,
-  mediaType: "image" | "video"
+  mediaType: "image" | "video",
+  onProgress?: (percent: number) => void
 ): Promise<string> {
-  const token = getStoredToken();
-  const contentType =
-    file.type || (mediaType === "image" ? "image/jpeg" : "video/mp4");
-
-  const presignRes = await fetch(`${PUBLIC_API_URL}/api/v1/media/presigned-url`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify({
-      media_type: mediaType,
-      content_type: contentType,
-      file_size_bytes: file.size,
-    }),
-  });
-
-  if (presignRes.ok) {
-    const presigned = (await presignRes.json()) as {
-      upload_url: string;
-      public_url: string;
-      required_headers: Record<string, string>;
-    };
-    const putRes = await fetch(presigned.upload_url, {
-      method: "PUT",
-      headers: presigned.required_headers,
-      body: file,
-    });
-    if (!putRes.ok) {
-      throw new Error(`S3 upload failed (${putRes.status})`);
-    }
-    return presigned.public_url;
-  }
-
-  // Fallback to local development upload endpoint when S3 credentials aren't configured
-  if (presignRes.status === 503) {
-    const formData = new FormData();
-    formData.append("media_type", mediaType);
-    formData.append("file", file);
-    const localData = await clientApiFetch<{ public_url: string }>(
-      "/api/v1/media/upload-local",
-      {
-        method: "POST",
-        body: formData,
-      }
-    );
-    return localData.public_url;
-  }
-
-  let detail = `Media upload failed (${presignRes.status})`;
-  try {
-    const err = await presignRes.json();
-    if (err?.detail) detail = String(err.detail);
-  } catch {
-    // ignore parse error
-  }
-  throw new Error(detail);
+  return uploadCloudinaryMedia(file, mediaType,
+    <T>(path: string, init: RequestInit) => clientApiFetch<T>(`/api/v1${path}`, init),
+    onProgress);
 }
