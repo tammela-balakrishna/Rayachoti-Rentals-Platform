@@ -226,10 +226,29 @@ export default function LandlordDashboardPage() {
         return;
       }
 
-      if (!window.Razorpay || !order.razorpay_key_id) {
-        throw new Error(
-          "Load Razorpay Checkout script (https://checkout.razorpay.com/v1/checkout.js) to complete live payment."
-        );
+      if (!order.razorpay_key_id) {
+        throw new Error("Razorpay is not configured on the server.");
+      }
+      if (!window.Razorpay) {
+        await new Promise<void>((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://checkout.razorpay.com/v1/checkout.js";
+          script.async = true;
+          const timer = window.setTimeout(() => {
+            script.remove();
+            reject(new Error("Razorpay Checkout timed out. Please try again."));
+          }, 15000);
+          script.onload = () => { window.clearTimeout(timer); resolve(); };
+          script.onerror = () => {
+            window.clearTimeout(timer);
+            script.remove();
+            reject(new Error("Unable to load Razorpay Checkout. Check your connection and try again."));
+          };
+          document.head.appendChild(script);
+        });
+      }
+      if (!window.Razorpay) {
+        throw new Error("Razorpay Checkout is unavailable. Please try again.");
       }
 
       const rzp = new window.Razorpay({
