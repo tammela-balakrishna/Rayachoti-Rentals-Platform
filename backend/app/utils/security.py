@@ -34,10 +34,10 @@ def hash_password(password: str) -> str:
 
 def verify_password(plain_password: str, password_hash: str) -> bool:
     """Verify a plaintext password against a stored bcrypt hash."""
-    return bcrypt.checkpw(
-        plain_password.encode("utf-8"),
-        password_hash.encode("utf-8"),
-    )
+    try:
+        return bcrypt.checkpw(plain_password.encode("utf-8"), password_hash.encode("utf-8"))
+    except (ValueError, TypeError):
+        return False
 
 
 def _create_token(
@@ -50,6 +50,7 @@ def _create_token(
     now = datetime.now(timezone.utc)
     payload: dict[str, Any] = {
         "sub": str(user_id),
+        "jti": str(uuid.uuid4()),
         "role": role,
         "token_type": token_type,
         "iat": now,
@@ -85,6 +86,7 @@ def decode_token(token: str, expected_type: str = "access") -> dict[str, Any]:
             token,
             settings.JWT_SECRET_KEY,
             algorithms=[settings.JWT_ALGORITHM],
+            options={"require": ["sub", "iat", "exp", "token_type"]},
         )
     except InvalidTokenError as exc:
         raise ValueError("Invalid or expired authentication token.") from exc
