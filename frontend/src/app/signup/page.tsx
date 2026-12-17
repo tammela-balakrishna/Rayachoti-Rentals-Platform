@@ -46,14 +46,14 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md py-4">
-      <div className="rounded-3xl border border-stone-200 bg-white p-7 shadow-card sm:p-8">
+    <div className="mx-auto max-w-lg py-8 sm:py-14">
+      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card sm:p-10">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-700 text-white shadow-sm">
             <Building2 className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold text-slate-900">
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
               Create Your Account
             </h1>
             <p className="text-xs text-slate-500">
@@ -76,7 +76,7 @@ export default function SignupPage() {
               className={`flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-3 text-xs font-bold transition ${
                 role === "landlord"
                   ? "border-brand-600 bg-brand-50 text-brand-700 shadow-sm"
-                  : "border-stone-200 bg-stone-50 text-slate-600"
+                  : "border-slate-200 bg-stone-50 text-slate-600"
               }`}
             >
               <Home className="h-3.5 w-3.5" />
@@ -88,7 +88,7 @@ export default function SignupPage() {
               className={`flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-3 text-xs font-bold transition ${
                 role === "tenant"
                   ? "border-brand-600 bg-brand-50 text-brand-700 shadow-sm"
-                  : "border-stone-200 bg-stone-50 text-slate-600"
+                  : "border-slate-200 bg-stone-50 text-slate-600"
               }`}
             >
               <Search className="h-3.5 w-3.5" />
@@ -104,7 +104,7 @@ export default function SignupPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Srinivas Reddy"
-              className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm focus:border-brand-600 focus:bg-white focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
             />
           </div>
 
@@ -118,7 +118,7 @@ export default function SignupPage() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="9876543210"
-              className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm focus:border-brand-600 focus:bg-white focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
             />
           </div>
 
@@ -131,7 +131,7 @@ export default function SignupPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
-              className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm focus:border-brand-600 focus:bg-white focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
             />
           </div>
 
@@ -145,14 +145,14 @@ export default function SignupPage() {
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm focus:border-brand-600 focus:bg-white focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-full bg-brand-700 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-600 disabled:opacity-60"
+            className="w-full rounded-xl bg-brand-700 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-600 disabled:opacity-60"
           >
             {loading ? "Creating Account..." : "Create Account"}
           </button>
