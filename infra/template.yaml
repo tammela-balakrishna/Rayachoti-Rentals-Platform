@@ -1,0 +1,74 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Parameters:
+  ImageUri:
+    Type: String
+  DatabaseUrl:
+    Type: String
+    NoEcho: true
+  JwtSecret:
+    Type: String
+    NoEcho: true
+  CorsOrigins:
+    Type: String
+  CloudinaryCloudName:
+    Type: String
+  CloudinaryApiKey:
+    Type: String
+    NoEcho: true
+  CloudinaryApiSecret:
+    Type: String
+    NoEcho: true
+  RazorpayKeyId:
+    Type: String
+  RazorpayKeySecret:
+    Type: String
+    NoEcho: true
+  RazorpayWebhookSecret:
+    Type: String
+    NoEcho: true
+Resources:
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: '$default'
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
+  Backend:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: rayachoti-rentals-api
+      PackageType: Image
+      ImageUri: !Ref ImageUri
+      Architectures: [x86_64]
+      MemorySize: 512
+      Timeout: 25
+      ReservedConcurrentExecutions: 5
+      Environment:
+        Variables:
+          ENVIRONMENT: production
+          DATABASE_URL: !Ref DatabaseUrl
+          DB_SSL_REQUIRE: 'true'
+          JWT_SECRET_KEY: !Ref JwtSecret
+          CORS_ORIGINS: !Ref CorsOrigins
+          CLOUDINARY_CLOUD_NAME: !Ref CloudinaryCloudName
+          CLOUDINARY_API_KEY: !Ref CloudinaryApiKey
+          CLOUDINARY_API_SECRET: !Ref CloudinaryApiSecret
+          RAZORPAY_KEY_ID: !Ref RazorpayKeyId
+          RAZORPAY_KEY_SECRET: !Ref RazorpayKeySecret
+          RAZORPAY_WEBHOOK_SECRET: !Ref RazorpayWebhookSecret
+          ALLOW_MOCK_PAYMENTS: 'false'
+      Events:
+        Proxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/rayachoti-rentals-api
+      RetentionInDays: 7
+Outputs:
+  BackendUrl:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.amazonaws.com'
