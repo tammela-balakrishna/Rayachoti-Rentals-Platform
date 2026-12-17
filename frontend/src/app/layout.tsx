@@ -30,7 +30,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-canvas font-sans text-slate-900 antialiased selection:bg-brand-100 selection:text-brand-900">
         <LanguageProvider>
           <Header />
-          <main className="mx-auto min-h-[76vh] max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
+          <main className="mx-auto min-h-[80vh] max-w-7xl px-4 py-6 sm:px-6 lg:py-10">
             {children}
           </main>
           <Footer />
