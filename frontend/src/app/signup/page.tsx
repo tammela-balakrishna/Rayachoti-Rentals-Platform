@@ -33,7 +33,7 @@ export default function SignupPage() {
         if(error||!data.session)throw error??new Error("Verification did not establish a session.");
         router.push("/auth/callback");
       }else{
-        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{name,phone,preferred_lang:lang}}});
+        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{name,phone,preferred_lang:lang,requested_role:role}}});
         if(error)throw error;
         if(data.session)router.push("/auth/callback");
         else setSent(true);
@@ -72,8 +72,6 @@ export default function SignupPage() {
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
-              disabled
-              title="Owner registration migration is pending"
               onClick={() => setRole("landlord")}
               className={`flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-3 text-xs font-bold transition ${
                 role === "landlord"
