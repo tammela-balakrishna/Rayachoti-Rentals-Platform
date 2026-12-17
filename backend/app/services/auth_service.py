@@ -46,8 +46,8 @@ _OTP_STORE: dict[str, _OTPRecord] = {}
 
 def build_token_response(user: User) -> TokenResponse:
     """Issue access & refresh token pair for a verified user."""
-    if user.auth_user_id is not None:
-        raise HTTPException(403, "Use Supabase sign-in for this linked account.")
+    if not settings.ALLOW_LEGACY_AUTH or user.role == UserRole.ADMIN or user.auth_user_id is not None:
+        raise HTTPException(403, "Use Supabase sign-in and existing account migration.")
     access_token = create_access_token(user_id=user.id, role=user.role.value)
     refresh_token = create_refresh_token(user_id=user.id, role=user.role.value)
     return TokenResponse(
@@ -60,6 +60,8 @@ def build_token_response(user: User) -> TokenResponse:
 
 async def register_user(payload: UserSignupRequest, db: AsyncSession) -> TokenResponse:
     """Create a new tenant or landlord account with normalized Indian mobile number."""
+    if not settings.ALLOW_LEGACY_AUTH or settings.ENVIRONMENT != "development":
+        raise HTTPException(403, "Register with email authentication.")
     filters = [User.phone == payload.phone]
     if payload.email:
         filters.append(User.email == str(payload.email).lower())
@@ -95,6 +97,8 @@ async def authenticate_with_password(
     payload: UserLoginRequest, db: AsyncSession
 ) -> TokenResponse:
     """Authenticate an existing user via phone number and password."""
+    if not settings.ALLOW_LEGACY_AUTH:
+        raise HTTPException(403, "Use Supabase sign-in and existing account migration.")
     result = await db.execute(select(User).where(User.phone == payload.phone))
     user = result.scalar_one_or_none()
     if user is None or not await asyncio.to_thread(verify_password, payload.password, user.password_hash):
@@ -107,7 +111,7 @@ async def authenticate_with_password(
 
 async def request_otp(phone: str) -> OTPDispatchResponse:
     """Generate and store a 6-digit OTP; returns dev_otp only in local debug mode."""
-    if settings.ENVIRONMENT != "development" or not settings.DEBUG:
+    if not settings.ALLOW_LEGACY_AUTH or settings.ENVIRONMENT != "development" or not settings.DEBUG:
         raise HTTPException(503, "OTP login is unavailable. Use password login.")
     code = f"{secrets.randbelow(900000) + 100000}"
     _OTP_STORE[phone] = _OTPRecord(
@@ -127,7 +131,7 @@ async def verify_otp_and_login(
     payload: OTPVerifyRequest, db: AsyncSession
 ) -> TokenResponse:
     """Validate OTP and sign in (or auto-register) the user."""
-    if settings.ENVIRONMENT != "development" or not settings.DEBUG:
+    if not settings.ALLOW_LEGACY_AUTH or settings.ENVIRONMENT != "development" or not settings.DEBUG:
         raise HTTPException(503, "OTP login is unavailable. Use password login.")
     record = _OTP_STORE.get(payload.phone)
     now = datetime.now(timezone.utc)

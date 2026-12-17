@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models.user import User, UserRole
+from app.config import settings
 from app.utils.security import decode_token
 from app.services.supabase_auth import verified_session_claims, enforce_session_policy
 
@@ -38,8 +39,10 @@ async def _resolve_user_from_token(token: str, db: AsyncSession) -> User:
             detail="User account not found.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if user.auth_user_id is not None:
-        raise HTTPException(401, "Use Supabase sign-in for this linked account.")
+    if user.role == UserRole.ADMIN:
+        raise HTTPException(403, "Administrator MFA required. Sign in through Supabase.")
+    if not settings.ALLOW_LEGACY_AUTH or user.auth_user_id is not None:
+        raise HTTPException(401, "Use Supabase sign-in and existing account migration.")
     return user
 
 

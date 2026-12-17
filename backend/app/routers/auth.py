@@ -16,6 +16,8 @@ from app.schemas.user import (
     UserSignupRequest,
 )
 from app.services import auth_service
+from app.services.auth_rate_limit import rate_limit
+from app.config import settings
 from app.utils.deps import get_current_user
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -43,6 +45,8 @@ async def login(
     payload: UserLoginRequest,
     db: AsyncSession = Depends(get_db),
 ) -> TokenResponse:
+    if settings.ALLOW_LEGACY_AUTH:
+        await rate_limit(db, "legacy-login", payload.phone, 12)
     return await auth_service.authenticate_with_password(payload, db)
 
 

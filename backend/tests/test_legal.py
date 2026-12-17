@@ -3,7 +3,7 @@ from app.models.user import User, UserRole
 from app.utils.security import create_access_token, hash_password
 
 @pytest.mark.asyncio
-async def test_legal_flow(client, db_session):
+async def test_legal_flow(client, db_session, monkeypatch):
     base = "/api/v1/legal"
     version = (await client.get(base + "/version")).json()["version"]
     payload = {"name":"Test Owner","phone":"9876543210","password":"password123","role":"landlord"}
@@ -25,7 +25,14 @@ async def test_legal_flow(client, db_session):
     admin = User(name="Admin",phone="+919876543212",password_hash=hash_password("password123"),role=UserRole.ADMIN)
     db_session.add(admin)
     await db_session.commit()
-    headers={"Authorization":"Bearer "+create_access_token(admin.id,admin.role.value)}
+    import uuid
+    admin.auth_user_id = uuid.uuid4()
+    await db_session.commit()
+    async def verified(token):
+        assert token == "mock-admin-supabase"
+        return admin.auth_user_id, {"amr":[{"method":"password"},{"method":"totp"}],"aal":"aal2"}
+    monkeypatch.setattr("app.utils.deps.verified_session_claims", verified)
+    headers={"Authorization":"Bearer mock-admin-supabase"}
     assert (await client.patch(base+"/admin/grievances/"+item,headers=headers,json={"status":"resolved","resolution":"Listing corrected"})).status_code == 200
     assert (await client.get(base+"/grievances",headers=owner)).json()[0]["status"] == "resolved"
     assert not (await client.get(base+"/consent",headers=headers)).json()["accepted"]

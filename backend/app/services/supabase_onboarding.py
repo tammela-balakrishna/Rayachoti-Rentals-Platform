@@ -1,4 +1,4 @@
-"""Tenant-only Supabase onboarding during the staged authentication migration."""
+"""Verified Supabase onboarding and existing-account migration."""
 import asyncio
 from fastapi import HTTPException
 from sqlalchemy import select, or_, func
@@ -10,6 +10,7 @@ from app.models.legal import LegalConsent
 from app.schemas.user import SupabaseOnboardingRequest, UserLoginRequest
 from app.services.supabase_auth import verify_supabase_user, verified_session_claims, enforce_session_policy
 from app.utils.security import verify_password
+from app.services.auth_rate_limit import rate_limit
 
 
 async def commit_profile(db, user):
@@ -24,12 +25,13 @@ async def commit_profile(db, user):
 
 async def onboard_tenant(token: str, payload: SupabaseOnboardingRequest, db: AsyncSession):
     identity, email = await verify_supabase_user(token)
+    _, claims = await verified_session_claims(token)
     existing = (await db.execute(select(User).where(User.auth_user_id == identity))).scalar_one_or_none()
     if existing:
         if existing.role not in (UserRole.TENANT, UserRole.LANDLORD):
             raise HTTPException(403, "Tenant account required.")
+        enforce_session_policy(existing.role, claims)
         return existing
-    _, claims = await verified_session_claims(token)
     enforce_session_policy(payload.role, claims)
     conflict = (await db.execute(select(User.id).where(or_(
         User.phone == payload.phone, func.lower(User.email) == email
@@ -52,8 +54,14 @@ async def onboard_tenant(token: str, payload: SupabaseOnboardingRequest, db: Asy
 
 async def link_tenant(token: str, payload: UserLoginRequest, db: AsyncSession):
     identity, email = await verify_supabase_user(token)
+    await rate_limit(db, "link-identity", str(identity), 8)
+    await rate_limit(db, "link-phone", payload.phone, 12)
     user = (await db.execute(select(User).where(User.phone == payload.phone)
                              .with_for_update())).scalar_one_or_none()
+    if user and user.auth_user_id == identity:
+        _, claims = await verified_session_claims(token)
+        enforce_session_policy(user.role, claims)
+        return user
     if not user or not await asyncio.to_thread(
         verify_password, payload.password, user.password_hash
     ):
@@ -68,4 +76,6 @@ async def link_tenant(token: str, payload: UserLoginRequest, db: AsyncSession):
         raise HTTPException(403, "Staff migration requires an existing registered email.")
     user.auth_user_id = identity
     user.email = email
+    # Retain the application id and relationships; invalidate the migrated legacy password.
+    user.password_hash = "!supabase-only"
     return await commit_profile(db, user)

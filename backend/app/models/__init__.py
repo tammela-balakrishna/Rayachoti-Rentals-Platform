@@ -32,3 +32,4 @@ __all__ = [
 ]
 
 from app.models.legal import LegalConsent, Grievance
+from app.models.auth_attempt import AuthAttempt

@@ -40,6 +40,8 @@ class Settings(BaseSettings):
 
     SUPABASE_URL: str = ""
     SUPABASE_PUBLISHABLE_KEY: str = ""
+    # Temporary opt-in for older clients; never grants admin access.
+    ALLOW_LEGACY_AUTH: bool = False
 
     # JWT Authentication
     JWT_SECRET_KEY: str = "dev-only-change-this-to-a-64-char-random-secret-key"

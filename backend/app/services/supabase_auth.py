@@ -53,10 +53,17 @@ async def verify_supabase_identity(token: str) -> uuid.UUID:
 async def verified_session_claims(token: str) -> tuple[uuid.UUID, dict]:
     """Read claims only after the exact token has been validated by Supabase Auth."""
     import jwt
+    from datetime import datetime, timezone
     identity, _ = await verify_supabase_user(token)
     try:
         claims = jwt.decode(token, options={"verify_signature": False})
-        if uuid.UUID(str(claims["sub"])) != identity:
+        audience = claims.get("aud")
+        if (uuid.UUID(str(claims["sub"])) != identity
+            or claims.get("iss") != settings.SUPABASE_URL.rstrip("/") + "/auth/v1"
+            or not (audience == "authenticated" or isinstance(audience, list) and "authenticated" in audience)
+            or not isinstance(claims.get("exp"), (int, float))
+            or claims["exp"] <= datetime.now(timezone.utc).timestamp()
+            or claims.get("role") != "authenticated"):
             raise unauthorized()
         return identity, claims
     except (jwt.InvalidTokenError, ValueError, KeyError, TypeError) as exc:
@@ -65,15 +72,14 @@ async def verified_session_claims(token: str) -> tuple[uuid.UUID, dict]:
 
 def enforce_session_policy(role, claims: dict) -> None:
     from app.models.user import UserRole
-    if role == UserRole.TENANT:
-        return
     amr = claims.get("amr")
     if not isinstance(amr, list):
         raise HTTPException(403, "Unsupported authentication method.")
     methods = {item.get("method") for item in amr if isinstance(item, dict)
                and isinstance(item.get("method"), str)}
     # Fail closed on OAuth, recovery and unknown authentication methods.
-    allowed = {"password", "otp", "totp"} if role == UserRole.LANDLORD else {"password", "totp"}
+    allowed = ({"password", "otp", "oauth", "totp"} if role == UserRole.TENANT else
+               {"password", "otp", "totp"} if role == UserRole.LANDLORD else {"password", "totp"})
     if not methods or not methods <= allowed or not methods.intersection(allowed - {"totp"}):
         raise HTTPException(403, "This account requires an approved sign-in method.")
     if role == UserRole.ADMIN and (claims.get("aal") != "aal2" or "totp" not in methods):

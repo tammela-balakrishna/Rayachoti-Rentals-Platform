@@ -169,6 +169,8 @@ async def create_user_by_admin(
     _: User = Depends(require_roles(UserRole.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> AdminUserStatsResponse:
+    if payload.role in (UserRole.ADMIN, UserRole.FIELD_AGENT) and not payload.email:
+        raise HTTPException(422, "Staff accounts require a registered email for migration.")
     filters = [User.phone == payload.phone]
     if payload.email:
         filters.append(User.email == str(payload.email).lower())
@@ -221,6 +223,8 @@ async def update_user_by_admin(
         )
 
     updates = payload.model_dump(exclude_unset=True)
+    if user.auth_user_id and (updates.get("new_password") or "email" in updates and updates["email"] != user.email):
+        raise HTTPException(409, "Linked credentials must be changed through Supabase account recovery.")
     if "new_password" in updates:
         new_pw = updates.pop("new_password")
         if new_pw:

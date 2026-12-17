@@ -14,6 +14,7 @@ os.environ.update({
     "JWT_SECRET_KEY": "test-jwt-secret-key-at-least-32-characters-long",
     "DATABASE_URL": "sqlite+aiosqlite:///:memory:",
     "DB_SSL_REQUIRE": "false",
+    "ALLOW_LEGACY_AUTH": "true",
     "SUPABASE_URL": "",
     "SUPABASE_PUBLISHABLE_KEY": "",
 })

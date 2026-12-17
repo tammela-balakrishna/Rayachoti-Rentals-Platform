@@ -10,7 +10,7 @@ from app.utils.security import create_access_token, hash_password
 
 @pytest.mark.asyncio
 async def test_admin_user_management_rbac_and_crud(
-    client: AsyncClient, db_session: AsyncSession
+    client: AsyncClient, db_session: AsyncSession, monkeypatch
 ) -> None:
     admin = User(
         name="Super Admin",
@@ -31,9 +31,14 @@ async def test_admin_user_management_rbac_and_crud(
     await db_session.refresh(admin)
     await db_session.refresh(tenant)
 
-    admin_headers = {
-        "Authorization": f"Bearer {create_access_token(admin.id, admin.role.value)}"
-    }
+    import uuid
+    admin.auth_user_id = uuid.uuid4()
+    await db_session.commit()
+    async def verified(token):
+        assert token == "mock-admin-supabase"
+        return admin.auth_user_id, {"amr": [{"method":"password"},{"method":"totp"}], "aal":"aal2"}
+    monkeypatch.setattr("app.utils.deps.verified_session_claims", verified)
+    admin_headers = {"Authorization": "Bearer mock-admin-supabase"}
     tenant_headers = {
         "Authorization": f"Bearer {create_access_token(tenant.id, tenant.role.value)}"
     }
@@ -48,6 +53,7 @@ async def test_admin_user_management_rbac_and_crud(
         headers=admin_headers,
         json={
             "name": "Ravi Field Assistant",
+            "email": "agent@example.com",
             "phone": "9848055111",
             "password": "password123",
             "role": "field_agent",
