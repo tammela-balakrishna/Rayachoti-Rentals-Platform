@@ -44,7 +44,7 @@ export function TrustBannerSection() {
         ];
 
   return (
-    <section className="mt-14 rounded-3xl border border-stone-200/90 bg-white p-6 shadow-sm sm:p-8">
+    <section className="mt-14 rounded-3xl border border-slate-200/90 bg-white p-6 shadow-card sm:p-10">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
@@ -64,7 +64,7 @@ export function TrustBannerSection() {
           return (
             <div
               key={step.title}
-              className="rounded-2xl border border-stone-100 bg-canvas p-5"
+              className="rounded-2xl border border-stone-100 bg-canvas p-6"
             >
               <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
                 <Icon className="h-5 w-5" />
