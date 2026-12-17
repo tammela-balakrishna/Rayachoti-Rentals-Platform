@@ -53,7 +53,7 @@ export default function AdminVerificationsPage() {
 
   if (!user || (user.role !== "admin" && user.role !== "field_agent")) {
     return (
-      <div className="mx-auto max-w-lg rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-card">
+      <div className="mx-auto max-w-lg rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-card">
         <ShieldCheck className="mx-auto h-10 w-10 text-emerald-600" />
         <h1 className="mt-3 text-lg font-extrabold text-slate-900">
           Field Agent &amp; Admin Console
@@ -72,7 +72,7 @@ export default function AdminVerificationsPage() {
         <p className="text-xs font-bold uppercase tracking-wider text-emerald-300">
           Bala Tech Operations
         </p>
-        <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">
+        <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
           Assisted Field Plan Verification Queue
         </h1>
         <p className="mt-1 text-sm text-emerald-100">
@@ -101,7 +101,7 @@ export default function AdminVerificationsPage() {
           tasks.map((task) => (
             <div
               key={task.id}
-              className="rounded-3xl border border-stone-200 bg-white p-6 shadow-card"
+              className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -142,14 +142,14 @@ export default function AdminVerificationsPage() {
                   }))
                 }
                 placeholder="Field visit notes (owner ID verified, photos captured, water/parking checked)..."
-                className="mt-4 w-full rounded-2xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm focus:border-brand-600 focus:bg-white focus:outline-none"
+                className="mt-4 w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
               />
 
               <div className="mt-4 flex flex-wrap gap-2.5">
                 <button
                   type="button"
                   onClick={() => handleDecision(task.id, "Verified")}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Approve &amp; Mark Verified
