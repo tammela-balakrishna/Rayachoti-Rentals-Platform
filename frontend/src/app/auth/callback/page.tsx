@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAppContext } from "@/components/LanguageProvider";
+import { createClient } from "@/lib/supabase/client";
 import { exchangeGoogleCode } from "@/lib/google-auth";
 import { getApiBaseUrl } from "@/lib/api";
 import type { UserPublic } from "@/lib/types";
@@ -23,10 +24,11 @@ export default function CallbackPage() {
     started.current=true;
     const code = new URLSearchParams(location.search).get("code");
     history.replaceState(null,"",location.pathname);
-    if(!code){setError("Google login was cancelled or failed.");setBusy(false);return;}
+
     void (async()=>{
       try {
-        const s=await exchangeGoogleCode(code);
+        const s=code ? await exchangeGoogleCode(code) : (await createClient().auth.getSession()).data.session;
+        if(!s) throw new Error("Sign-in session not found. Please log in again.");
         const res=await fetch(getApiBaseUrl()+"/api/v1/auth/me",{headers:{Authorization:"Bearer "+s.access_token}});
         if(res.ok){const user:UserPublic=await res.json();setAuthSession(s.access_token,s.refresh_token,user);router.replace("/");return;}
         const body=await res.json();
@@ -47,7 +49,7 @@ export default function CallbackPage() {
     }catch(e){setError(e instanceof Error?e.message:"Request failed.");}finally{setBusy(false);setPassword("");}
   }
   return <main className="mx-auto max-w-lg py-10"><div className="rounded-3xl border bg-white p-6 space-y-4">
-    <h1 className="text-xl font-bold">Tenant Google sign-in</h1>
+    <h1 className="text-xl font-bold">Complete your account</h1>
     {error&&<p role="alert" className="text-red-700">{error}</p>}
     {busy&&<p>Processing your request…</p>}
     {session&&<form onSubmit={submit} className="space-y-4">
