@@ -30,3 +30,5 @@ __all__ = [
     "FieldVerification",
     "FieldVerificationStatus",
 ]
+
+from app.models.legal import LegalConsent, Grievance
