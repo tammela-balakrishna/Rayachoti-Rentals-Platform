@@ -10,7 +10,7 @@ const policies: Record<string, [string, ...[string,string][]]> = {
     ],
     [
       "Platform role",
-      "BALA TECH IT SOLUTIONS operates Rayachoti Rentals as a property listing and discovery service. Rental agreements, deposits, rent and possession are arranged directly between owners and tenants. Paid listing services do not guarantee a tenant or rental agreement."
+      "BALA TECH IT SOLUTIONS operates Rayachoti Rentals as a digital property advertising and discovery platform. We publish listings and facilitate direct owner-to-tenant contact. We do not act on behalf of either party in negotiating or concluding rental agreements, manage properties, collect rent or security deposits, or charge brokerage or rental commissions. Owners and prospective tenants independently arrange inspections, documents, agreements, payments and possession. Optional paid advertising and listing assistance do not guarantee a tenant or rental agreement."
     ],
     [
       "Acceptable use",
@@ -18,7 +18,7 @@ const policies: Record<string, [string, ...[string,string][]]> = {
     ],
     [
       "Payments and disputes",
-      "Paid plans are governed by the service and refund policies. Indian law applies; competent courts and statutory consumer remedies remain available. Nothing excludes non-waivable rights."
+      "Tenants may browse and contact owners without a platform fee. Owners may use the Free plan or purchase optional Boost or Assisted advertising services through Razorpay. Fees support hosting, domains, servers, databases, media storage, maintenance and platform development, and may include a commercial margin. They are not linked to the rental amount or completion of a rental transaction. Paid plans are governed by the service and refund policies. Indian law applies; competent courts and statutory consumer remedies remain available. Nothing excludes non-waivable rights."
     ]
   ],
   "privacy-policy": [
@@ -29,11 +29,11 @@ const policies: Record<string, [string, ...[string,string][]]> = {
     ],
     [
       "Purposes and sharing",
-      "Information is used to operate accounts, listings, contact requests, verification, payments, security and support. Published property information and authorized owner contact details may be visible to prospective tenants. Service providers include Supabase, Cloudinary and Razorpay, and hosting providers used by the platform."
+      "Information is used to operate accounts, property advertising, discovery, direct contact requests, listing verification, optional advertising fee payments, security and support. We do not process rent or rental deposits or administer tenancy agreements. Published property information and authorized owner contact details may be visible to prospective tenants. Service providers include Supabase, Cloudinary and Razorpay, and hosting providers used by the platform."
     ],
     [
       "Payments and security",
-      "Razorpay processes checkout payment details; the platform receives payment references and verification information. Do not send card numbers, PINs or OTPs to support. Access controls and encrypted connections are used where configured; no system is completely secure."
+      "Razorpay processes checkout payment details for optional paid listing services only; the platform receives payment references and verification information. Do not send card numbers, PINs or OTPs to support. Access controls and encrypted connections are used where configured; no system is completely secure."
     ],
     [
       "Retention and rights",
@@ -44,7 +44,7 @@ const policies: Record<string, [string, ...[string,string][]]> = {
     "Refund and Cancellation Policy",
     [
       "Paid listing services",
-      "Boost and Assisted purchases are listing service fees, not rent or security deposits. Contact support for cancellation before service delivery or if a service is not delivered as described."
+      "The Free plan has no listing fee. Boost (₹299) and Assisted (₹999) purchases are optional advertising and listing assistance fees, not brokerage, rental commissions, rent or security deposits. This refund policy applies only to fees paid to the platform; rental payments made directly between owners and tenants must be resolved between those parties, without limiting applicable statutory remedies. Contact support for cancellation before service delivery or if a service is not delivered as described."
     ],
     [
       "Refund requests",
@@ -59,11 +59,11 @@ const policies: Record<string, [string, ...[string,string][]]> = {
     "Pricing and Service Delivery Policy",
     [
       "Listing plans",
-      "Free: ₹0 for 30 days. Boost: ₹299 for 30 days. Assisted: ₹999 for 45 days. Confirm current price, applicable taxes, features and duration at checkout."
+      "Free: ₹0 for 30 days, one active free listing and up to five photos. Boost: ₹299 for 30 days, priority advertising, up to 12 photos and one walkthrough video. Assisted: ₹999 for 45 days, enhanced advertising, up to 20 photos, one walkthrough video and listing assistance including field verification and photography. Browsing and direct owner contact are free. Paid fees support infrastructure, operations and development and may include profit; no rental commission is charged. Confirm current price, applicable taxes, features and duration at checkout."
     ],
     [
       "Digital delivery",
-      "Paid listing benefits activate after server-side payment verification. Assisted field visits and photography are arranged separately subject to access and scheduling. No physical goods are shipped."
+      "Paid listing benefits activate after server-side payment verification. Assisted field visits and photography are arranged separately subject to access and scheduling, solely to support listing accuracy and advertising. They do not constitute property management, title certification or negotiation of a rental transaction. No physical goods are shipped."
     ],
     [
       "Renewal and availability",
@@ -74,7 +74,7 @@ const policies: Record<string, [string, ...[string,string][]]> = {
     "Property Listing Policy",
     [
       "Owner responsibilities",
-      "List only properties you own or are authorized to advertise. Provide accurate rent, deposit, location, availability and photographs. Update unavailable properties promptly."
+      "The platform provides advertising space, not rental representation. List only properties you own or are authorized to advertise. Provide accurate rent, deposit, location, availability and photographs. Update unavailable properties promptly."
     ],
     [
       "Prohibited content",
@@ -82,14 +82,14 @@ const policies: Record<string, [string, ...[string,string][]]> = {
     ],
     [
       "Verification and moderation",
-      "Verification reflects the checks performed, not certification of title, structural safety or legal compliance. Listings may be reviewed, corrected or removed for violations."
+      "Verification is limited to listing-related checks performed and is not certification of title, structural safety or legal compliance. Owners and tenants remain responsible for independent due diligence and rental arrangements. Listings may be reviewed, corrected or removed for violations."
     ]
   ],
   "disclaimer": [
     "Disclaimer",
     [
       "Independent transactions",
-      "Inspect properties and verify ownership, authority, documents and rental terms before paying or signing. Do not transfer deposits solely on the basis of an online listing."
+      "Rayachoti Rentals provides property advertising and discovery only. It is not a party to rental agreements and does not collect rent, deposits or rental brokerage. Inspect properties and verify ownership, authority, documents and rental terms before paying or signing. Do not transfer deposits solely on the basis of an online listing."
     ],
     [
       "Information and verification",
@@ -108,7 +108,7 @@ const policies: Record<string, [string, ...[string,string][]]> = {
     ],
     [
       "Third-party services",
-      "Razorpay checkout and other embedded services may use their own cookies or storage. Their respective privacy notices explain those practices."
+      "Razorpay checkout for optional listing advertising fees and other embedded services may use their own cookies or storage. Their respective privacy notices explain those practices."
     ],
     [
       "Your choices",
@@ -119,7 +119,7 @@ const policies: Record<string, [string, ...[string,string][]]> = {
     "Contact and Grievance Redressal",
     [
       "Business operator",
-      "BALA TECH IT SOLUTIONS — Rayachoti, Annamayya District, Andhra Pradesh, India."
+      "Rayachoti Rentals, a property advertising and discovery platform operated by BALA TECH IT SOLUTIONS — Rayachoti, Annamayya District, Andhra Pradesh, India."
     ],
     [
       "Support and grievances",
@@ -127,7 +127,7 @@ const policies: Record<string, [string, ...[string,string][]]> = {
     ],
     [
       "Privacy and consumer requests",
-      "Use the same channel for privacy requests, listing complaints, payment disputes and escalation. Statutory complaint and consumer remedies remain available."
+      "Use the same channel for privacy requests, fraudulent or misleading listing reports, advertising fee payment disputes and escalation. Rental agreement, rent and deposit disputes between owners and tenants are not administered by the platform. Statutory complaint and consumer remedies remain available."
     ]
   ]
 };
