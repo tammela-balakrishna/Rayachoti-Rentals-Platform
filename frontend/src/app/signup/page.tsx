@@ -149,6 +149,7 @@ export default function SignupPage() {
             />
           </div>
 
+          <label className="flex items-start gap-3 text-sm leading-relaxed text-slate-600"><input type="checkbox" required className="mt-1 h-4 w-4 shrink-0" /><span>I confirm I am at least 18 and agree to the <Link href="/terms-and-conditions" target="_blank" className="font-semibold text-brand-700 underline">Terms and Conditions</Link>. I have read the <Link href="/privacy-policy" target="_blank" className="font-semibold text-brand-700 underline">Privacy Policy</Link>.</span></label>
           <button
             type="submit"
             disabled={loading}
