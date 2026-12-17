@@ -56,6 +56,9 @@ class OTPVerifyRequest(BaseModel):
 
     phone: str = Field(min_length=10, max_length=20)
     otp_code: str = Field(min_length=4, max_length=8)
+    legal_version: Literal["2026-12-17.1"] | None = None
+    legal_accepted: Literal[True] | None = None
+    preferred_lang: Literal["en", "te"] = "en"
     name: str | None = Field(default=None, min_length=2, max_length=120)
     role: Literal[UserRole.TENANT, UserRole.LANDLORD] = UserRole.TENANT
 
