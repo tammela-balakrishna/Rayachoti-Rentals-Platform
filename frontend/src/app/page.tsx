@@ -45,20 +45,18 @@ export default async function HomePage({
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <div>
-            <p className="font-semibold">Backend API not reachable right now</p>
+            <p className="font-semibold">Listings are temporarily unavailable</p>
             <p className="mt-0.5 text-xs text-amber-800">
-              Start PostgreSQL and FastAPI (
-              <code>uvicorn app.main:app --reload --port 8000</code>) to load
-              live Rayachoti listings.
+              Please try again shortly.
             </p>
           </div>
         </div>
       )}
 
-      <section id="listings-grid" className="mt-10 scroll-mt-24">
+      <section id="listings-grid" className="mt-12 scroll-mt-32">
         <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+            <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
               Available Rentals in Rayachoti
             </h2>
             <p className="text-xs text-slate-500">
@@ -71,7 +69,7 @@ export default async function HomePage({
         </div>
 
         {data.items.length > 0 ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:gap-7">
             {data.items.map((property) => (
               <PropertyCard key={property.id} property={property} />
             ))}
