@@ -78,13 +78,13 @@ export function OwnerPlansSection({
           <Crown className="h-3.5 w-3.5" />
           Monetization &amp; Owner Upgrades
         </span>
-        <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+        <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
           {t("plansHeading")}
         </h2>
         <p className="mt-2 text-sm text-slate-600">{t("plansSubheading")}</p>
       </div>
 
-      <div className="mt-10 grid gap-6 md:grid-cols-3">
+      <div className="mt-10 grid items-stretch gap-5 md:grid-cols-3">
         {displayPlans.map((plan) => {
           const isAssisted = plan.tier === "Assisted";
           const isBoost = plan.tier === "Boost";
@@ -96,7 +96,7 @@ export function OwnerPlansSection({
                   ? "bg-gradient-to-br from-slate-900 via-brand-900 to-emerald-950 text-white shadow-xl ring-2 ring-emerald-500/40"
                   : isBoost
                     ? "border-2 border-brand-600 bg-white shadow-card"
-                    : "border border-stone-200 bg-white shadow-sm"
+                    : "border border-slate-200 bg-white shadow-sm"
               }`}
             >
               <div className="flex items-center justify-between">
