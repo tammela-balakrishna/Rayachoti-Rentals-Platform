@@ -2,8 +2,10 @@
 
 from collections.abc import AsyncGenerator
 import ssl
+import os
 
 from sqlalchemy import text
+from sqlalchemy.pool import NullPool
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -29,7 +31,9 @@ def create_engine_for_url(database_url: str) -> AsyncEngine:
         "echo": settings.DB_ECHO,
         "connect_args": _build_connect_args(database_url),
     }
-    if not database_url.startswith("sqlite"):
+    if not database_url.startswith("sqlite") and os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
+        kwargs["poolclass"] = NullPool
+    elif not database_url.startswith("sqlite"):
         kwargs.update(
             {
                 "pool_pre_ping": True,
