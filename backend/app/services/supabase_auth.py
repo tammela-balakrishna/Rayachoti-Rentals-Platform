@@ -13,7 +13,7 @@ def unauthorized():
                          headers={"WWW-Authenticate": "Bearer"})
 
 
-async def verify_supabase_identity(token: str) -> uuid.UUID:
+async def verify_supabase_user(token: str) -> tuple[uuid.UUID, str]:
     base = settings.SUPABASE_URL.rstrip("/")
     if not base or not settings.SUPABASE_PUBLISHABLE_KEY:
         raise unauthorized()
@@ -37,6 +37,14 @@ async def verify_supabase_identity(token: str) -> uuid.UUID:
         user = response.json()
         if user.get("is_anonymous") or user.get("role") != "authenticated" or not user.get("email_confirmed_at"):
             raise unauthorized()
-        return uuid.UUID(user["id"])
+        email = user.get("email")
+        if not isinstance(email, str) or not email.strip():
+            raise unauthorized()
+        return uuid.UUID(user["id"]), email.strip().lower()
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise unauthorized() from exc
+
+
+async def verify_supabase_identity(token: str) -> uuid.UUID:
+    identity, _ = await verify_supabase_user(token)
+    return identity
