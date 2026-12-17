@@ -8,7 +8,7 @@
   }
 
   body {
-    background-color: #faf8f5;
+    background-color: #f5f8f7;
     color: #0f172a;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
@@ -26,4 +26,14 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+@layer base {
+  :focus-visible { outline: 2px solid #059669; outline-offset: 3px; }
+  input, select, textarea { accent-color: #047857; }
+  ::selection { background: #a7f3d0; color: #102a2a; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }
 }
