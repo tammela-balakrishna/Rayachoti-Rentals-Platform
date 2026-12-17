@@ -131,6 +131,8 @@ async def verify_otp_and_login(
     result = await db.execute(select(User).where(User.phone == payload.phone))
     user = result.scalar_one_or_none()
     if user is None:
+        if not payload.legal_accepted or not payload.legal_version:
+            raise HTTPException(428, "Accept the current legal policies to register.")
         user = User(
             name=(payload.name or "Rayachoti User").strip(),
             phone=payload.phone,
@@ -139,6 +141,8 @@ async def verify_otp_and_login(
             is_phone_verified=True,
         )
         db.add(user)
+        await db.flush()
+        db.add(LegalConsent(user_id=user.id, version=payload.legal_version, language=payload.preferred_lang))
     else:
         user.is_phone_verified = True
 
