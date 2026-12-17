@@ -91,6 +91,7 @@ export function Footer() {
                   </Link>
                 </li>
               )}
+              {user?.role === "admin" && <li><Link href="/admin/grievances" className="text-slate-300 hover:text-white">Manage grievances</Link></li>}
               {user?.role === "admin" && (
                 <li>
                   <Link
