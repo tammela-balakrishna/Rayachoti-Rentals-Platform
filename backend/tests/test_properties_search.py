@@ -137,6 +137,7 @@ async def test_authenticated_contact_reveal_logs_lead(
     landlord_signup = await client.post(
         "/api/v1/auth/signup",
         json={
+            "legal_version": "2026-12-17.1", "legal_accepted": True,
             "name": "Owner Rao",
             "phone": "9848011223",
             "password": "password123",
@@ -171,6 +172,7 @@ async def test_authenticated_contact_reveal_logs_lead(
     tenant_signup = await client.post(
         "/api/v1/auth/signup",
         json={
+            "legal_version": "2026-12-17.1", "legal_accepted": True,
             "name": "Tenant Kumar",
             "phone": "9848099887",
             "password": "password123",
@@ -206,6 +208,7 @@ async def test_edit_property_details_images_and_local_upload(
     owner_resp = await client.post(
         "/api/v1/auth/signup",
         json={
+            "legal_version": "2026-12-17.1", "legal_accepted": True,
             "name": "Editor Owner",
             "phone": "9848055555",
             "password": "password123",
