@@ -10,6 +10,12 @@ from app.models.user import UserRole
 from app.utils.security import normalize_phone
 
 
+def validate_password_bytes(value: str) -> str:
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("Password must not exceed 72 UTF-8 bytes.")
+    return value
+
+
 class UserSignupRequest(BaseModel):
     """Public account creation payload (restricted to tenant or landlord roles)."""
 
@@ -21,6 +27,8 @@ class UserSignupRequest(BaseModel):
     preferred_lang: Literal["en", "te"] = "en"
     legal_version: Literal["2026-12-17.1"]
     legal_accepted: Literal[True]
+
+    _password_bytes = field_validator("password")(validate_password_bytes)
 
     @field_validator("phone")
     @classmethod
@@ -125,6 +133,8 @@ class AdminUserCreateRequest(BaseModel):
     password: str = Field(min_length=6, max_length=128)
     role: UserRole = UserRole.FIELD_AGENT
     is_phone_verified: bool = True
+
+    _password_bytes = field_validator("password")(validate_password_bytes)
     preferred_lang: Literal["en", "te"] = "en"
 
     @field_validator("phone")
@@ -142,6 +152,11 @@ class AdminUserUpdateRequest(BaseModel):
     is_phone_verified: bool | None = None
     preferred_lang: Literal["en", "te"] | None = None
     new_password: str | None = Field(default=None, min_length=6, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str | None) -> str | None:
+        return validate_password_bytes(value) if value is not None else None
 
 
 class AdminOverviewResponse(BaseModel):
