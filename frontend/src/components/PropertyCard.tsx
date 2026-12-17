@@ -23,11 +23,12 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
   const coverImage = property.images[0];
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-card-hover">
-      <Link href={`/properties/${property.slug}`} className="relative block h-52 w-full overflow-hidden bg-slate-100">
+    <article className="group flex flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-card-hover">
+      <Link href={`/properties/${property.slug}`} className="relative block aspect-[4/3] w-full overflow-hidden bg-slate-100">
         {coverImage ? (
           <img
             src={coverImage}
+            loading="lazy"
             alt={property.title}
             className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
           />
@@ -84,8 +85,8 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
         </div>
       </Link>
 
-      <div className="flex flex-1 flex-col p-4">
-        <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900 transition group-hover:text-brand-700">
+      <div className="flex flex-1 flex-col p-5">
+        <h3 className="line-clamp-2 text-lg font-bold leading-snug text-slate-900 transition group-hover:text-brand-700">
           <Link href={`/properties/${property.slug}`}>{property.title}</Link>
         </h3>
 
@@ -131,14 +132,14 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
           )}
         </div>
 
-        <div className="mt-auto flex items-center justify-between border-t border-stone-100 pt-3.5 text-xs">
+        <div className="mt-5 flex items-center justify-between border-t border-stone-100 pt-3.5 text-xs">
           <span className="inline-flex items-center gap-1 font-medium text-slate-400">
             <Eye className="h-3.5 w-3.5" />
             {property.view_count} views
           </span>
           <Link
             href={`/properties/${property.slug}`}
-            className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3.5 py-1.5 font-semibold text-white transition hover:bg-brand-700"
+            className="inline-flex items-center gap-1 rounded-xl bg-brand-700 px-4 py-2.5 font-semibold text-white transition hover:bg-brand-700"
           >
             {t("viewDetails")}
             <ArrowUpRight className="h-3.5 w-3.5" />
