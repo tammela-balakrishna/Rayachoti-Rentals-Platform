@@ -41,7 +41,7 @@ export function ContactRevealCard({
   };
 
   return (
-    <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-card">
+    <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card sm:p-7">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-base font-extrabold text-brand-700">
@@ -77,7 +77,7 @@ export function ContactRevealCard({
             href={revealed.whatsapp_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
           >
             <MessageCircle className="h-4 w-4" />
             Chat on WhatsApp
@@ -89,7 +89,7 @@ export function ContactRevealCard({
             type="button"
             disabled={loading}
             onClick={handleReveal}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-brand-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-600 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-600 disabled:opacity-60"
           >
             <Phone className="h-4 w-4" />
             {loading ? "Revealing Contact..." : t("revealContact")}
@@ -103,7 +103,7 @@ export function ContactRevealCard({
         <div className="mt-5 space-y-2.5">
           <Link
             href="/login"
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-brand-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-600"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-600"
           >
             <Lock className="h-4 w-4" />
             Sign In to View Owner Phone
