@@ -74,7 +74,7 @@ export default async function PropertyDetailPage({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-stone-50"
+          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-stone-50"
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Rayachoti Listings
         </Link>
@@ -83,11 +83,11 @@ export default async function PropertyDetailPage({
         </span>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-3">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <div className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-card">
+          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card">
             {property.images.length > 0 ? (
-              <div className="grid gap-2.5 p-2.5 sm:grid-cols-2">
+              <div className="grid gap-3 p-3 sm:grid-cols-2">
                 {property.images.map((url, idx) => (
                   <img
                     key={url}
@@ -109,7 +109,7 @@ export default async function PropertyDetailPage({
             )}
 
             {property.video_url && (
-              <div className="border-t border-stone-200 p-4">
+              <div className="border-t border-slate-200 p-4">
                 <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
                   Property Walkthrough Video
                 </p>
@@ -122,13 +122,13 @@ export default async function PropertyDetailPage({
             )}
           </div>
 
-          <div className="rounded-3xl border border-stone-200 bg-white p-6 shadow-card sm:p-8">
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card sm:p-8">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-bold text-white">
                 {property.bhk_type}
               </span>
               {property.is_verified && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white">
+                <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1 text-xs font-bold text-white">
                   <BadgeCheck className="h-3.5 w-3.5" /> Bala Tech Verified
                 </span>
               )}
@@ -139,7 +139,7 @@ export default async function PropertyDetailPage({
               )}
             </div>
 
-            <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
               {property.title}
             </h1>
 
