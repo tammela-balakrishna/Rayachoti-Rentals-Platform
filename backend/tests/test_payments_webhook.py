@@ -27,6 +27,7 @@ async def test_assisted_plan_upgrade_and_field_verification(
     landlord_resp = await client.post(
         "/api/v1/auth/signup",
         json={
+            "legal_version": "2026-12-17.1", "legal_accepted": True,
             "name": "Prakash Owner",
             "phone": "9000011111",
             "password": "password123",
@@ -121,6 +122,7 @@ async def test_razorpay_webhook_signature_and_idempotency(
     landlord_resp = await client.post(
         "/api/v1/auth/signup",
         json={
+            "legal_version": "2026-12-17.1", "legal_accepted": True,
             "name": "Webhook Owner",
             "phone": "9000033333",
             "password": "password123",
