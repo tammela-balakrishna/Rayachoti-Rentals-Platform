@@ -184,6 +184,7 @@ export function OwnerPlansSection({
           );
         })}
       </div>
+      <p className="mt-6 text-center text-sm text-slate-600">Review our <a href="/service-policy" className="font-semibold text-brand-700 underline">pricing and delivery policy</a> and <a href="/refund-policy" className="font-semibold text-brand-700 underline">refund and cancellation policy</a> before purchasing.</p>
     </section>
   );
 }
