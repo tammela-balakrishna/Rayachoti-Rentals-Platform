@@ -51,7 +51,7 @@ export default async function NeighborhoodSeoPage({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl bg-gradient-to-r from-brand-900 to-brand-700 p-6 text-white shadow-md sm:p-8">
+      <div className="rounded-3xl bg-gradient-to-r from-brand-900 to-brand-700 p-7 text-white shadow-md sm:p-12">
         <Link
           href="/"
           className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white transition hover:bg-white/25"
@@ -63,7 +63,7 @@ export default async function NeighborhoodSeoPage({
             <MapPin className="h-6 w-6" />
           </span>
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+            <h1 className="text-2xl font-extrabold tracking-tight sm:text-4xl">
               Rentals in {localityName}, Rayachoti
             </h1>
             {locality && (
