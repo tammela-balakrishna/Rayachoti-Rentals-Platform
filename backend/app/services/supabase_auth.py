@@ -48,3 +48,33 @@ async def verify_supabase_user(token: str) -> tuple[uuid.UUID, str]:
 async def verify_supabase_identity(token: str) -> uuid.UUID:
     identity, _ = await verify_supabase_user(token)
     return identity
+
+
+async def verified_session_claims(token: str) -> tuple[uuid.UUID, dict]:
+    """Read claims only after the exact token has been validated by Supabase Auth."""
+    import jwt
+    identity, _ = await verify_supabase_user(token)
+    try:
+        claims = jwt.decode(token, options={"verify_signature": False})
+        if uuid.UUID(str(claims["sub"])) != identity:
+            raise unauthorized()
+        return identity, claims
+    except (jwt.InvalidTokenError, ValueError, KeyError, TypeError) as exc:
+        raise unauthorized() from exc
+
+
+def enforce_session_policy(role, claims: dict) -> None:
+    from app.models.user import UserRole
+    if role == UserRole.TENANT:
+        return
+    amr = claims.get("amr")
+    if not isinstance(amr, list):
+        raise HTTPException(403, "Unsupported authentication method.")
+    methods = {item.get("method") for item in amr if isinstance(item, dict)
+               and isinstance(item.get("method"), str)}
+    # Fail closed on OAuth, recovery and unknown authentication methods.
+    allowed = {"password", "otp", "totp"} if role == UserRole.LANDLORD else {"password", "totp"}
+    if not methods or not methods <= allowed or not methods.intersection(allowed - {"totp"}):
+        raise HTTPException(403, "This account requires an approved sign-in method.")
+    if role == UserRole.ADMIN and (claims.get("aal") != "aal2" or "totp" not in methods):
+        raise HTTPException(403, "Administrator MFA required.")
