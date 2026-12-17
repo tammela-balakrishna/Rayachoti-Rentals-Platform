@@ -1,3 +1,4 @@
+import { createClient } from "./supabase/client";
 import { uploadCloudinaryMedia } from "./cloudinary-upload";
 import type {
   OwnerPlan,
@@ -92,12 +93,16 @@ export async function clientApiFetch<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = getStoredToken();
+  let token = getStoredToken();
+  if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+    const { data } = await createClient().auth.getSession();
+    if (data.session) token = data.session.access_token;
+  }
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-  if (token) {
+  if (token && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
   }
 
