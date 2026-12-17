@@ -4,13 +4,19 @@ from collections.abc import AsyncGenerator
 import os
 
 # Configure test environment before importing app settings/database
-os.environ.setdefault("ENVIRONMENT", "development")
-os.environ.setdefault("DEBUG", "true")
-os.environ.setdefault("ALLOW_MOCK_PAYMENTS", "true")
-os.environ.setdefault("RAZORPAY_WEBHOOK_SECRET", "test_webhook_secret_123")
-os.environ.setdefault(
-    "JWT_SECRET_KEY", "test-jwt-secret-key-at-least-32-characters-long"
-)
+os.environ.update({
+    "ENVIRONMENT": "development",
+    "DEBUG": "true",
+    "ALLOW_MOCK_PAYMENTS": "true",
+    "RAZORPAY_KEY_ID": "",
+    "RAZORPAY_KEY_SECRET": "",
+    "RAZORPAY_WEBHOOK_SECRET": "test_webhook_secret_123",
+    "JWT_SECRET_KEY": "test-jwt-secret-key-at-least-32-characters-long",
+    "DATABASE_URL": "sqlite+aiosqlite:///:memory:",
+    "DB_SSL_REQUIRE": "false",
+    "SUPABASE_URL": "",
+    "SUPABASE_PUBLISHABLE_KEY": "",
+})
 
 from httpx import ASGITransport, AsyncClient
 import pytest
