@@ -58,7 +58,7 @@ async def health_check() -> dict[str, str]:
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Database connectivity check failed: {exc}",
+            detail="Database unavailable",
         ) from exc
     return {
         "status": "ok",
@@ -73,5 +73,11 @@ app.include_router(payments.router, prefix=settings.API_V1_PREFIX)
 app.include_router(media.router, prefix=settings.API_V1_PREFIX)
 app.include_router(admin.router, prefix=settings.API_V1_PREFIX)
 
-LOCAL_UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=str(LOCAL_UPLOAD_ROOT)), name="uploads")
+if settings.ENVIRONMENT == "development":
+    LOCAL_UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
+    app.mount("/uploads", StaticFiles(directory=str(LOCAL_UPLOAD_ROOT)), name="uploads")
+
+
+@app.get("/live", tags=["System"])
+async def liveness():
+    return {"status": "ok"}
