@@ -41,6 +41,10 @@ class GrievanceResponse(BaseModel):
 async def version():
     return {"version": VERSION, "revision_date": "2026-12-17"}
 
+async def require_current_consent(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    if not await has_consent(db, user.id):
+        raise HTTPException(428, "Accept the current legal policies before continuing.")
+
 async def has_consent(db, user_id):
     return (await db.scalar(select(LegalConsent.id).where(LegalConsent.user_id == user_id, LegalConsent.version == VERSION))) is not None
 
