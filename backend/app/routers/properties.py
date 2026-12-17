@@ -5,6 +5,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.routers.legal import require_current_consent
 from app.constants import RAYACHOTI_NEIGHBORHOODS
 from app.database import get_db
 from app.models.property import BHKType, FurnishingType, PlanTier, TargetTenant
@@ -136,6 +137,7 @@ async def search_properties(
     "",
     response_model=PropertyDetailResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_current_consent)],
     summary="Create a new Rayachoti property listing (landlord/admin)",
 )
 async def create_property(
@@ -166,6 +168,7 @@ async def get_property(
 @router.patch(
     "/{property_id}",
     response_model=PropertyDetailResponse,
+    dependencies=[Depends(require_current_consent)],
     summary="Update an existing property listing",
 )
 async def update_property(
