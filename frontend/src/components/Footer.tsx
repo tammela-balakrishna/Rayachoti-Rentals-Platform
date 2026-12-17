@@ -115,6 +115,9 @@ export function Footer() {
           </div>
         </div>
 
+        <nav aria-label="Legal policies" className="mt-10 flex flex-wrap gap-x-6 gap-y-3 border-t border-white/15 pt-6 text-sm text-slate-300">
+          {[["terms-and-conditions","Terms & Conditions"],["privacy-policy","Privacy"],["refund-policy","Refund & Cancellation"],["service-policy","Pricing & Delivery"],["listing-policy","Listing Policy"],["disclaimer","Disclaimer"],["cookie-policy","Cookie Policy"],["contact","Contact & Grievances"]].map(([slug,label]) => <Link key={slug} href={`/${slug}`} className="hover:text-white hover:underline">{label}</Link>)}
+        </nav>
         <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
           <p>
             © {new Date().getFullYear()} Bala Tech IT Solution • Rayachoti,
