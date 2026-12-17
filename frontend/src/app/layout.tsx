@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import LegalActions from "@/components/LegalActions";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { LanguageProvider } from "@/components/LanguageProvider";
@@ -31,6 +32,7 @@ export default function RootLayout({
         <LanguageProvider>
           <Header />
           <main className="mx-auto min-h-[80vh] max-w-7xl px-4 py-6 sm:px-6 lg:py-10">
+            <LegalActions />
             {children}
           </main>
           <Footer />
