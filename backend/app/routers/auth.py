@@ -86,3 +86,34 @@ async def refresh_token(
 )
 async def get_me(current_user: User = Depends(get_current_user)) -> UserPublicResponse:
     return UserPublicResponse.model_validate(current_user)
+
+
+# These endpoints authenticate the Supabase identity before an application
+# profile exists; they deliberately do not use get_current_user.
+from app.schemas.user import SupabaseOnboardingRequest
+from app.services.supabase_onboarding import onboard_tenant, link_tenant
+from app.utils.deps import bearer_scheme
+from fastapi import HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
+
+
+@router.post("/supabase/onboard", response_model=UserPublicResponse, status_code=201)
+async def supabase_onboard(
+    payload: SupabaseOnboardingRequest,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: AsyncSession = Depends(get_db),
+):
+    if credentials is None:
+        raise HTTPException(401, "Supabase access token required.")
+    return await onboard_tenant(credentials.credentials, payload, db)
+
+
+@router.post("/supabase/link", response_model=UserPublicResponse)
+async def supabase_link(
+    payload: UserLoginRequest,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: AsyncSession = Depends(get_db),
+):
+    if credentials is None:
+        raise HTTPException(401, "Supabase access token required.")
+    return await link_tenant(credentials.credentials, payload, db)
