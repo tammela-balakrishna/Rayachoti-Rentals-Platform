@@ -1,0 +1,47 @@
+name: Backend CI and deployment
+on:
+  push:
+    branches: [main, feature/aws-lambda-cloudinary-migration]
+    paths: ['backend/**', '.github/workflows/backend.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+  deploy:
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_AWS_DEPLOY == 'true'
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-south-1
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+      - name: Build and deploy
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
+          FUNCTION: ${{ vars.LAMBDA_FUNCTION_NAME }}
+        run: |
+          docker build --platform linux/amd64 --provenance=false -f backend/Dockerfile.lambda -t "$IMAGE" backend
+          docker push "$IMAGE"
+          aws lambda update-function-code --function-name "$FUNCTION" --image-uri "$IMAGE"
+          aws lambda wait function-updated --function-name "$FUNCTION"
+      - run: curl --fail --retry 5 --retry-all-errors "${{ vars.BACKEND_URL }}/health"
