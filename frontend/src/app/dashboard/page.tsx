@@ -279,7 +279,7 @@ export default function LandlordDashboardPage() {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-lg rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-card">
+      <div className="mx-auto max-w-lg rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-card">
         <Building2 className="mx-auto h-10 w-10 text-brand-700" />
         <h1 className="mt-3 text-xl font-extrabold text-slate-900">
           Owner Dashboard
@@ -291,13 +291,13 @@ export default function LandlordDashboardPage() {
         <div className="mt-6 flex justify-center gap-3">
           <Link
             href="/login"
-            className="rounded-full bg-brand-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-600"
+            className="rounded-xl bg-brand-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-600"
           >
             Sign In
           </Link>
           <Link
             href="/signup"
-            className="rounded-full border border-stone-200 px-6 py-2.5 text-sm font-bold text-slate-700 hover:bg-stone-50"
+            className="rounded-full border border-slate-200 px-6 py-2.5 text-sm font-bold text-slate-700 hover:bg-stone-50"
           >
             Register as Owner
           </Link>
@@ -308,7 +308,7 @@ export default function LandlordDashboardPage() {
 
   if (user.role !== "landlord" && user.role !== "admin") {
     return (
-      <div className="mx-auto max-w-lg rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-card">
+      <div className="mx-auto max-w-lg rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-card">
         <h1 className="text-xl font-extrabold text-slate-900">
           Tenant View Active
         </h1>
@@ -318,7 +318,7 @@ export default function LandlordDashboardPage() {
         </p>
         <Link
           href="/"
-          className="mt-6 inline-flex items-center justify-center rounded-full bg-brand-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-600"
+          className="mt-6 inline-flex items-center justify-center rounded-xl bg-brand-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-600"
         >
           Browse Rayachoti Homes
         </Link>
@@ -338,7 +338,7 @@ export default function LandlordDashboardPage() {
             ? "Bala Tech Admin Property Console"
             : "Bala Tech Owner Console"}
         </p>
-        <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">
+        <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
           Welcome, {user.name}
         </h1>
         <p className="mt-1 text-sm text-brand-100">
@@ -346,22 +346,22 @@ export default function LandlordDashboardPage() {
           upgrade visibility with Razorpay.
         </p>
 
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl bg-white/10 p-4 backdrop-blur">
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:grid-cols-4">
+          <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
             <p className="text-xs text-brand-100">Managed Listings</p>
             <p className="mt-1 text-2xl font-extrabold">{listings.length}</p>
           </div>
-          <div className="rounded-2xl bg-white/10 p-4 backdrop-blur">
+          <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
             <p className="text-xs text-brand-100">Total Property Views</p>
             <p className="mt-1 text-2xl font-extrabold">{totalViews}</p>
           </div>
-          <div className="rounded-2xl bg-white/10 p-4 backdrop-blur">
+          <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
             <p className="text-xs text-brand-100">Tenant Leads</p>
             <p className="mt-1 text-2xl font-extrabold text-saffron-400">
               {totalLeads}
             </p>
           </div>
-          <div className="rounded-2xl bg-white/10 p-4 backdrop-blur">
+          <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
             <p className="text-xs text-brand-100">Field Verified</p>
             <p className="mt-1 text-2xl font-extrabold text-emerald-300">
               {verifiedCount}
@@ -384,7 +384,7 @@ export default function LandlordDashboardPage() {
       <div className="grid gap-8 lg:grid-cols-5">
         <form
           onSubmit={handleCreateProperty}
-          className="space-y-4 rounded-3xl border border-stone-200 bg-white p-6 shadow-card lg:col-span-2"
+          className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-card lg:col-span-2"
         >
           <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
             <PlusCircle className="h-4 w-4 text-brand-600" />
@@ -397,14 +397,14 @@ export default function LandlordDashboardPage() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title (e.g. Spacious 2BHK near S.N. Colony Park)"
-            className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm focus:border-brand-600 focus:bg-white focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <select
               value={neighborhood}
               onChange={(e) => setNeighborhood(e.target.value)}
-              className="rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             >
               {RAYACHOTI_NEIGHBORHOODS.map((n) => (
                 <option key={n.slug} value={n.nameEn}>
@@ -415,7 +415,7 @@ export default function LandlordDashboardPage() {
             <select
               value={bhkType}
               onChange={(e) => setBhkType(e.target.value as BHKType)}
-              className="rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             >
               {BHK_OPTIONS.map((b) => (
                 <option key={b} value={b}>
@@ -425,7 +425,7 @@ export default function LandlordDashboardPage() {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <input
               type="number"
               required
@@ -433,7 +433,7 @@ export default function LandlordDashboardPage() {
               value={rentAmount}
               onChange={(e) => setRentAmount(e.target.value)}
               placeholder="Monthly Rent (₹)"
-              className="rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             />
             <input
               type="number"
@@ -442,15 +442,15 @@ export default function LandlordDashboardPage() {
               value={securityDeposit}
               onChange={(e) => setSecurityDeposit(e.target.value)}
               placeholder="Deposit (₹)"
-              className="rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <select
               value={targetTenant}
               onChange={(e) => setTargetTenant(e.target.value as TargetTenant)}
-              className="rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             >
               {TARGET_TENANT_OPTIONS.map((tt) => (
                 <option key={tt} value={tt}>
@@ -461,7 +461,7 @@ export default function LandlordDashboardPage() {
             <select
               value={furnishing}
               onChange={(e) => setFurnishing(e.target.value as FurnishingType)}
-              className="rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             >
               {FURNISHING_OPTIONS.map((f) => (
                 <option key={f} value={f}>
@@ -476,7 +476,7 @@ export default function LandlordDashboardPage() {
             value={landmark}
             onChange={(e) => setLandmark(e.target.value)}
             placeholder="Nearby Landmark (e.g. Opp. Govt Hospital)"
-            className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
           />
 
           <textarea
@@ -485,7 +485,7 @@ export default function LandlordDashboardPage() {
             value={fullAddress}
             onChange={(e) => setFullAddress(e.target.value)}
             placeholder="Door No, Street, Colony, Rayachoti"
-            className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
           />
 
           <textarea
@@ -493,7 +493,7 @@ export default function LandlordDashboardPage() {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Additional details (floor, water timings, rules...)"
-            className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
           />
 
           <div className="space-y-1.5 rounded-2xl bg-canvas p-3.5">
@@ -563,7 +563,7 @@ export default function LandlordDashboardPage() {
 
           <button
             type="submit"
-            className="w-full rounded-full bg-brand-700 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-600"
+            className="w-full rounded-xl bg-brand-700 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-600"
           >
             Publish Free Listing
           </button>
@@ -587,8 +587,8 @@ export default function LandlordDashboardPage() {
                 key={item.id}
                 className={`rounded-3xl border bg-white p-5 shadow-card transition ${
                   item.is_active
-                    ? "border-stone-200"
-                    : "border-stone-200 opacity-75"
+                    ? "border-slate-200"
+                    : "border-slate-200 opacity-75"
                 }`}
               >
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -673,7 +673,7 @@ export default function LandlordDashboardPage() {
                   <button
                     type="button"
                     onClick={() => handleToggleActive(item)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-stone-100"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-stone-100"
                   >
                     {item.is_active ? (
                       <>
@@ -690,7 +690,7 @@ export default function LandlordDashboardPage() {
                     <button
                       type="button"
                       onClick={() => handleUpgradePlan(item.id, "Boost")}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-brand-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-600"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-600"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       Upgrade to Boost (₹299)
@@ -701,7 +701,7 @@ export default function LandlordDashboardPage() {
                     <button
                       type="button"
                       onClick={() => handleUpgradePlan(item.id, "Assisted")}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
                     >
                       <BadgeCheck className="h-3.5 w-3.5" />
                       Upgrade to Assisted (₹999)
