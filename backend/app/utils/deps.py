@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models.user import User, UserRole
 from app.utils.security import decode_token
+from app.services.supabase_auth import verify_supabase_identity
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -20,12 +21,17 @@ async def _resolve_user_from_token(token: str, db: AsyncSession) -> User:
     try:
         payload = decode_token(token, expected_type="access")
         user_id = uuid.UUID(str(payload["sub"]))
-    except (ValueError, KeyError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Could not validate authentication credentials.",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from exc
+    except (ValueError, KeyError):
+        auth_id = await verify_supabase_identity(token)
+        result = await db.execute(select(User).where(User.auth_user_id == auth_id))
+        user = result.scalar_one_or_none()
+        if user is None:
+            raise HTTPException(403, "Application account linking required.")
+        # Until provider-specific authorization and MFA are implemented,
+        # Supabase sessions are accepted only for tenants.
+        if user.role != UserRole.TENANT:
+            raise HTTPException(403, "This account must use its existing login method.")
+        return user
 
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
