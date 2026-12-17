@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Header, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.routers.legal import require_current_consent
 from app.constants import get_owner_plans
 from app.database import get_db
 from app.models.payment import Payment
@@ -32,6 +33,7 @@ async def list_owner_plans() -> list[OwnerPlanResponse]:
 
 @router.post(
     "/create-order",
+    dependencies=[Depends(require_current_consent)],
     response_model=CreateOrderResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a Razorpay order for Boost or Assisted Field Plan",
