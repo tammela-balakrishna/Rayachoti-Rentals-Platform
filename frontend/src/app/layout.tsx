@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/components/AuthProvider";
-import LegalActions from "@/components/LegalActions";
-import { Footer } from "@/components/Footer";
-import { Header } from "@/components/Header";
+import { AppChrome } from "@/components/auth/AppChrome";
 import { LanguageProvider } from "@/components/LanguageProvider";
 
 export const metadata: Metadata = {
@@ -32,12 +30,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-canvas font-sans text-slate-900 antialiased selection:bg-brand-100 selection:text-brand-900">
         <AuthProvider>
         <LanguageProvider>
-          <Header />
-          <main className="mx-auto min-h-[80vh] max-w-7xl px-4 py-6 sm:px-6 lg:py-10">
-            <LegalActions />
-            {children}
-          </main>
-          <Footer />
+          <AppChrome>{children}</AppChrome>
         </LanguageProvider>
         </AuthProvider>
       </body>

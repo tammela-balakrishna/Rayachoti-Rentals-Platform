@@ -1,0 +1,75 @@
+# Authentication refactor: rollout and QA
+
+Supabase Auth is the browser's only session provider. FastAPI validates the exact
+bearer token via Supabase /auth/v1/user (signature validation by the issuer),
+then rejects wrong issuer/audience/subject/expiry and loads the application
+profile with the unique auth_user_id. The application database authorizes roles
+and MFA. Browser metadata is onboarding input only, never authority for staff roles.
+
+## Safe rollout (do not deploy until ready)
+
+1. Back up the database using the normal provider backup procedure. Do not delete
+   application users or create a second profile table. Existing migration
+   20261218_0003 added the unique nullable auth_user_id. The additive
+   20261218_0004 migration creates only auth_attempts, keyed by HMAC of the
+   credential-attempt identifier, with RLS on PostgreSQL. No existing records
+   are rewritten. Run alembic upgrade head on a staging clone first.
+2. Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and
+   NEXT_PUBLIC_API_URL on the frontend; set SUPABASE_URL and
+   SUPABASE_PUBLISHABLE_KEY on FastAPI to the same project. Never use a service
+   role key in public config. Use the existing strong JWT_SECRET_KEY for
+   HMAC rate-limit counters. ALLOW_LEGACY_AUTH defaults false. It can temporarily
+   permit old non-admin legacy clients, but **never** legacy admin access or
+   linked accounts; turn it off after migration. Legacy public signup and
+   mobile OTP are development-only.
+3. Verify admin/field-agent email addresses on existing application records via
+   an authorized operator before migration. For new staff, an MFA-verified
+   admin creates the application record with the registered email and temporary
+   migration password using the existing admin UI. Communicate temporary
+   credentials securely. Users use /migrate-account, verify their email,
+   then prove previous password ownership. Staff use email/password, not OTP
+   or Google. An admin with no registered email needs operator identity
+   verification and corrective email assignment before rollout. For admin
+   migration, complete TOTP then re-enter the old credential if prompted.
+   Existing ID and role are preserved; the legacy password hash for a
+   successfully linked account is replaced with a non-usable marker.
+   Legacy users who have forgotten their old password require an authorized
+   identity-verified recovery process BEFORE linking; never infer ownership
+   from phone/email matching alone. Password reset is for Supabase accounts.
+   Do not launch until an existing administrator has completed migration
+   and verified admin APIs using MFA in staging.
+4. Supabase Authentication: enable Email and Google ONLY for this project,
+   enable Confirm email, set minimum password length >=8, enable TOTP MFA.
+   Configure the Site URL and allowlist exact app origins + /auth/callback
+   and /reset-password (including http://localhost:3000 for local tests).
+   In Google Cloud OAuth Testing, add tenant test addresses; configure the
+   Supabase callback URL shown by the dashboard as the authorized redirect URI.
+   Do not expose the client secret. Google OAuth is tenant-only at the backend.
+5. Supabase Auth SMTP: configure the already authorized Gmail SMTP inbox
+   using an app password with 2-step verification. Never commit SMTP secrets.
+   Set email OTP length to 6, expiry to 300 seconds if desired, and resend
+   minimum interval to 60 seconds. The app's countdown is a UI cooldown,
+   not a security limit; Supabase enforces actual delivery and expiry limits.
+   Configure rate limits in Supabase plus API Gateway/WAF for general auth API
+   abuse; migration credential attempts use database-backed counters
+   (8/identity and 12/phone/10-min window). Template examples in
+   docs/auth-email-templates.md. Verify provider delivery with an isolated
+   test inbox before rollout.
+6. Password reset: use a recovery token hash link; PKCE recovery redirects
+   are supported only with the original browser verifier. After success
+   globally sign out and sign in again. MFA is not bypassed by reset.
+   Lost authenticator recovery must be performed by an authorized Supabase
+   operator after identity verification; do not allow self-service MFA bypass.
+7. Test tenant Google, email/password, OTP; landlord password and OTP;
+   staff password; admin password + TOTP; role redirects and access denials,
+   expiry, refresh, logout, account link collision, legal consent and recovery.
+   No production records or live payments in automated tests.
+
+## Testing
+
+Run backend/.venv/bin/pytest in backend after installing requirements.txt.
+Frontend: npm ci, npx tsc --noEmit, npm run build. Browser QA harness
+(frontend/tests/auth_ui.py) uses local dummy config and mocked services; run
+against a running local dev or production preview, not real accounts.
+Live OAuth, email delivery, hosted Auth token validation, global revocation
+and TOTP must be verified with approved test accounts on an isolated project.

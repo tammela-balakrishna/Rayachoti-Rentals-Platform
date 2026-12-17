@@ -150,10 +150,10 @@ export default function AdminDashboardPage() {
     try {
       const payload: Record<string, unknown> = {
         name: editName.trim(),
-        email: editEmail.trim() || null,
         role: editRole,
         is_phone_verified: editVerified,
       };
+      if ((editEmail.trim() || null) !== editingUser.email) payload.email = editEmail.trim() || null;
       if (editPassword.trim()) {
         payload.new_password = editPassword.trim();
       }
@@ -723,10 +723,11 @@ export default function AdminDashboardPage() {
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-700">
-                  Email (Optional)
+                  Email (required for staff)
                 </label>
                 <input
                   type="email"
+                  required={newRole==="admin"||newRole==="field_agent"}
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
                   placeholder="assistant@balatech.in"
@@ -735,12 +736,12 @@ export default function AdminDashboardPage() {
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-700">
-                  Temporary Password (min 6 chars)
+                  Temporary migration password (min 8 chars)
                 </label>
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  minLength={8}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"

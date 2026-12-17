@@ -1,4 +1,4 @@
-import { createClient } from "./supabase/client";
+import { currentToken } from "./auth";
 import { uploadCloudinaryMedia } from "./cloudinary-upload";
 import type {
   OwnerPlan,
@@ -84,20 +84,11 @@ export async function fetchOwnerPlansSSR(): Promise<OwnerPlan[]> {
   }
 }
 
-export function getStoredToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("rr_access_token");
-}
-
 export async function clientApiFetch<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  let token = getStoredToken();
-  if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
-    const { data } = await createClient().auth.getSession();
-    if (data.session) token = data.session.access_token;
-  }
+  const token = await currentToken();
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");

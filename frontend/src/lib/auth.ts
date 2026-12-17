@@ -1,0 +1,61 @@
+import type { UserPublic } from "./types";
+import { createClient, authConfigured } from "./supabase/client";
+export { authConfigured };
+export const PASSWORD_MIN = 8;
+export const roleHome = (role: UserPublic["role"]) =>
+  ({
+    tenant: "/",
+    landlord: "/dashboard",
+    field_agent: "/admin/verifications",
+    admin: "/admin",
+  })[role];
+export const validPhone = (value: string) =>
+  /^(?:\+91|91|0)?[6-9]\d{9}$/.test(value.replace(/[\s-]/g, ""));
+export function errorMessage(error: unknown) {
+  const e = error as { status?: number; code?: string; message?: string };
+  if (e?.status === 429 || e?.code === "over_email_send_rate_limit")
+    return "Too many requests. Please wait and try again.";
+  return e instanceof Error
+    ? e.message
+    : "Unable to complete your request. Please try again.";
+}
+export function clearLegacy() {
+  if (typeof window !== "undefined")
+    for (const key of ["rr_access_token", "rr_refresh_token", "rr_user"])
+      localStorage.removeItem(key);
+}
+export async function currentToken() {
+  if (!authConfigured || typeof window === "undefined") return null;
+  const { data, error } = await createClient().auth.getSession();
+  if (error) return null;
+  return data.session?.access_token ?? null;
+}
+export function saveVerification(
+  email: string,
+  kind: "signup" | "login" | "migration",
+) {
+  sessionStorage.setItem(
+    "rr_email_verification",
+    JSON.stringify({ email, kind, sentAt: Date.now() }),
+  );
+}
+export type Verification = {
+  email: string;
+  kind: "signup" | "login" | "migration";
+  sentAt: number;
+};
+export function readVerification(): Verification | null {
+  try {
+    const v = JSON.parse(
+      sessionStorage.getItem("rr_email_verification") || "null",
+    );
+    return v &&
+      typeof v.email === "string" &&
+      ["signup", "login", "migration"].includes(v.kind) &&
+      typeof v.sentAt === "number"
+      ? v
+      : null;
+  } catch {
+    return null;
+  }
+}

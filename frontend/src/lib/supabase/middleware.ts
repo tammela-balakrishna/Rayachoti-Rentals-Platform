@@ -19,6 +19,6 @@ export async function updateSession(request: NextRequest) {
     },
   });
   await supabase.auth.getClaims();
-  // Public browsing and legacy sessions remain available during migration.
+  // The FastAPI API is authoritative for application profiles and roles.
   return response;
 }

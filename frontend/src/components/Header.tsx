@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {useState} from "react";
 import { usePathname } from "next/navigation";
 import {
   Building2,
@@ -13,6 +14,7 @@ import { useAppContext } from "./LanguageProvider";
 
 export function Header() {
   const pathname = usePathname();
+  const [logoutError,setLogoutError]=useState(false);
   const { lang, setLang, t, user, logout } = useAppContext();
 
   const isOwner = user?.role === "landlord" || user?.role === "admin";
@@ -135,7 +137,7 @@ export function Header() {
               </Link>
               <button
                 type="button"
-                onClick={logout}
+                onClick={()=>{setLogoutError(false);void logout().catch(()=>setLogoutError(true));}}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-stone-200 text-slate-500 transition hover:bg-red-50 hover:text-red-600"
                 title={t("logout")}
               >
@@ -161,6 +163,7 @@ export function Header() {
           )}
         </div>
       </div>
+      {logoutError&&<p role="alert" className="mx-auto max-w-7xl px-4 pb-2 text-sm text-red-700">Unable to sign out. Please try again.</p>}
     </header>
   );
 }

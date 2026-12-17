@@ -10,15 +10,14 @@ interface AppContextValue {
   setLang: (lang: Language) => void;
   t: (key: string) => string;
   user: UserPublic | null;
-  setAuthSession: (accessToken: string, refreshToken: string, user: UserPublic) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Language>("en");
-  const { user, setAuthSession, logout } = useAuth();
+  const { user, logout } = useAuth();
 
   useEffect(() => {
     const savedLang = localStorage.getItem("rr_lang");
@@ -36,7 +35,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AppContext.Provider
-      value={{ lang, setLang, t, user, setAuthSession, logout }}
+      value={{ lang, setLang, t, user, logout }}
     >
       {children}
     </AppContext.Provider>

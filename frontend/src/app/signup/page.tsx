@@ -1,178 +1,201 @@
 "use client";
-
-import React, { useState } from "react";
-import Link from "next/link";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, Home, Search } from "lucide-react";
+import Link from "next/link";
 import { useAppContext } from "@/components/LanguageProvider";
-
 import { createClient } from "@/lib/supabase/client";
-
+import {
+  errorMessage,
+  PASSWORD_MIN,
+  saveVerification,
+  validPhone,
+} from "@/lib/auth";
+import { getApiBaseUrl } from "@/lib/api";
+import {
+  Action,
+  AuthShell,
+  Field,
+  Notice,
+  AuthLink,
+  useAuthText,
+} from "@/components/auth/AuthUI";
 export default function SignupPage() {
-  const router = useRouter();
-  const { lang } = useAppContext();
-
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"tenant" | "landlord">("tenant");
-  const [sent,setSent]=useState(false);
-  const [code,setCode]=useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const t = useAuthText(),
+    { lang } = useAppContext(),
+    router = useRouter();
+  const [role, setRole] = useState<"tenant" | "landlord">("tenant"),
+    [name, setName] = useState(""),
+    [phone, setPhone] = useState(""),
+    [email, setEmail] = useState(""),
+    [password, setPassword] = useState(""),
+    [accepted, setAccepted] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function submit(e: FormEvent) {
     e.preventDefault();
-    setLoading(true);
-    setError(null);
-    try {
-      const supabase=createClient();
-      if(sent){
-        const {data,error}=await supabase.auth.verifyOtp({email:email.trim(),token:code.trim(),type:"email"});
-        if(error||!data.session)throw error??new Error("Verification did not establish a session.");
-        router.push("/auth/callback");
-      }else{
-        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{name,phone,preferred_lang:lang,requested_role:role}}});
-        if(error)throw error;
-        if(data.session)router.push("/auth/callback");
-        else setSent(true);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Signup failed.");
-    } finally {
-      setLoading(false);
+    setError("");
+    if (!validPhone(phone)) {
+      setError(
+        t(
+          "Enter a valid Indian mobile number.",
+          "సరైన భారతీయ మొబైల్ నంబర్ నమోదు చేయండి.",
+        ),
+      );
+      return;
     }
-  };
-
+    setBusy(true);
+    try {
+      sessionStorage.removeItem("rr_migration");
+      const address = email.trim().toLowerCase();
+      const legal = await fetch(getApiBaseUrl() + "/api/v1/legal/version", {
+        cache: "no-store",
+      });
+      if (!legal.ok) throw new Error("Unable to load current policies.");
+      const { version } = await legal.json();
+      const { data, error } = await createClient().auth.signUp({
+        email: address,
+        password,
+        options: {
+          data: {
+            name: name.trim(),
+            phone,
+            requested_role: role,
+            preferred_lang: lang,
+            legal_version: version,
+            legal_accepted: accepted,
+          },
+          emailRedirectTo: location.origin + "/auth/callback",
+        },
+      });
+      if (error) throw error;
+      if (data.session) router.replace("/auth/callback");
+      else {
+        saveVerification(address, "signup");
+        router.push("/verify-email");
+      }
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+      setPassword("");
+    }
+  }
   return (
-    <div className="mx-auto max-w-lg py-8 sm:py-14">
-      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card sm:p-10">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-700 text-white shadow-sm">
-            <Building2 className="h-5 w-5" />
+    <AuthShell
+      title={t("Create your account", "మీ ఖాతాను సృష్టించండి")}
+      subtitle={t(
+        "Find a home or list your rental property.",
+        "ఇల్లు కనుగొనండి లేదా మీ ఆస్తిని నమోదు చేయండి.",
+      )}
+    >
+      {error && <Notice error>{error}</Notice>}
+      <form onSubmit={submit} className="space-y-4">
+        <fieldset disabled={busy}>
+          <legend className="mb-2 text-sm font-semibold">
+            {t("I am a", "నేను")}
+          </legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(["tenant", "landlord"] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                aria-pressed={role === r}
+                onClick={() => setRole(r)}
+                className={
+                  "min-h-11 rounded-xl border px-2 text-sm font-semibold " +
+                  (role === r
+                    ? "border-brand-600 bg-brand-50 text-brand-700"
+                    : "border-slate-300 text-slate-600")
+                }
+              >
+                {r === "tenant"
+                  ? t("Tenant", "అద్దెదారు")
+                  : t("Property owner", "ఆస్తి యజమాని")}
+              </button>
+            ))}
           </div>
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-              Create Your Account
-            </h1>
-            <p className="text-xs text-slate-500">
-              Bala Tech IT Solution • Zero-brokerage Rayachoti rentals
-            </p>
-          </div>
-        </div>
-
-        {error && (
-          <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => setRole("landlord")}
-              className={`flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-3 text-xs font-bold transition ${
-                role === "landlord"
-                  ? "border-brand-600 bg-brand-50 text-brand-700 shadow-sm"
-                  : "border-slate-200 bg-stone-50 text-slate-600"
-              }`}
+        </fieldset>
+        <Field
+          label={t("Full name", "పూర్తి పేరు")}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoComplete="name"
+          required
+          minLength={2}
+          maxLength={120}
+          disabled={busy}
+        />
+        <Field
+          label={t("Mobile number", "మొబైల్ నంబర్")}
+          type="tel"
+          autoComplete="tel"
+          required
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          disabled={busy}
+        />
+        <Field
+          label={t("Email address", "ఇమెయిల్ చిరునామా")}
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          disabled={busy}
+        />
+        <Field
+          label={t(
+            "Password (at least 8 characters)",
+            "పాస్‌వర్డ్ (కనీసం 8 అక్షరాలు)",
+          )}
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={PASSWORD_MIN}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          disabled={busy}
+        />
+        <label className="flex items-start gap-3 text-sm leading-relaxed text-slate-600">
+          <input
+            required
+            type="checkbox"
+            checked={accepted}
+            onChange={(e) => setAccepted(e.target.checked)}
+            className="mt-1 h-5 w-5 shrink-0"
+            disabled={busy}
+          />
+          <span>
+            {t(
+              "I am at least 18 and accept the",
+              "నాకు 18 సంవత్సరాలు నిండాయి మరియు అంగీకరిస్తున్నాను",
+            )}{" "}
+            <Link
+              target="_blank"
+              href="/terms-and-conditions"
+              className="font-semibold text-brand-700 underline"
             >
-              <Home className="h-3.5 w-3.5" />
-              Property Owner
-            </button>
-            <button
-              type="button"
-              onClick={() => setRole("tenant")}
-              className={`flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-3 text-xs font-bold transition ${
-                role === "tenant"
-                  ? "border-brand-600 bg-brand-50 text-brand-700 shadow-sm"
-                  : "border-slate-200 bg-stone-50 text-slate-600"
-              }`}
+              {t("Terms", "నిబంధనలు")}
+            </Link>{" "}
+            {t("and", "మరియు")}{" "}
+            <Link
+              target="_blank"
+              href="/privacy-policy"
+              className="font-semibold text-brand-700 underline"
             >
-              <Search className="h-3.5 w-3.5" />
-              Looking to Rent
-            </button>
-          </div>
-
-          <div>
-            <label className="text-xs font-bold text-slate-700">Full Name</label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Srinivas Reddy"
-              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
-            />
-          </div>
-
-          <div>
-            <label className="text-xs font-bold text-slate-700">
-              Mobile Number (10 digits)
-            </label>
-            <input
-              type="tel"
-              required
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="9876543210"
-              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
-            />
-          </div>
-
-          <div>
-            <label className="text-xs font-bold text-slate-700">
-              Email
-            </label>
-            <input
-              type="email"
-              required
-              disabled={sent}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
-              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
-            />
-          </div>
-
-          <div>
-            <label className="text-xs font-bold text-slate-700">
-              Password (min 6 characters)
-            </label>
-            <input
-              type="password"
-              disabled={sent}
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
-            />
-          </div>
-
-          <label className="flex items-start gap-3 text-sm leading-relaxed text-slate-600"><input type="checkbox" required className="mt-1 h-4 w-4 shrink-0" /><span>I confirm I am at least 18 and agree to the <Link href="/terms-and-conditions" target="_blank" className="font-semibold text-brand-700 underline">Terms and Conditions</Link>. I have read the <Link href="/privacy-policy" target="_blank" className="font-semibold text-brand-700 underline">Privacy Policy</Link>.</span></label>
-          {sent&&<label className="block text-sm">Enter the code sent to your email<input required autoComplete="one-time-code" inputMode="numeric" value={code} onChange={e=>setCode(e.target.value)} className="block w-full border rounded-xl p-3"/></label>}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-xl bg-brand-700 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-600 disabled:opacity-60"
-          >
-            {loading ? "Please wait..." : sent ? "Verify email" : "Create Account"}
-          </button>
-        </form>
-
-        <p className="mt-5 text-center text-xs text-slate-600">
-          Already have an account?{" "}
-          <Link
-            href="/login"
-            className="font-bold text-brand-700 hover:underline"
-          >
-            Sign in
-          </Link>
-        </p>
-      </div>
-    </div>
+              {t("Privacy Policy", "గోప్యతా విధానం")}
+            </Link>
+            .
+          </span>
+        </label>
+        <Action busy={busy} type="submit">
+          {t("Create account", "ఖాతా సృష్టించండి")}
+        </Action>
+      </form>
+      <p className="text-center text-sm text-slate-600">
+        {t("Already registered?", "ఇప్పటికే ఖాతా ఉందా?")}{" "}
+        <AuthLink href="/login">{t("Sign in", "లాగిన్")}</AuthLink>
+      </p>
+    </AuthShell>
   );
 }

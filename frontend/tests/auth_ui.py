@@ -1,0 +1,80 @@
+"""Isolated UI tests. Never point BASE_URL at production.
+Run using Python + playwright with a local preview and dummy Supabase env.
+"""
+import json
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+BASE=os.getenv("RR_TEST_BASE","http://127.0.0.1:3098")
+assert BASE.startswith("http://127.0.0.1:"), "Local preview only"
+SCREEN=Path(os.getenv("RR_SCREEN_DIR","/tmp/rr-auth-screens"));SCREEN.mkdir(parents=True,exist_ok=True)
+ROUTES=["login","signup","verify-email","migrate-account","forgot-password","reset-password","auth/callback","complete-profile","account/security"]
+passed=failed=0
+def check(name,fn):
+    global passed,failed
+    try:fn();passed+=1;print("PASS",name,flush=True)
+    except Exception as e:failed+=1;print("FAIL",name,str(e)[:400],flush=True)
+
+with sync_playwright() as p:
+    executable=os.getenv("CHROMIUM_EXECUTABLE")
+    browser=p.chromium.launch(**({"executable_path":executable} if executable else {}),headless=True,args=["--no-sandbox"])
+    for width,height in [(1440,900),(768,1024),(390,844),(320,640)]:
+        context=browser.new_context(viewport={"width":width,"height":height})
+        page=context.new_page()
+        for route in ROUTES:
+            def render():
+                response=page.goto(BASE+"/"+route,wait_until="networkidle",timeout=45000)
+                assert response.status==200
+                assert page.locator("h1").count()==1
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                if route in ("login","signup") and width in (1440,390):
+                    page.screenshot(path=str(SCREEN/f"{route}-{width}.png"),full_page=True,animations="disabled")
+            check(f"{width}px /{route}",render)
+        context.close()
+    context=browser.new_context(viewport={"width":390,"height":844})
+    page=context.new_page()
+    def visit(path): page.goto(BASE+path,wait_until="networkidle")
+    def methods():
+        visit("/login")
+        assert page.locator("input[type=password]").count()==1
+        page.get_by_role("button",name="Email OTP",exact=True).click()
+        assert page.locator("input[type=password]").count()==0
+        assert page.get_by_role("button",name="Send email code").count()==1
+        assert page.get_by_text("Demo",exact=False).count()==0
+        page.get_by_role("button",name="Password",exact=True).click()
+        field=page.locator("input[type=password]");field.fill("test-password")
+        page.get_by_role("button",name="Show password").click()
+        assert page.locator("input[type=text]").input_value()=="test-password"
+    check("one active login method and password visibility",methods)
+    def navigation(start,label,end):
+        visit(start);page.get_by_role("link",name=label,exact=True).click();page.wait_for_url("**"+end)
+    check("login -> signup",lambda:navigation("/login","Create account","/signup"))
+    check("login -> recovery",lambda:navigation("/login","Forgot password?","/forgot-password"))
+    check("login -> migration",lambda:navigation("/login","Link an existing mobile account","/migrate-account"))
+    check("reset invalid link -> new request",lambda:navigation("/reset-password","Request a new link","/forgot-password"))
+    def locale():
+        visit("/login");page.get_by_role("button",name="తెలుగు").click();assert page.locator("h1").inner_text()=="మళ్లీ స్వాగతం";page.get_by_role("button",name="EN",exact=True).click()
+    check("English/Telugu switch",locale)
+    # Mock only the local dummy Auth host and app API. No real emails or users.
+    user={"id":"11111111-1111-4111-8111-111111111111","aud":"authenticated","role":"authenticated","email":"review@example.com","created_at":"2026-12-17T00:00:00Z","app_metadata":{"provider":"email"},"user_metadata":{"name":"Review User","phone":"9876543210","requested_role":"tenant"},"identities":[]}
+    def mock(route):
+        headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, GET, OPTIONS","access-control-allow-headers":"*"}
+        url=route.request.url
+        if route.request.method=="OPTIONS": route.fulfill(status=204,headers=headers);return
+        data={"version":"2026-12-17.1"} if "/legal/version" in url else user if "/signup" in url else {}
+        route.fulfill(status=200,headers=headers,content_type="application/json",body=json.dumps(data))
+    context.route("http://127.0.0.1:54321/auth/v1/**",mock)
+    context.route("http://127.0.0.1:8000/api/v1/**",mock)
+    def signup():
+        visit("/signup");page.get_by_label("Full name").fill("Review User");page.get_by_label("Mobile number").fill("9876543210");page.get_by_label("Email address").fill("review@example.com");page.get_by_label("Password (at least 8 characters)").fill("test-password-123");page.get_by_role("checkbox").check();page.get_by_role("button",name="Create account").click();page.wait_for_url("**/verify-email");assert page.get_by_text("review@example.com").count()==1;assert page.get_by_role("button",name="Resend in",exact=False).is_disabled();assert page.get_by_label("Verification code").count()==1
+    check("mock signup -> separate OTP screen and resend cooldown",signup)
+    def otp_login():
+        visit("/login");page.get_by_role("button",name="Email OTP",exact=True).click();page.get_by_label("Email address").fill("review@example.com");page.get_by_role("button",name="Send email code").click();page.wait_for_url("**/verify-email");assert page.get_by_label("Verification code").count()==1
+    check("mock email OTP login -> verification",otp_login)
+    def forgot():
+        visit("/forgot-password");page.get_by_label("Email address").fill("review@example.com");page.get_by_role("button",name="Send reset link").click();page.get_by_role("status").filter(has_text="password reset link").wait_for()
+    check("mock recovery -> generic confirmation",forgot)
+    browser.close()
+print(f"TOTAL {passed} passed, {failed} failed")
+raise SystemExit(bool(failed))

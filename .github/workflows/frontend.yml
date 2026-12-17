@@ -7,6 +7,11 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_placeholder_not_real
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
+      NEXT_TELEMETRY_DISABLED: '1'
     defaults:
       run:
         working-directory: frontend
@@ -18,4 +23,25 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: npx tsc --noEmit
       - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.55.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Isolated authentication browser tests
+        env:
+          RR_SCREEN_DIR: ${{ runner.temp }}/rr-auth-screens
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3098 > /tmp/rr-next.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3098/login >/dev/null && break; sleep 1; done
+          python tests/auth_ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: auth-ui-screenshots
+          path: ${{ runner.temp }}/rr-auth-screens/
+          if-no-files-found: ignore
