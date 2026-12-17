@@ -34,6 +34,8 @@ export default function SignupPage() {
           password,
           role,
           preferred_lang: lang,
+          legal_version: "2026-12-17.1",
+          legal_accepted: true,
         }),
       });
       setAuthSession(data.access_token, data.refresh_token, data.user);
