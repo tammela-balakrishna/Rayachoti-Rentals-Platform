@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Building2, KeyRound, Smartphone } from "lucide-react";
 import { useAppContext } from "@/components/LanguageProvider";
 import { clientApiFetch } from "@/lib/api";
+import { googleConfigured, startGoogleLogin } from "@/lib/google-auth";
 import type { TokenResponse } from "@/lib/types";
 
 export default function LoginPage() {
@@ -132,6 +133,8 @@ export default function LoginPage() {
             <Smartphone className="h-3.5 w-3.5" /> Mobile OTP
           </button>
         </div>
+
+        {googleConfigured && <button type="button" disabled={loading} className="mt-5 w-full rounded-xl border border-slate-300 bg-white py-3 text-sm font-bold" onClick={async () => {setLoading(true);setError(null);try {await startGoogleLogin();} catch {setError("Unable to start Google login.");setLoading(false);}}}>Continue with Google (Tenants)</button>}
 
         {error && (
           <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
