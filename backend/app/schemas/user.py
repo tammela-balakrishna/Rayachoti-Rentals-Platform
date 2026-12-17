@@ -170,3 +170,13 @@ class AdminOverviewResponse(BaseModel):
     total_properties: int
     verified_properties: int
     pending_verifications: int
+
+
+class SupabaseOnboardingRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    phone: str = Field(min_length=10, max_length=20)
+    preferred_lang: Literal["en", "te"] = "en"
+    legal_version: Literal["2026-12-17.1"]
+    legal_accepted: Literal[True]
+
+    _phone = field_validator("phone")(normalize_phone)
