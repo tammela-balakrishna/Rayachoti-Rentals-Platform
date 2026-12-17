@@ -4,7 +4,7 @@ from functools import lru_cache
 import json
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -51,6 +51,22 @@ class Settings(BaseSettings):
     S3_BUCKET_NAME: str = "rayachoti-rentals-media"
     CLOUDFRONT_DOMAIN: str | None = None
     PRESIGNED_URL_EXPIRY_SECONDS: int = 300
+
+    CLOUDINARY_CLOUD_NAME: str = ""
+    CLOUDINARY_API_KEY: str = ""
+    CLOUDINARY_API_SECRET: str = ""
+    CLOUDINARY_FOLDER: str = "rayachoti-rentals"
+
+    @model_validator(mode="after")
+    def validate_production(self):
+        if self.ENVIRONMENT == "production":
+            if len(self.JWT_SECRET_KEY) < 32 or self.JWT_SECRET_KEY.startswith("dev-only"):
+                raise ValueError("Production requires a strong JWT secret")
+            if not self.DB_SSL_REQUIRE or not self.DATABASE_URL.startswith("postgresql+asyncpg://"):
+                raise ValueError("Production requires PostgreSQL with SSL")
+            if self.ALLOW_MOCK_PAYMENTS or self.DEBUG or self.DB_ECHO:
+                raise ValueError("Mock payments and debug logging are prohibited in production")
+        return self
 
     # Razorpay Payments
     RAZORPAY_KEY_ID: str | None = None
