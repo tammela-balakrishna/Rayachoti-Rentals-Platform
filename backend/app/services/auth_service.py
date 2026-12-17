@@ -10,6 +10,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.models.legal import LegalConsent
 from app.models.user import User, UserRole
 from app.schemas.user import (
     OTPDispatchResponse,
@@ -74,6 +75,8 @@ async def register_user(payload: UserSignupRequest, db: AsyncSession) -> TokenRe
         preferred_lang=payload.preferred_lang,
     )
     db.add(user)
+    await db.flush()
+    db.add(LegalConsent(user_id=user.id, version=payload.legal_version, language=payload.preferred_lang))
     await db.commit()
     await db.refresh(user)
     return build_token_response(user)
