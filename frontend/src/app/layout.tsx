@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { AuthProvider } from "@/components/AuthProvider";
 import LegalActions from "@/components/LegalActions";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -29,6 +30,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen bg-canvas font-sans text-slate-900 antialiased selection:bg-brand-100 selection:text-brand-900">
+        <AuthProvider>
         <LanguageProvider>
           <Header />
           <main className="mx-auto min-h-[80vh] max-w-7xl px-4 py-6 sm:px-6 lg:py-10">
@@ -37,6 +39,7 @@ export default function RootLayout({
           </main>
           <Footer />
         </LanguageProvider>
+        </AuthProvider>
       </body>
     </html>
   );
