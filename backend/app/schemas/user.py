@@ -173,6 +173,7 @@ class AdminOverviewResponse(BaseModel):
 
 
 class SupabaseOnboardingRequest(BaseModel):
+    role: Literal[UserRole.TENANT, UserRole.LANDLORD] = UserRole.TENANT
     name: str = Field(min_length=2, max_length=120)
     phone: str = Field(min_length=10, max_length=20)
     preferred_lang: Literal["en", "te"] = "en"
