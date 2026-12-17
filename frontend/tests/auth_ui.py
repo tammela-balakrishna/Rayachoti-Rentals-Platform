@@ -4,7 +4,7 @@ Run using Python + playwright with a local preview and dummy Supabase env.
 import json
 import os
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 BASE=os.getenv("RR_TEST_BASE","http://127.0.0.1:3098")
 assert BASE.startswith("http://127.0.0.1:"), "Local preview only"
@@ -67,10 +67,10 @@ with sync_playwright() as p:
     context.route("http://127.0.0.1:54321/auth/v1/**",mock)
     context.route("http://127.0.0.1:8000/api/v1/**",mock)
     def signup():
-        visit("/signup");page.get_by_label("Full name").fill("Review User");page.get_by_label("Mobile number").fill("9876543210");page.get_by_label("Email address").fill("review@example.com");page.get_by_label("Password (at least 8 characters)").fill("test-password-123");page.get_by_role("checkbox").check();page.get_by_role("button",name="Create account").click();page.wait_for_url("**/verify-email");assert page.get_by_text("review@example.com").count()==1;assert page.get_by_role("button",name="Resend in",exact=False).is_disabled();assert page.get_by_label("Verification code").count()==1
+        visit("/signup");page.get_by_label("Full name").fill("Review User");page.get_by_label("Mobile number").fill("9876543210");page.get_by_label("Email address").fill("review@example.com");page.get_by_label("Password (at least 8 characters)").fill("test-password-123");page.get_by_role("checkbox").check();page.get_by_role("button",name="Create account").click();page.wait_for_url("**/verify-email");expect(page.get_by_text("review@example.com",exact=True)).to_be_visible();expect(page.get_by_role("button",name="Resend in",exact=False)).to_be_disabled();expect(page.get_by_label("Verification code")).to_be_visible()
     check("mock signup -> separate OTP screen and resend cooldown",signup)
     def otp_login():
-        visit("/login");page.get_by_role("button",name="Email OTP",exact=True).click();page.get_by_label("Email address").fill("review@example.com");page.get_by_role("button",name="Send email code").click();page.wait_for_url("**/verify-email");assert page.get_by_label("Verification code").count()==1
+        visit("/login");page.get_by_role("button",name="Email OTP",exact=True).click();page.get_by_label("Email address").fill("review@example.com");page.get_by_role("button",name="Send email code").click();page.wait_for_url("**/verify-email");expect(page.get_by_label("Verification code")).to_be_visible()
     check("mock email OTP login -> verification",otp_login)
     def forgot():
         visit("/forgot-password");page.get_by_label("Email address").fill("review@example.com");page.get_by_role("button",name="Send reset link").click();page.get_by_role("status").filter(has_text="password reset link").wait_for()
