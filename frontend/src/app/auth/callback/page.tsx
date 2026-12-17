@@ -1,0 +1,62 @@
+"use client";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useAppContext } from "@/components/LanguageProvider";
+import { exchangeGoogleCode } from "@/lib/google-auth";
+import { getApiBaseUrl } from "@/lib/api";
+import type { UserPublic } from "@/lib/types";
+
+export default function CallbackPage() {
+  const started = useRef(false);
+  const router = useRouter();
+  const {setAuthSession, lang} = useAppContext();
+  const [session,setSession] = useState<{access_token:string;refresh_token:string}|null>(null);
+  const [error,setError] = useState("");
+  const [link,setLink] = useState(false);
+  const [busy,setBusy] = useState(true);
+  const [name,setName] = useState("");
+  const [phone,setPhone] = useState("");
+  const [password,setPassword] = useState("");
+  const [accepted,setAccepted] = useState(false);
+  useEffect(() => {
+    if(started.current) return;
+    started.current=true;
+    const code = new URLSearchParams(location.search).get("code");
+    history.replaceState(null,"",location.pathname);
+    if(!code){setError("Google login was cancelled or failed.");setBusy(false);return;}
+    void (async()=>{
+      try {
+        const s=await exchangeGoogleCode(code);
+        const res=await fetch(getApiBaseUrl()+"/api/v1/auth/me",{headers:{Authorization:"Bearer "+s.access_token}});
+        if(res.ok){const user:UserPublic=await res.json();setAuthSession(s.access_token,s.refresh_token,user);router.replace("/");return;}
+        const body=await res.json();
+        if(res.status===403 && body.detail==="Application account linking required.") setSession(s);
+        else throw new Error("Unable to sign in with this account.");
+      } catch(e){setError(e instanceof Error?e.message:"Sign-in failed.");}
+      finally{setBusy(false);}
+    })();
+  },[router,setAuthSession]);
+  async function submit(e:FormEvent){
+    e.preventDefault();if(!session)return;
+    setBusy(true);setError("");
+    try{
+      const res=await fetch(getApiBaseUrl()+"/api/v1/auth/supabase/"+(link?"link":"onboard"),{method:"POST",headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:JSON.stringify(link?{phone,password}:{name,phone,preferred_lang:lang,legal_version:"2026-12-17.1",legal_accepted:accepted})});
+      if(!res.ok)throw new Error(res.status===409?"Account conflict. Try linking your existing account.":"Unable to complete account. Check your details.");
+      const user:UserPublic=await res.json();
+      setAuthSession(session.access_token,session.refresh_token,user);router.replace("/");
+    }catch(e){setError(e instanceof Error?e.message:"Request failed.");}finally{setBusy(false);setPassword("");}
+  }
+  return <main className="mx-auto max-w-lg py-10"><div className="rounded-3xl border bg-white p-6 space-y-4">
+    <h1 className="text-xl font-bold">Tenant Google sign-in</h1>
+    {error&&<p role="alert" className="text-red-700">{error}</p>}
+    {busy&&<p>Processing your request…</p>}
+    {session&&<form onSubmit={submit} className="space-y-4">
+      <button type="button" className="text-brand-700 underline" onClick={()=>{setLink(!link);setError("");}}>{link?"Create a new tenant profile":"Link an existing tenant account"}</button>
+      {!link&&<label className="block">Full name<input required minLength={2} maxLength={120} className="block w-full border rounded-lg p-2" value={name} onChange={e=>setName(e.target.value)}/></label>}
+      <label className="block">Mobile number<input required type="tel" className="block w-full border rounded-lg p-2" value={phone} onChange={e=>setPhone(e.target.value)}/></label>
+      {link?<label className="block">Existing password<input required type="password" autoComplete="current-password" className="block w-full border rounded-lg p-2" value={password} onChange={e=>setPassword(e.target.value)}/></label>:<label className="block"><input type="checkbox" required checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> I accept the <a href="/terms-and-conditions" target="_blank" rel="noreferrer" className="underline">terms</a> and <a href="/privacy-policy" target="_blank" rel="noreferrer" className="underline">privacy policy</a>.</label>}
+      <button disabled={busy} className="w-full rounded-xl bg-brand-700 text-white p-3">{link?"Link account":"Complete profile"}</button>
+    </form>}
+    <a href="/login" className="block text-brand-700 underline">Return to login</a>
+  </div></main>;
+}
