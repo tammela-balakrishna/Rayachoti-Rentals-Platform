@@ -72,7 +72,7 @@ export function SearchFilters({
   return (
     <form
       onSubmit={handleSubmit}
-      className="relative z-20 rounded-2xl border border-stone-200/90 bg-white p-4 shadow-dock sm:p-5"
+      className="relative z-20 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-dock sm:p-5"
     >
       {/* Quick BHK Pills */}
       <div className="mb-3.5 flex flex-wrap items-center gap-1.5">
@@ -110,15 +110,15 @@ export function SearchFilters({
         ))}
       </div>
 
-      <div className="grid gap-3 md:grid-cols-6">
-        <div className="relative md:col-span-2">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="relative sm:col-span-2">
           <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
           <input
             type="text"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={t("searchPlaceholder")}
-            className="w-full rounded-xl border border-stone-200 bg-stone-50/70 py-2.5 pl-10 pr-3 text-sm text-slate-900 transition focus:border-brand-600 focus:bg-white focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 transition focus:border-brand-600 focus:bg-white focus:outline-none"
           />
         </div>
 
@@ -126,7 +126,7 @@ export function SearchFilters({
           <select
             value={neighborhood}
             onChange={(e) => setNeighborhood(e.target.value)}
-            className="rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:bg-white focus:outline-none"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-900 focus:border-brand-600 focus:bg-white focus:outline-none"
           >
             <option value="">{t("allNeighborhoods")}</option>
             {RAYACHOTI_NEIGHBORHOODS.map((area) => (
@@ -140,7 +140,7 @@ export function SearchFilters({
         <select
           value={bhkType}
           onChange={(e) => setBhkType(e.target.value)}
-          className="rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:bg-white focus:outline-none"
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-900 focus:border-brand-600 focus:bg-white focus:outline-none"
         >
           <option value="">{t("allBhk")}</option>
           {BHK_OPTIONS.map((bhk) => (
@@ -153,7 +153,7 @@ export function SearchFilters({
         <select
           value={targetTenant}
           onChange={(e) => setTargetTenant(e.target.value)}
-          className="rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:bg-white focus:outline-none"
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-900 focus:border-brand-600 focus:bg-white focus:outline-none"
         >
           <option value="">{t("allTenants")}</option>
           {TARGET_TENANT_OPTIONS.filter((x) => x !== "Any").map((tenant) => (
@@ -170,7 +170,7 @@ export function SearchFilters({
           value={maxRent}
           onChange={(e) => setMaxRent(e.target.value)}
           placeholder={t("maxRentPlaceholder")}
-          className="rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm text-slate-900 focus:border-brand-600 focus:bg-white focus:outline-none"
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-900 focus:border-brand-600 focus:bg-white focus:outline-none"
         />
       </div>
 
@@ -185,7 +185,7 @@ export function SearchFilters({
           className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
             verifiedOnly
               ? "border-emerald-600 bg-emerald-50 text-emerald-800"
-              : "border-stone-200 bg-white text-slate-600 hover:bg-stone-50"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-stone-50"
           }`}
         >
           <BadgeCheck
@@ -200,14 +200,14 @@ export function SearchFilters({
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-stone-100"
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-stone-100"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             {t("resetBtn")}
           </button>
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 rounded-full bg-brand-700 px-5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-brand-600"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-600"
           >
             <Search className="h-3.5 w-3.5" />
             {t("searchBtn")}
