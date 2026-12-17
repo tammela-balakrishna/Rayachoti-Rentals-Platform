@@ -11,8 +11,8 @@ export function Footer() {
   const isVerifier = user?.role === "field_agent" || user?.role === "admin";
 
   return (
-    <footer className="mt-20 border-t border-slate-800 bg-slate-950 text-slate-300">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+    <footer className="mt-20 border-t border-slate-800 bg-brand-900 text-slate-300">
+      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
         <div className="grid gap-10 md:grid-cols-3">
           <div>
             <div className="flex items-center gap-2.5">
@@ -20,7 +20,7 @@ export function Footer() {
                 <Building2 className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-base font-bold text-white">
                   Rayachoti Rentals Platform
                 </h3>
                 <p className="text-[11px] text-slate-400">
