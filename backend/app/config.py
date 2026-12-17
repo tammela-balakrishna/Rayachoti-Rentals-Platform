@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     DB_MAX_OVERFLOW: int = 20
     DB_ECHO: bool = False
 
+    SUPABASE_URL: str = ""
+    SUPABASE_PUBLISHABLE_KEY: str = ""
+
     # JWT Authentication
     JWT_SECRET_KEY: str = "dev-only-change-this-to-a-64-char-random-secret-key"
     JWT_ALGORITHM: str = "HS256"
