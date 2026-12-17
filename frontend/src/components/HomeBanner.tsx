@@ -18,7 +18,7 @@ export function HomeBanner({ totalListings }: { totalListings: number }) {
     !user || user.role === "landlord" || user.role === "admin";
 
   return (
-    <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-900 via-brand-700 to-slate-900 px-6 pb-14 pt-10 text-white shadow-xl sm:px-10 lg:px-12 lg:pb-16 lg:pt-12">
+    <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-900 via-brand-700 to-slate-900 px-6 pb-14 pt-10 text-white shadow-xl sm:px-10 lg:px-12 lg:pb-20 lg:pt-16">
       <div className="hero-grid-pattern pointer-events-none absolute inset-0 opacity-60" />
       <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-saffron-400/20 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-emerald-400/15 blur-3xl" />
@@ -30,7 +30,7 @@ export function HomeBanner({ totalListings }: { totalListings: number }) {
             {t("heroBadge")}
           </span>
 
-          <h1 className="mt-4 text-3xl font-extrabold leading-[1.15] tracking-tight sm:text-4xl lg:text-[2.65rem]">
+          <h1 className="mt-4 text-3xl font-extrabold leading-[1.15] tracking-tight sm:text-4xl lg:text-5xl">
             {t("heroTitle")}
           </h1>
 
@@ -41,7 +41,7 @@ export function HomeBanner({ totalListings }: { totalListings: number }) {
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <a
               href="#listings-grid"
-              className="inline-flex items-center gap-2 rounded-full bg-saffron-500 px-5 py-2.5 text-sm font-bold text-slate-950 shadow-md transition hover:bg-saffron-400"
+              className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-slate-950 shadow-md transition hover:bg-brand-100"
             >
               {t("browseHomes")}
               <ArrowRight className="h-4 w-4" />
@@ -59,7 +59,7 @@ export function HomeBanner({ totalListings }: { totalListings: number }) {
 
         {/* Highlight Spotlight Card */}
         <div className="lg:col-span-5">
-          <div className="rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur-md">
+          <div className="rounded-3xl border border-white/15 bg-white/10 p-6 backdrop-blur-md">
             <div className="flex items-center justify-between border-b border-white/15 pb-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-100">
