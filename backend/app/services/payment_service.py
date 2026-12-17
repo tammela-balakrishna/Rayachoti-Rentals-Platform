@@ -197,13 +197,17 @@ async def verify_checkout_payment(
         if not _verify_hmac_sha256(
             signed_payload, settings.RAZORPAY_KEY_SECRET or "", payload.razorpay_signature
         ):
-            payment.status = PaymentStatus.FAILED
-            payment.failure_reason = "Invalid Razorpay Checkout signature."
-            await db.commit()
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Payment signature verification failed.",
             )
+        client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
+        entity = await asyncio.to_thread(client.payment.fetch, payload.razorpay_payment_id)
+        if (entity.get("order_id") != payment.razorpay_order_id
+            or entity.get("amount") != payment.amount
+            or entity.get("currency") != payment.currency
+            or entity.get("status") != "captured"):
+            raise HTTPException(status_code=400, detail="Payment is not captured or does not match the order.")
     else:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -256,6 +260,11 @@ async def handle_razorpay_webhook(
         return {"status": "ignored", "reason": "unknown_order_id"}
 
     if event_name == "payment.captured" and payment_id:
+        if not (settings.ALLOW_MOCK_PAYMENTS and order_id.startswith("order_mock_")):
+            if (payment_entity.get("amount") != payment.amount
+                or payment_entity.get("currency") != payment.currency
+                or payment_entity.get("status") != "captured"):
+                raise HTTPException(status_code=400, detail="Captured payment does not match order.")
         await _activate_plan_idempotently(
             payment=payment,
             razorpay_payment_id=payment_id,
