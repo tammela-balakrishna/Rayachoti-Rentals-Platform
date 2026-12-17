@@ -50,3 +50,19 @@ async def upload_local_media(
         raw_bytes=raw_bytes,
         public_base_url=base_url,
     )
+
+
+from pydantic import BaseModel, Field
+from app.services import cloudinary_service
+
+class ConfirmUpload(BaseModel):
+    public_id: str = Field(min_length=1, max_length=255)
+    resource_type: Literal["image", "video"]
+
+@router.post("/sign-upload")
+async def sign_upload(payload: PresignedUrlRequest, current_user: User = Depends(require_roles(UserRole.LANDLORD, UserRole.FIELD_AGENT, UserRole.ADMIN))):
+    return cloudinary_service.sign_upload(current_user.id, payload)
+
+@router.post("/confirm-upload")
+async def confirm_upload(payload: ConfirmUpload, current_user: User = Depends(require_roles(UserRole.LANDLORD, UserRole.FIELD_AGENT, UserRole.ADMIN))):
+    return await cloudinary_service.verify_upload(current_user.id, payload.public_id, payload.resource_type)
