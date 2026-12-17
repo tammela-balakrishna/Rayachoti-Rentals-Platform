@@ -5,18 +5,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, Home, Search } from "lucide-react";
 import { useAppContext } from "@/components/LanguageProvider";
-import { clientApiFetch } from "@/lib/api";
-import type { TokenResponse } from "@/lib/types";
+
+import { createClient } from "@/lib/supabase/client";
 
 export default function SignupPage() {
   const router = useRouter();
-  const { lang, setAuthSession } = useAppContext();
+  const { lang } = useAppContext();
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"tenant" | "landlord">("landlord");
+  const [role, setRole] = useState<"tenant" | "landlord">("tenant");
+  const [sent,setSent]=useState(false);
+  const [code,setCode]=useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -25,21 +27,17 @@ export default function SignupPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await clientApiFetch<TokenResponse>("/api/v1/auth/signup", {
-        method: "POST",
-        body: JSON.stringify({
-          name,
-          phone,
-          email: email.trim() || null,
-          password,
-          role,
-          preferred_lang: lang,
-          legal_version: "2026-12-17.1",
-          legal_accepted: true,
-        }),
-      });
-      setAuthSession(data.access_token, data.refresh_token, data.user);
-      router.push(data.user.role === "landlord" ? "/dashboard" : "/");
+      const supabase=createClient();
+      if(sent){
+        const {data,error}=await supabase.auth.verifyOtp({email:email.trim(),token:code.trim(),type:"email"});
+        if(error||!data.session)throw error??new Error("Verification did not establish a session.");
+        router.push("/auth/callback");
+      }else{
+        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{name,phone,preferred_lang:lang}}});
+        if(error)throw error;
+        if(data.session)router.push("/auth/callback");
+        else setSent(true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Signup failed.");
     } finally {
@@ -74,6 +72,8 @@ export default function SignupPage() {
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
+              disabled
+              title="Owner registration migration is pending"
               onClick={() => setRole("landlord")}
               className={`flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-3 text-xs font-bold transition ${
                 role === "landlord"
@@ -126,10 +126,12 @@ export default function SignupPage() {
 
           <div>
             <label className="text-xs font-bold text-slate-700">
-              Email (Optional)
+              Email
             </label>
             <input
               type="email"
+              required
+              disabled={sent}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
@@ -143,6 +145,7 @@ export default function SignupPage() {
             </label>
             <input
               type="password"
+              disabled={sent}
               required
               minLength={6}
               value={password}
@@ -152,12 +155,13 @@ export default function SignupPage() {
           </div>
 
           <label className="flex items-start gap-3 text-sm leading-relaxed text-slate-600"><input type="checkbox" required className="mt-1 h-4 w-4 shrink-0" /><span>I confirm I am at least 18 and agree to the <Link href="/terms-and-conditions" target="_blank" className="font-semibold text-brand-700 underline">Terms and Conditions</Link>. I have read the <Link href="/privacy-policy" target="_blank" className="font-semibold text-brand-700 underline">Privacy Policy</Link>.</span></label>
+          {sent&&<label className="block text-sm">Enter the code sent to your email<input required autoComplete="one-time-code" inputMode="numeric" value={code} onChange={e=>setCode(e.target.value)} className="block w-full border rounded-xl p-3"/></label>}
           <button
             type="submit"
             disabled={loading}
             className="w-full rounded-xl bg-brand-700 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-600 disabled:opacity-60"
           >
-            {loading ? "Creating Account..." : "Create Account"}
+            {loading ? "Please wait..." : sent ? "Verify email" : "Create Account"}
           </button>
         </form>
 
