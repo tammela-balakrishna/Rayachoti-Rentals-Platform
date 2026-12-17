@@ -16,15 +16,15 @@ const config: Config = {
         ],
       },
       colors: {
-        canvas: "#FAF8F5",
+        canvas: "#F5F8F7",
         brand: {
-          50: "#EEF4FF",
-          100: "#DBE7FF",
-          200: "#BFD4FF",
-          500: "#2563EB",
-          600: "#1D4ED8",
-          700: "#1E3A8A",
-          900: "#0F1E4A",
+          50: "#ECFDF5",
+          100: "#D1FAE5",
+          200: "#A7F3D0",
+          500: "#059669",
+          600: "#047857",
+          700: "#065F46",
+          900: "#102A2A",
         },
         saffron: {
           50: "#FFFBEB",
