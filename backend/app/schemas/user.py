@@ -19,6 +19,8 @@ class UserSignupRequest(BaseModel):
     password: str = Field(min_length=6, max_length=128)
     role: Literal[UserRole.TENANT, UserRole.LANDLORD] = UserRole.TENANT
     preferred_lang: Literal["en", "te"] = "en"
+    legal_version: Literal["2026-12-17.1"]
+    legal_accepted: Literal[True]
 
     @field_validator("phone")
     @classmethod
