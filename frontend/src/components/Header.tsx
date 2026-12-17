@@ -20,15 +20,15 @@ export function Header() {
   const isGuest = !user;
 
   const navLinkClass = (active: boolean) =>
-    `rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+    `whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition ${
       active
         ? "bg-brand-50 text-brand-700 font-semibold"
         : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
     }`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-white/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+    <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
+      <div className="mx-auto flex max-w-7xl items-center justify-between flex-wrap gap-3 px-4 py-3 sm:px-6">
         <Link href="/" className="group flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-700 to-brand-500 text-white shadow-sm ring-1 ring-brand-700/20 transition group-hover:scale-105">
             <Building2 className="h-5 w-5" />
@@ -43,7 +43,7 @@ export function Header() {
           </div>
         </Link>
 
-        <nav className="hidden items-center gap-1.5 md:flex">
+        <nav className="order-last flex w-full items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar md:order-none md:w-auto md:pb-0">
           <Link href="/" className={navLinkClass(pathname === "/")}>
             {t("browseHomes")}
           </Link>
@@ -86,7 +86,7 @@ export function Header() {
           )}
         </nav>
 
-        <div className="flex items-center gap-2.5">
+        <div className="ml-auto flex items-center gap-2.5">
           {/* Segmented Bilingual Pill */}
           <div className="inline-flex rounded-full border border-stone-200 bg-stone-100/80 p-0.5 text-xs font-semibold">
             <button
