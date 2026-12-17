@@ -72,6 +72,26 @@ with sync_playwright() as p:
     def otp_login():
         visit("/login");page.get_by_role("button",name="Email OTP",exact=True).click();page.get_by_label("Email address").fill("review@example.com");page.get_by_role("button",name="Send email code").click();page.wait_for_url("**/verify-email");expect(page.get_by_label("Verification code")).to_be_visible()
     check("mock email OTP login -> verification",otp_login)
+    def otp_length():
+        field=page.get_by_label("Verification code")
+        button=page.get_by_role("button",name="Verify email")
+        expect(field).to_have_attribute("maxlength","8")
+        field.fill("123456")
+        expect(button).to_be_disabled()
+        field.fill("01234567")
+        expect(field).to_have_value("01234567")
+        expect(button).to_be_enabled()
+        # Confirm the complete token is sent, without invoking hosted Auth.
+        def verify_mock(route):
+            headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"*"}
+            if route.request.method=="OPTIONS": route.fulfill(status=204,headers=headers);return
+            route.fulfill(status=400,headers=headers,content_type="application/json",body=json.dumps({"message":"Mock rejected code","error_code":"otp_expired"}))
+        context.route("http://127.0.0.1:54321/auth/v1/verify",verify_mock)
+        with page.expect_request(lambda req: "/auth/v1/verify" in req.url and req.method=="POST") as sent:
+            button.click()
+        assert sent.value.post_data_json["token"]=="01234567"
+        context.unroute("http://127.0.0.1:54321/auth/v1/verify",verify_mock)
+    check("eight-digit OTP preserved and sent without truncation",otp_length)
     def forgot():
         visit("/forgot-password");page.get_by_label("Email address").fill("review@example.com");page.get_by_role("button",name="Send reset link").click();page.get_by_role("status").filter(has_text="password reset link").wait_for()
     check("mock recovery -> generic confirmation",forgot)

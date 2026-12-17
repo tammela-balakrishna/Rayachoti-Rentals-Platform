@@ -16,6 +16,9 @@ import {
   AuthLink,
   useAuthText,
 } from "@/components/auth/AuthUI";
+// Match the hosted project; override for a six-digit email OTP deployment.
+const OTP_LENGTH = process.env.NEXT_PUBLIC_EMAIL_OTP_LENGTH === "6" ? 6 : 8;
+
 export default function VerifyEmail() {
   const t = useAuthText(),
     router = useRouter(),
@@ -36,7 +39,7 @@ export default function VerifyEmail() {
     : 0;
   async function verify(e: FormEvent) {
     e.preventDefault();
-    if (!request) return;
+    if (!request || code.length !== OTP_LENGTH || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -83,8 +86,8 @@ export default function VerifyEmail() {
     <AuthShell
       title={t("Verify your email", "మీ ఇమెయిల్‌ను ధృవీకరించండి")}
       subtitle={t(
-        "Enter the verification code sent to your inbox.",
-        "మీ ఇమెయిల్‌కు పంపిన కోడ్ నమోదు చేయండి.",
+        `Enter the ${OTP_LENGTH}-digit verification code sent to your inbox.`,
+        `మీ ఇమెయిల్‌కు పంపిన ${OTP_LENGTH} అంకెల కోడ్ నమోదు చేయండి.`,
       )}
     >
       {!ready ? (
@@ -112,16 +115,16 @@ export default function VerifyEmail() {
               label={t("Verification code", "ధృవీకరణ కోడ్")}
               inputMode="numeric"
               autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              maxLength={6}
+              pattern={`[0-9]{${OTP_LENGTH}}`}
+              maxLength={OTP_LENGTH}
               required
               value={code}
               onChange={(e) =>
-                setCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                setCode(e.target.value.replace(/\D/g, "").slice(0, OTP_LENGTH))
               }
               disabled={busy}
             />
-            <Action type="submit" busy={busy} disabled={code.length !== 6}>
+            <Action type="submit" busy={busy} disabled={code.length !== OTP_LENGTH}>
               {t("Verify email", "ఇమెయిల్ ధృవీకరించండి")}
             </Action>
           </form>

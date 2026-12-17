@@ -47,7 +47,10 @@ and MFA. Browser metadata is onboarding input only, never authority for staff ro
    Do not expose the client secret. Google OAuth is tenant-only at the backend.
 5. Supabase Auth SMTP: configure the already authorized Gmail SMTP inbox
    using an app password with 2-step verification. Never commit SMTP secrets.
-   Set email OTP length to 6, expiry to 300 seconds if desired, and resend
+   Set email OTP length to 8 to match the frontend default, or set
+   NEXT_PUBLIC_EMAIL_OTP_LENGTH=6 if the project issues six-digit email codes.
+   Rebuild the frontend after changing this public setting. Set expiry to
+   300 seconds if desired, and resend
    minimum interval to 60 seconds. The app's countdown is a UI cooldown,
    not a security limit; Supabase enforces actual delivery and expiry limits.
    Configure rate limits in Supabase plus API Gateway/WAF for general auth API
