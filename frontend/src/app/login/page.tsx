@@ -278,6 +278,7 @@ export default function LoginPage() {
           </div>
         </div>
 
+        <Link href="/forgot-password" className="mt-4 block text-center text-sm font-semibold text-brand-700 underline">Forgot password?</Link>
         <p className="mt-5 text-center text-xs text-slate-600">
           New to Rayachoti Rentals?{" "}
           <Link
