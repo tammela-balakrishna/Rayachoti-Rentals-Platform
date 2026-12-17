@@ -9,6 +9,7 @@ async def test_signup_login_and_me(client: AsyncClient) -> None:
     signup_resp = await client.post(
         "/api/v1/auth/signup",
         json={
+            "legal_version": "2026-12-17.1", "legal_accepted": True,
             "name": "Bala Landlord",
             "phone": "9876543210",
             "password": "securepassword123",
@@ -26,6 +27,7 @@ async def test_signup_login_and_me(client: AsyncClient) -> None:
     dup_resp = await client.post(
         "/api/v1/auth/signup",
         json={
+            "legal_version": "2026-12-17.1", "legal_accepted": True,
             "name": "Duplicate",
             "phone": "+91 9876543210",
             "password": "securepassword123",
@@ -61,6 +63,7 @@ async def test_otp_flow_and_free_listing_quota(client: AsyncClient) -> None:
     otp_verify = await client.post(
         "/api/v1/auth/otp/verify",
         json={
+            "legal_version": "2026-12-17.1", "legal_accepted": True,
             "phone": "9123456789",
             "otp_code": dev_otp,
             "name": "Srinivas Owner",
