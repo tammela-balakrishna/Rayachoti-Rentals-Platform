@@ -41,6 +41,8 @@ async def _resolve_user_from_token(token: str, db: AsyncSession) -> User:
             detail="User account not found.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if user.auth_user_id is not None:
+        raise HTTPException(401, "Use Supabase sign-in for this linked account.")
     return user
 
 
