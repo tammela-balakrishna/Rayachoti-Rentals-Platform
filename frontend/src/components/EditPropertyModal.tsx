@@ -180,9 +180,9 @@ export function EditPropertyModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-stone-200 bg-white shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-stone-200 bg-white/95 px-6 py-4 backdrop-blur">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-2 sm:p-4 backdrop-blur-sm">
+      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-4 backdrop-blur sm:px-6">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">
               Edit Property Details &amp; Media
@@ -194,14 +194,14 @@ export function EditPropertyModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full border border-stone-200 p-2 text-slate-500 transition hover:bg-stone-100 hover:text-slate-900"
+            className="rounded-full border border-slate-200 p-2 text-slate-500 transition hover:bg-stone-100 hover:text-slate-900"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6 p-6">
+        <form onSubmit={handleSubmit} className="space-y-6 p-4 sm:p-6">
           {error && (
             <div className="rounded-2xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
               {error}
@@ -214,7 +214,7 @@ export function EditPropertyModal({
               <h3 className="text-sm font-extrabold text-slate-900">
                 1. Property Details
               </h3>
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-stone-200 bg-canvas px-3 py-1 text-xs font-bold text-slate-700">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-canvas px-3 py-1 text-xs font-bold text-slate-700">
                 <input
                   type="checkbox"
                   checked={isActive}
@@ -232,7 +232,7 @@ export function EditPropertyModal({
                 minLength={5}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm focus:border-brand-600 focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
               />
             </div>
 
@@ -244,7 +244,7 @@ export function EditPropertyModal({
                 <select
                   value={neighborhood}
                   onChange={(e) => setNeighborhood(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
                 >
                   {RAYACHOTI_NEIGHBORHOODS.map((n) => (
                     <option key={n.slug} value={n.nameEn}>
@@ -260,7 +260,7 @@ export function EditPropertyModal({
                 <select
                   value={bhkType}
                   onChange={(e) => setBhkType(e.target.value as BHKType)}
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
                 >
                   {BHK_OPTIONS.map((b) => (
                     <option key={b} value={b}>
@@ -278,7 +278,7 @@ export function EditPropertyModal({
                   onChange={(e) =>
                     setFurnishing(e.target.value as FurnishingType)
                   }
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
                 >
                   {FURNISHING_OPTIONS.map((f) => (
                     <option key={f} value={f}>
@@ -300,7 +300,7 @@ export function EditPropertyModal({
                   min={500}
                   value={rentAmount}
                   onChange={(e) => setRentAmount(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
                 />
               </div>
               <div>
@@ -313,7 +313,7 @@ export function EditPropertyModal({
                   min={0}
                   value={securityDeposit}
                   onChange={(e) => setSecurityDeposit(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
                 />
               </div>
               <div>
@@ -325,7 +325,7 @@ export function EditPropertyModal({
                   onChange={(e) =>
                     setTargetTenant(e.target.value as TargetTenant)
                   }
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
                 >
                   {TARGET_TENANT_OPTIONS.map((tt) => (
                     <option key={tt} value={tt}>
@@ -346,7 +346,7 @@ export function EditPropertyModal({
                   value={landmark}
                   onChange={(e) => setLandmark(e.target.value)}
                   placeholder="e.g. Near Collectorate / Bus Stand"
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
                 />
               </div>
               <div>
@@ -359,7 +359,7 @@ export function EditPropertyModal({
                   minLength={5}
                   value={fullAddress}
                   onChange={(e) => setFullAddress(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
                 />
               </div>
             </div>
@@ -373,7 +373,7 @@ export function EditPropertyModal({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Floor number, water timings, nearby schools, rules..."
-                className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm"
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
               />
             </div>
 
@@ -403,12 +403,12 @@ export function EditPropertyModal({
           </div>
 
           {/* Images & Walkthrough Video Editor */}
-          <div className="space-y-4 border-t border-stone-200 pt-5">
+          <div className="space-y-4 border-t border-slate-200 pt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-extrabold text-slate-900">
                 2. Property Photos ({images.length}/20)
               </h3>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-brand-700 px-4 py-1.5 text-xs font-bold text-white transition hover:bg-brand-600">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-1.5 text-xs font-bold text-white transition hover:bg-brand-600">
                 <Upload className="h-3.5 w-3.5" />
                 {uploadingMedia ? "Uploading..." : "Upload Photos"}
                 <input
@@ -426,7 +426,7 @@ export function EditPropertyModal({
                 {images.map((url, idx) => (
                   <div
                     key={`${url}-${idx}`}
-                    className="group relative overflow-hidden rounded-2xl border border-stone-200 bg-stone-50"
+                    className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-stone-50"
                   >
                     <img
                       src={url}
@@ -438,7 +438,7 @@ export function EditPropertyModal({
                         <Star className="h-3 w-3" /> Cover
                       </span>
                     )}
-                    <div className="flex items-center justify-between gap-1 border-t border-stone-200 bg-white px-2 py-1.5">
+                    <div className="flex items-center justify-between gap-1 border-t border-slate-200 bg-white px-2 py-1.5">
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
@@ -496,13 +496,13 @@ export function EditPropertyModal({
                   value={imageUrlInput}
                   onChange={(e) => setImageUrlInput(e.target.value)}
                   placeholder="Paste image URL (https://... or /demo/...)"
-                  className="w-full rounded-xl border border-stone-200 bg-stone-50/70 py-2.5 pl-9 pr-3 text-xs focus:border-brand-600 focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-xs focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
                 />
               </div>
               <button
                 type="button"
                 onClick={handleAddImageUrl}
-                className="rounded-xl border border-stone-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-stone-100"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-stone-100"
               >
                 Add URL
               </button>
@@ -524,7 +524,7 @@ export function EditPropertyModal({
                         : [...prev, sample.url].slice(0, 20)
                     )
                   }
-                  className="rounded-full border border-stone-200 bg-canvas px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-brand-50 hover:text-brand-700"
+                  className="rounded-full border border-slate-200 bg-canvas px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-brand-50 hover:text-brand-700"
                 >
                   + {sample.label}
                 </button>
@@ -553,23 +553,23 @@ export function EditPropertyModal({
                 value={videoUrl}
                 onChange={(e) => setVideoUrl(e.target.value)}
                 placeholder="https://... (MP4/WebM walkthrough URL)"
-                className="mt-2 w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs"
+                className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
               />
             </div>
           </div>
 
-          <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-stone-200 bg-white pt-4">
+          <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-slate-200 bg-white pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full border border-stone-200 px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-stone-100"
+              className="rounded-full border border-slate-200 px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-stone-100"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || uploadingMedia}
-              className="inline-flex items-center gap-2 rounded-full bg-brand-700 px-6 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-600 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand-700 px-6 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-600 disabled:opacity-60"
             >
               <Save className="h-3.5 w-3.5" />
               {saving ? "Saving Changes..." : "Save Changes"}
