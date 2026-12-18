@@ -20,35 +20,53 @@ export default function LoginPage() {
   useEffect(() => {
     if (user) router.replace(roleHome(user.role));
   }, [user, router]);
-  const [mode, setMode] = useState<"password" | "otp">("password"),
-    [email, setEmail] = useState(""),
+  const [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [verified, setVerified] = useState(false),
+    [needsVerification, setNeedsVerification] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("verified") === "1") {
+      setVerified(true);
+      const address = sessionStorage.getItem("rr_verified_email");
+      if (address) setEmail(address);
+      sessionStorage.removeItem("rr_verified_email");
+    }
+  }, []);
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
+    setNeedsVerification(false);
     try {
       sessionStorage.removeItem("rr_migration");
       const auth = createClient().auth;
       const address = email.trim().toLowerCase();
-      if (mode === "password") {
-        const { error } = await auth.signInWithPassword({
-          email: address,
-          password,
-        });
-        if (error) throw error;
-        router.replace("/auth/callback");
-      } else {
-        const { error } = await auth.signInWithOtp({
-          email: address,
-          options: { shouldCreateUser: false },
-        });
-        if (error) throw error;
-        saveVerification(address, "login");
-        router.push("/verify-email");
+      const { error } = await auth.signInWithPassword({
+        email: address,
+        password,
+      });
+      if (error) {
+        setNeedsVerification(error.code === "email_not_confirmed");
+        throw error;
       }
+      router.replace("/auth/callback");
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function resendVerification() {
+    setBusy(true);
+    setError("");
+    try {
+      const address = email.trim().toLowerCase();
+      const { error } = await createClient().auth.resend({ type: "signup", email: address });
+      if (error) throw error;
+      saveVerification(address, "signup");
+      router.push("/verify-email");
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -63,6 +81,46 @@ export default function LoginPage() {
         "మీ రాయచోటి రెంటల్స్ ఖాతాలోకి ప్రవేశించండి.",
       )}
     >
+      {verified && <Notice>{t("Email verified. Sign in with your password.", "ఇమెయిల్ ధృవీకరించబడింది. పాస్‌వర్డ్‌తో లాగిన్ చేయండి.")}</Notice>}
+      {error && <Notice error>{error}</Notice>}
+      <form onSubmit={submit} className="space-y-4">
+        <Field
+          label={t("Email address", "ఇమెయిల్ చిరునామా")}
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => { setEmail(e.target.value); setNeedsVerification(false); }}
+          disabled={busy}
+        />
+        <Field
+          label={t("Password", "పాస్‌వర్డ్")}
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          disabled={busy}
+        />
+        <p className="text-right text-sm">
+          <AuthLink href="/forgot-password">
+            {t("Forgot password?", "పాస్‌వర్డ్ మర్చిపోయారా?")}
+          </AuthLink>
+        </p>
+        <Action busy={busy} type="submit">
+          {t("Sign in", "లాగిన్")}
+        </Action>
+        {needsVerification && (
+          <Action secondary type="button" disabled={busy} onClick={resendVerification}>
+            {t("Resend verification code", "ధృవీకరణ కోడ్ మళ్లీ పంపండి")}
+          </Action>
+        )}
+      </form>
+      <div className="flex items-center gap-3 text-xs text-slate-500">
+        <span className="h-px flex-1 bg-slate-200" />
+        {t("or", "లేదా")}
+        <span className="h-px flex-1 bg-slate-200" />
+      </div>
       <Action
         secondary
         type="button"
@@ -90,82 +148,6 @@ export default function LoginPage() {
           "Google లాగిన్ అద్దెదారులకు మాత్రమే.",
         )}
       </p>
-      <div className="flex items-center gap-3 text-xs text-slate-500">
-        <span className="h-px flex-1 bg-slate-200" />
-        {t("or sign in with email", "లేదా ఇమెయిల్‌తో ప్రవేశించండి")}
-        <span className="h-px flex-1 bg-slate-200" />
-      </div>
-      <div
-        className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1"
-        role="group"
-        aria-label={t("Sign-in method", "లాగిన్ విధానం")}
-      >
-        {(["password", "otp"] as const).map((m) => (
-          <button
-            key={m}
-            aria-pressed={mode === m}
-            disabled={busy}
-            onClick={() => {
-              setMode(m);
-              setPassword("");
-              setError("");
-            }}
-            className={
-              "min-h-10 rounded-lg px-2 text-sm font-semibold " +
-              (mode === m
-                ? "bg-white text-brand-700 shadow-sm"
-                : "text-slate-600")
-            }
-          >
-            {m === "password"
-              ? t("Password", "పాస్‌వర్డ్")
-              : t("Email OTP", "ఇమెయిల్ కోడ్")}
-          </button>
-        ))}
-      </div>
-      {error && <Notice error>{error}</Notice>}
-      <form onSubmit={submit} className="space-y-4">
-        <Field
-          label={t("Email address", "ఇమెయిల్ చిరునామా")}
-          type="email"
-          autoComplete="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          disabled={busy}
-        />
-        {mode === "password" && (
-          <>
-            <Field
-              label={t("Password", "పాస్‌వర్డ్")}
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={busy}
-            />
-            <p className="text-right text-sm">
-              <AuthLink href="/forgot-password">
-                {t("Forgot password?", "పాస్‌వర్డ్ మర్చిపోయారా?")}
-              </AuthLink>
-            </p>
-          </>
-        )}
-        {mode === "otp" && (
-          <p className="text-xs text-slate-600">
-            {t(
-              "Email codes are for tenants and landlords only. Staff must use a password.",
-              "ఇమెయిల్ కోడ్ అద్దెదారులు మరియు యజమానులకు మాత్రమే.",
-            )}
-          </p>
-        )}
-        <Action busy={busy} type="submit">
-          {mode === "password"
-            ? t("Sign in", "లాగిన్")
-            : t("Send email code", "ఇమెయిల్ కోడ్ పంపండి")}
-        </Action>
-      </form>
       <p className="text-center text-sm">
         <AuthLink href="/migrate-account">
           {t(

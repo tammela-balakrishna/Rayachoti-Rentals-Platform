@@ -43,15 +43,20 @@ export default function VerifyEmail() {
     setBusy(true);
     setError("");
     try {
-      const { data, error } = await createClient().auth.verifyOtp({
+      const auth = createClient().auth;
+      const { data, error } = await auth.verifyOtp({
         email: request.email,
         token: code.trim(),
         type: "email",
       });
       if (error || !data.session)
         throw error ?? new Error("Verification did not establish a session.");
+      // Confirmation proves email ownership, not an application login.
+      const signedOut = await auth.signOut({ scope: "local" });
+      if (signedOut.error) throw signedOut.error;
       sessionStorage.removeItem("rr_email_verification");
-      router.replace("/auth/callback");
+      sessionStorage.setItem("rr_verified_email", request.email);
+      router.replace(request.kind === "migration" ? "/migrate-account?verified=1" : "/login?verified=1");
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -64,13 +69,7 @@ export default function VerifyEmail() {
     setError("");
     try {
       const auth = createClient().auth;
-      const result =
-        request.kind === "login"
-          ? await auth.signInWithOtp({
-              email: request.email,
-              options: { shouldCreateUser: false },
-            })
-          : await auth.resend({ type: "signup", email: request.email });
+      const result = await auth.resend({ type: "signup", email: request.email });
       if (result.error) throw result.error;
       saveVerification(request.email, request.kind);
       setRequest(readVerification());
@@ -141,11 +140,7 @@ export default function VerifyEmail() {
           <p className="text-center text-sm">
             <AuthLink
               href={
-                request.kind === "signup"
-                  ? "/signup"
-                  : request.kind === "migration"
-                    ? "/migrate-account"
-                    : "/login"
+                request.kind === "migration" ? "/migrate-account" : "/signup"
               }
             >
               {t(

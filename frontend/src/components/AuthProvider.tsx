@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { createClient, authConfigured } from "@/lib/supabase/client";
-import { clearLegacy } from "@/lib/auth";
+import { clearLegacy, isEmailCodeSession } from "@/lib/auth";
 import { getApiBaseUrl } from "@/lib/api";
 import type { UserPublic } from "@/lib/types";
 interface AuthContextValue {
@@ -38,6 +38,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       controller?.abort();
       const version = ++generation.current;
       if (!session || event === "SIGNED_OUT") {
+        identity = null;
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+      if (isEmailCodeSession(session.access_token)) {
         identity = null;
         setUser(null);
         setLoading(false);
@@ -86,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearLegacy();
     sessionStorage.removeItem("rr_email_verification");
     sessionStorage.removeItem("rr_migration");
+    sessionStorage.removeItem("rr_verified_email");
     generation.current++;
     setUser(null);
     setLoading(false);

@@ -6,7 +6,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useAppContext } from "@/components/LanguageProvider";
 import { createClient, authConfigured } from "@/lib/supabase/client";
 import { getApiBaseUrl } from "@/lib/api";
-import { errorMessage, roleHome, validPhone } from "@/lib/auth";
+import { errorMessage, roleHome, validPhone, isEmailCodeSession } from "@/lib/auth";
 import type { UserPublic } from "@/lib/types";
 import {
   Action,
@@ -106,8 +106,17 @@ export default function CallbackPage() {
           : await auth.getSession();
         if (result.error || !result.data.session)
           throw new Error("Sign-in session not found. Please sign in again.");
-        const s = result.data.session,
-          res = await fetch(getApiBaseUrl() + "/api/v1/auth/me", {
+        const s = result.data.session;
+        if (isEmailCodeSession(s.access_token)) {
+          const migration = sessionStorage.getItem("rr_migration") === "1";
+          const signedOut = await auth.signOut({ scope: "local" });
+          if (signedOut.error) throw signedOut.error;
+          if (s.user.email) sessionStorage.setItem("rr_verified_email", s.user.email);
+          sessionStorage.removeItem("rr_email_verification");
+          router.replace(migration ? "/migrate-account?verified=1" : "/login?verified=1");
+          return;
+        }
+        const res = await fetch(getApiBaseUrl() + "/api/v1/auth/me", {
             headers: { Authorization: "Bearer " + s.access_token },
             cache: "no-store",
           }),

@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { errorMessage, PASSWORD_MIN, saveVerification } from "@/lib/auth";
@@ -18,7 +18,17 @@ export default function MigrateAccount() {
     [password, setPassword] = useState(""),
     [mode, setMode] = useState<"create" | "signin">("create"),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [verified, setVerified] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("verified") === "1") {
+      setMode("signin");
+      setVerified(true);
+      const address = sessionStorage.getItem("rr_verified_email");
+      if (address) setEmail(address);
+      sessionStorage.removeItem("rr_verified_email");
+    }
+  }, []);
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -35,7 +45,16 @@ export default function MigrateAccount() {
               options: { emailRedirectTo: location.origin + "/auth/callback" },
             })
           : await auth.signInWithPassword({ email: address, password });
-      if (error) throw error;
+      if (error) {
+        if (error.code === "email_not_confirmed" && mode === "signin") {
+          const sent = await auth.resend({ type: "signup", email: address });
+          if (sent.error) throw sent.error;
+          saveVerification(address, "migration");
+          router.push("/verify-email");
+          return;
+        }
+        throw error;
+      }
       if (data.session) router.replace("/auth/callback");
       else {
         saveVerification(address, "migration");
@@ -62,6 +81,7 @@ export default function MigrateAccount() {
           "సిబ్బంది నమోదు చేసిన ఇమెయిల్ ఉపయోగించాలి.",
         )}
       </Notice>
+      {verified && <Notice>{t("Email verified. Sign in with your password to link your old account.", "ఇమెయిల్ ధృవీకరించబడింది. పాత ఖాతాను లింక్ చేయడానికి లాగిన్ చేయండి.")}</Notice>}
       {error && <Notice error>{error}</Notice>}
       <form onSubmit={submit} className="space-y-4">
         <Field

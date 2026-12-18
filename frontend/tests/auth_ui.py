@@ -2,6 +2,8 @@
 Run using Python + playwright with a local preview and dummy Supabase env.
 """
 import json
+import base64
+import time
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -38,14 +40,14 @@ with sync_playwright() as p:
     def methods():
         visit("/login")
         assert page.locator("input[type=password]").count()==1
-        page.get_by_role("button",name="Email OTP",exact=True).click()
-        assert page.locator("input[type=password]").count()==0
-        assert page.get_by_role("button",name="Send email code").count()==1
+        assert page.get_by_role("button",name="Email OTP",exact=True).count()==0
+        assert page.get_by_role("button",name="Send email code").count()==0
+        assert page.get_by_role("button",name="Continue with Google").count()==1
+        assert page.get_by_role("button",name="Sign in",exact=True).count()==1
         assert page.get_by_text("Demo",exact=False).count()==0
-        page.get_by_role("button",name="Password",exact=True).click()
         field=page.locator("input[type=password]");field.fill("test-password")
         page.get_by_role("button",name="Show password").click()
-        assert page.locator("input[type=text]").input_value()=="test-password"
+        assert page.get_by_label("Password",exact=True).input_value()=="test-password"
     check("one active login method and password visibility",methods)
     def navigation(start,label,end):
         visit(start);page.get_by_role("link",name=label,exact=True).click();page.wait_for_url("**"+end)
@@ -69,9 +71,6 @@ with sync_playwright() as p:
     def signup():
         visit("/signup");page.get_by_label("Full name").fill("Review User");page.get_by_label("Mobile number").fill("9876543210");page.get_by_label("Email address").fill("review@example.com");page.get_by_label("Password (at least 8 characters)").fill("test-password-123");page.get_by_role("checkbox").check();page.get_by_role("button",name="Create account").click();page.wait_for_url("**/verify-email");expect(page.get_by_text("review@example.com",exact=True)).to_be_visible();expect(page.get_by_role("button",name="Resend in",exact=False)).to_be_disabled();expect(page.get_by_label("Verification code")).to_be_visible()
     check("mock signup -> separate OTP screen and resend cooldown",signup)
-    def otp_login():
-        visit("/login");page.get_by_role("button",name="Email OTP",exact=True).click();page.get_by_label("Email address").fill("review@example.com");page.get_by_role("button",name="Send email code").click();page.wait_for_url("**/verify-email");expect(page.get_by_label("Verification code")).to_be_visible()
-    check("mock email OTP login -> verification",otp_login)
     def otp_length():
         field=page.get_by_label("Verification code")
         button=page.get_by_role("button",name="Verify email")
@@ -81,17 +80,24 @@ with sync_playwright() as p:
         field.fill("01234567")
         expect(field).to_have_value("01234567")
         expect(button).to_be_enabled()
-        # Confirm the complete token is sent, without invoking hosted Auth.
+        # Mock successful signup verification, then require password login.
+        def enc(value): return base64.urlsafe_b64encode(json.dumps(value).encode()).decode().rstrip("=")
+        now=int(time.time())
+        claims={"sub":user["id"],"aud":"authenticated","role":"authenticated","email":user["email"],"iat":now,"exp":now+3600,"aal":"aal1","amr":[{"method":"otp","timestamp":now}]}
+        verified_session={"access_token":enc({"alg":"HS256","typ":"JWT"})+"."+enc(claims)+".dGVzdA","refresh_token":"mock-only-refresh","token_type":"bearer","expires_in":3600,"expires_at":now+3600,"user":user}
         def verify_mock(route):
             headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"*"}
             if route.request.method=="OPTIONS": route.fulfill(status=204,headers=headers);return
-            route.fulfill(status=400,headers=headers,content_type="application/json",body=json.dumps({"message":"Mock rejected code","error_code":"otp_expired"}))
+            route.fulfill(status=200,headers=headers,content_type="application/json",body=json.dumps(verified_session))
         context.route("http://127.0.0.1:54321/auth/v1/verify",verify_mock)
         with page.expect_request(lambda req: "/auth/v1/verify" in req.url and req.method=="POST") as sent:
             button.click()
         assert sent.value.post_data_json["token"]=="01234567"
+        page.wait_for_url("**/login?verified=1")
+        expect(page.get_by_label("Email address")).to_have_value("review@example.com")
+        expect(page.get_by_text("Email verified. Sign in with your password.")).to_be_visible()
         context.unroute("http://127.0.0.1:54321/auth/v1/verify",verify_mock)
-    check("eight-digit OTP preserved and sent without truncation",otp_length)
+    check("eight-digit signup verification returns to password login",otp_length)
     def forgot():
         visit("/forgot-password");page.get_by_label("Email address").fill("review@example.com");page.get_by_role("button",name="Send reset link").click();page.get_by_role("status").filter(has_text="password reset link").wait_for()
     check("mock recovery -> generic confirmation",forgot)

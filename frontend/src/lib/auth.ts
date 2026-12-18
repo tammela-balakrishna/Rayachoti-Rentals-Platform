@@ -32,7 +32,7 @@ export async function currentToken() {
 }
 export function saveVerification(
   email: string,
-  kind: "signup" | "login" | "migration",
+  kind: "signup" | "migration",
 ) {
   sessionStorage.setItem(
     "rr_email_verification",
@@ -41,7 +41,7 @@ export function saveVerification(
 }
 export type Verification = {
   email: string;
-  kind: "signup" | "login" | "migration";
+  kind: "signup" | "migration";
   sentAt: number;
 };
 export function readVerification(): Verification | null {
@@ -51,11 +51,23 @@ export function readVerification(): Verification | null {
     );
     return v &&
       typeof v.email === "string" &&
-      ["signup", "login", "migration"].includes(v.kind) &&
+      ["signup", "migration"].includes(v.kind) &&
       typeof v.sentAt === "number"
       ? v
       : null;
   } catch {
     return null;
+  }
+}
+
+/** UI-only routing hint. The API independently validates the signed claims. */
+export function isEmailCodeSession(token: string): boolean {
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(payload)).amr?.some(
+      (entry: { method: string }) => entry.method === "otp",
+    ) === true;
+  } catch {
+    return false;
   }
 }

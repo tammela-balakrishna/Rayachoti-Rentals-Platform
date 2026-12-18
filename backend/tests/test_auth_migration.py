@@ -83,3 +83,19 @@ async def test_verified_claims_reject_expiry_audience_issuer(monkeypatch):
             await supabase_auth.verified_session_claims(jwt.encode({**payload,**invalid},"x"*32,algorithm="HS256"))
         assert exc.value.status_code==401
     assert (await supabase_auth.verified_session_claims(jwt.encode(payload,"x"*32,algorithm="HS256")))[0]==identity
+
+@pytest.mark.asyncio
+async def test_email_confirmation_is_not_application_login(client, db_session, monkeypatch):
+    identity=uuid.uuid4()
+    user=User(name="Tenant",phone="+919876543210",email="tenant@example.test",role=UserRole.TENANT,
+              password_hash="!supabase-only",auth_user_id=identity)
+    db_session.add(user);await db_session.commit()
+    claims={"amr":[{"method":"otp"}],"aal":"aal1"}
+    async def verified_claims(token): return identity,claims
+    monkeypatch.setattr("app.utils.deps.verified_session_claims",verified_claims)
+    response=await client.get("/api/v1/auth/me",headers=bearer("mock"))
+    assert response.status_code==403
+    claims["amr"]=[{"method":"password"}]
+    response=await client.get("/api/v1/auth/me",headers=bearer("mock"))
+    assert response.status_code==200
+    assert response.json()["id"]==str(user.id)

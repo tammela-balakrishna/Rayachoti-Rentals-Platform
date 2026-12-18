@@ -3,7 +3,13 @@
 Supabase Auth is the browser's only session provider. FastAPI validates the exact
 bearer token via Supabase /auth/v1/user (signature validation by the issuer),
 then rejects wrong issuer/audience/subject/expiry and loads the application
-profile with the unique auth_user_id. The application database authorizes roles
+profile with the unique auth_user_id. Daily sign-in uses email/password for all roles
+or Google for tenants; email OTP is only for signup/migration confirmation. After
+confirmation the browser ends the temporary session and asks for the password.
+FastAPI rejects OTP-only application sessions. Existing OTP-only users should set
+a password using recovery before rollout. The provider's native OTP endpoint remains
+available for email verification; it must not grant application API access.
+The application database authorizes roles
 and MFA. Browser metadata is onboarding input only, never authority for staff roles.
 
 ## Safe rollout (do not deploy until ready)
@@ -21,13 +27,14 @@ and MFA. Browser metadata is onboarding input only, never authority for staff ro
    HMAC rate-limit counters. ALLOW_LEGACY_AUTH defaults false. It can temporarily
    permit old non-admin legacy clients, but **never** legacy admin access or
    linked accounts; turn it off after migration. Legacy public signup and
-   mobile OTP are development-only.
+   mobile OTP are development-only. Keep the separate migration path until all
+   existing accounts have been linked; do not remove it prematurely.
 3. Verify admin/field-agent email addresses on existing application records via
    an authorized operator before migration. For new staff, an MFA-verified
    admin creates the application record with the registered email and temporary
    migration password using the existing admin UI. Communicate temporary
    credentials securely. Users use /migrate-account, verify their email,
-   then prove previous password ownership. Staff use email/password, not OTP
+   then sign in with the new email password and prove previous password ownership. Staff use email/password, not OTP
    or Google. An admin with no registered email needs operator identity
    verification and corrective email assignment before rollout. For admin
    migration, complete TOTP then re-enter the old credential if prompted.
@@ -63,7 +70,8 @@ and MFA. Browser metadata is onboarding input only, never authority for staff ro
    globally sign out and sign in again. MFA is not bypassed by reset.
    Lost authenticator recovery must be performed by an authorized Supabase
    operator after identity verification; do not allow self-service MFA bypass.
-7. Test tenant Google, email/password, OTP; landlord password and OTP;
+7. Test tenant Google and email/password; landlord password; signup email verification;
+   OTP-only API access denial;
    staff password; admin password + TOTP; role redirects and access denials,
    expiry, refresh, logout, account link collision, legal consent and recovery.
    No production records or live payments in automated tests.
