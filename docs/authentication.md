@@ -19,7 +19,12 @@ and MFA. Browser metadata is onboarding input only, never authority for staff ro
    20261218_0003 added the unique nullable auth_user_id. The additive
    20261218_0004 migration creates only auth_attempts, keyed by HMAC of the
    credential-attempt identifier, with RLS on PostgreSQL. No existing records
-   are rewritten. Run alembic upgrade head on a staging clone first.
+   are rewritten. Revision 20261218_0005 allows a NULL mobile number only for
+   administrators with a registered email and no phone-verification flag.
+   Existing phones, unique constraints, user IDs and relationships are unchanged.
+   Downgrade refuses to run if phone-free administrators exist; do not delete
+   or invent mobile numbers to force rollback. Run alembic upgrade head on a
+   staging clone first.
 2. Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY and
    NEXT_PUBLIC_API_URL on the frontend; set SUPABASE_URL and
    SUPABASE_PUBLISHABLE_KEY on FastAPI to the same project. Never use a service
@@ -38,9 +43,16 @@ and MFA. Browser metadata is onboarding input only, never authority for staff ro
    a controlled operator-assisted process before rollout. The account owner must
    obtain a verified Supabase password session and, from their own trusted client,
    call POST /api/v1/auth/supabase/link with their bearer token and their existing
-   phone and password. Do not send tokens or passwords to support; no direct DB
-   identity assignment or email-only matching. For admins the token must satisfy
-   TOTP MFA. The API verifies the old credentials, email, role and rate limits.
+   phone and password. Administrators do not need a phone: sign in with the
+   registered Supabase email/password and verify the authenticator. If the
+   existing administrator profile is unlinked, the same security screen asks
+   for their previous application password once. This submits only the password
+   to the link endpoint; FastAPI derives the email from the verified Supabase
+   identity, requires password + TOTP (aal2), and never creates an admin record.
+   Already linked administrators have no activation prompt. Other roles retain
+   their mobile requirement. Do not send tokens or passwords to support; no
+   direct DB identity assignment or email-only matching. The API verifies the
+   old credentials, email, role and rate limits.
    Staff use email/password, not OTP
    or Google. An admin with no registered email needs operator identity
    verification and corrective email assignment before rollout. For admin
@@ -71,7 +83,7 @@ and MFA. Browser metadata is onboarding input only, never authority for staff ro
    not a security limit; Supabase enforces actual delivery and expiry limits.
    Configure rate limits in Supabase plus API Gateway/WAF for general auth API
    abuse; migration credential attempts use database-backed counters
-   (8/identity and 12/phone/10-min window). Template examples in
+   (8/identity, 12/verified-email and 12/phone where provided, per 10-min window). Template examples in
    docs/auth-email-templates.md. Verify provider delivery with an isolated
    test inbox before rollout.
 6. Password reset: use a recovery token hash link; PKCE recovery redirects

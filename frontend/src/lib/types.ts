@@ -7,7 +7,7 @@ export type PlanTier = "Free" | "Boost" | "Assisted";
 export interface UserPublic {
   id: string;
   name: string;
-  phone: string;
+  phone: string | null;
   email: string | null;
   role: UserRole;
   is_phone_verified: boolean;

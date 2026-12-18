@@ -94,7 +94,7 @@ async def get_me(current_user: User = Depends(get_current_user)) -> UserPublicRe
 
 # These endpoints authenticate the Supabase identity before an application
 # profile exists; they deliberately do not use get_current_user.
-from app.schemas.user import SupabaseOnboardingRequest
+from app.schemas.user import SupabaseOnboardingRequest, SupabaseLinkRequest
 from app.services.supabase_onboarding import onboard_tenant, link_tenant
 from app.utils.deps import bearer_scheme
 from fastapi import HTTPException
@@ -114,7 +114,7 @@ async def supabase_onboard(
 
 @router.post("/supabase/link", response_model=UserPublicResponse)
 async def supabase_link(
-    payload: UserLoginRequest,
+    payload: SupabaseLinkRequest,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
 ):

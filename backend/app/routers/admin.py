@@ -6,6 +6,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app.database import get_db
@@ -171,11 +172,11 @@ async def create_user_by_admin(
 ) -> AdminUserStatsResponse:
     if payload.role in (UserRole.ADMIN, UserRole.FIELD_AGENT) and not payload.email:
         raise HTTPException(422, "Staff accounts require a registered email for migration.")
-    filters = [User.phone == payload.phone]
+    filters = [User.phone == payload.phone] if payload.phone else []
     if payload.email:
-        filters.append(User.email == str(payload.email).lower())
+        filters.append(func.lower(User.email) == str(payload.email).lower())
 
-    existing = (await db.execute(select(User).where(or_(*filters)))).scalar_one_or_none()
+    existing = (await db.execute(select(User).where(or_(*filters)).limit(1))).scalar_one_or_none()
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -192,7 +193,11 @@ async def create_user_by_admin(
         preferred_lang=payload.preferred_lang,
     )
     db.add(new_user)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(409, "A user with this phone number or email already exists.") from exc
     await db.refresh(new_user)
     return AdminUserStatsResponse(**UserPublicResponse.model_validate(new_user).model_dump())
 
@@ -223,6 +228,13 @@ async def update_user_by_admin(
         )
 
     updates = payload.model_dump(exclude_unset=True)
+    if user.phone is None:
+        if updates.get("role", user.role) != UserRole.ADMIN:
+            raise HTTPException(422, "A mobile number is required before changing this account to a non-admin role.")
+        if not updates.get("email", user.email):
+            raise HTTPException(422, "Administrators without a mobile number require a registered email.")
+        if updates.get("is_phone_verified"):
+            raise HTTPException(422, "Cannot verify a missing mobile number.")
     if user.auth_user_id and (updates.get("new_password") or "email" in updates and updates["email"] != user.email):
         raise HTTPException(409, "Linked credentials must be changed through Supabase account recovery.")
     if "new_password" in updates:

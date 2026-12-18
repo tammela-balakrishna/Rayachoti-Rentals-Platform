@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/components/AuthProvider";
 import { errorMessage } from "@/lib/auth";
+import { getApiBaseUrl } from "@/lib/api";
 import {
   Action,
   AuthShell,
@@ -20,7 +21,9 @@ export default function SecurityPage() {
     [secret, setSecret] = useState(""),
     [code, setCode] = useState(""),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [activation, setActivation] = useState(false),
+    [previousPassword, setPreviousPassword] = useState("");
   async function prepare() {
     setBusy(true);
     setError("");
@@ -52,17 +55,54 @@ export default function SecurityPage() {
     setBusy(true);
     setError("");
     try {
-      const { error } = await createClient().auth.mfa.challengeAndVerify({
+      const { data, error } = await createClient().auth.mfa.challengeAndVerify({
         factorId: factor,
         code,
       });
       if (error) throw error;
       setSecret("");
       setQr("");
+      setCode("");
+      // Only the backend may decide whether an existing admin needs activation.
+      const profile = await fetch(getApiBaseUrl() + "/api/v1/auth/me", {
+        headers: { Authorization: "Bearer " + data.access_token },
+        cache: "no-store",
+      });
+      const body = await profile.json();
+      if (profile.status === 403 && body.detail === "Administrator account activation required.") {
+        setActivation(true);
+        return;
+      }
       router.replace("/auth/callback");
     } catch (e) {
       setError(errorMessage(e));
     } finally {
+      setBusy(false);
+    }
+  }
+  async function activate(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const { data, error } = await createClient().auth.getSession();
+      if (error || !data.session) throw new Error("Sign-in session expired. Sign in again.");
+      const response = await fetch(getApiBaseUrl() + "/api/v1/auth/supabase/link", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + data.session.access_token,
+          "Content-Type": "application/json",
+        },
+        // The API derives the admin identity from the verified email, not client input.
+        body: JSON.stringify({ password: previousPassword }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Unable to activate account.");
+      router.replace("/auth/callback");
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setPreviousPassword("");
       setBusy(false);
     }
   }
@@ -92,7 +132,7 @@ export default function SecurityPage() {
       )}
     >
       {error && <Notice error>{error}</Notice>}
-      {!factor && (
+      {!factor && !activation && (
         <Action type="button" busy={busy} onClick={prepare}>
           {t(
             "Set up or verify authenticator",
@@ -100,7 +140,7 @@ export default function SecurityPage() {
           )}
         </Action>
       )}
-      {qr && (
+      {qr && !activation && (
         <>
           <img
             src={qr}
@@ -115,7 +155,7 @@ export default function SecurityPage() {
           </Notice>
         </>
       )}
-      {factor && (
+      {factor && !activation && (
         <form className="space-y-4" onSubmit={verify}>
           <Field
             label={t("Authenticator code", "ఆథెంటికేటర్ కోడ్")}
@@ -132,6 +172,24 @@ export default function SecurityPage() {
           <Action type="submit" busy={busy} disabled={code.length !== 6}>
             {t("Verify code", "కోడ్ ధృవీకరించండి")}
           </Action>
+        </form>
+      )}
+      {activation && (
+        <form className="space-y-4" onSubmit={activate}>
+          <Notice>{t(
+            "One-time administrator activation. Enter your previous account password to retain your existing access. No mobile number is needed.",
+            "నిర్వాహక ఖాతాను ఒకసారి సక్రియం చేయడానికి పాత పాస్‌వర్డ్ నమోదు చేయండి. మొబైల్ నంబర్ అవసరం లేదు.",
+          )}</Notice>
+          <Field
+            label={t("Previous account password", "పాత ఖాతా పాస్‌వర్డ్")}
+            type="password"
+            autoComplete="current-password"
+            value={previousPassword}
+            onChange={(e) => setPreviousPassword(e.target.value)}
+            required
+            disabled={busy}
+          />
+          <Action type="submit" busy={busy}>{t("Activate account", "ఖాతాను సక్రియం చేయండి")}</Action>
         </form>
       )}
       <Action secondary type="button" disabled={busy} onClick={cancel}>

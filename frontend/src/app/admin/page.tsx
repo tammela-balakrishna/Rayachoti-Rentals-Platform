@@ -119,16 +119,16 @@ export default function AdminDashboardPage() {
           method: "POST",
           body: JSON.stringify({
             name: newName,
-            phone: newPhone,
+            phone: newPhone.trim() || null,
             email: newEmail.trim() || null,
             password: newPassword,
             role: newRole,
-            is_phone_verified: newVerified,
+            is_phone_verified: Boolean(newPhone.trim()) && newVerified,
           }),
         }
       );
       setFeedback(
-        `Created ${ROLE_LABELS[created.role]} account for ${created.name} (${created.phone}).`
+        `Created ${ROLE_LABELS[created.role]} account for ${created.name} (${created.phone || created.email || "no mobile"}).`
       );
       setShowCreateModal(false);
       setNewName("");
@@ -204,7 +204,7 @@ export default function AdminDashboardPage() {
   const handleDeleteUser = async (target: AdminUserStats) => {
     if (
       !window.confirm(
-        `Delete ${target.name} (${target.phone})? This will also remove any properties or inquiries linked to this account.`
+        `Delete ${target.name} (${target.phone || target.email || "no mobile"})? This will also remove any properties or inquiries linked to this account.`
       )
     ) {
       return;
@@ -293,7 +293,7 @@ export default function AdminDashboardPage() {
     const q = searchQuery.toLowerCase();
     return (
       u.name.toLowerCase().includes(q) ||
-      u.phone.toLowerCase().includes(q) ||
+      (u.phone || "").toLowerCase().includes(q) ||
       (u.email || "").toLowerCase().includes(q)
     );
   });
@@ -491,8 +491,7 @@ export default function AdminDashboardPage() {
                               )}
                             </h3>
                             <p className="text-xs font-medium text-slate-500">
-                              {u.phone}
-                              {u.email ? ` • ${u.email}` : ""}
+                              {[u.phone, u.email].filter(Boolean).join(" • ")}
                             </p>
                           </div>
                         </div>
@@ -510,6 +509,7 @@ export default function AdminDashboardPage() {
                       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
                         <button
                           type="button"
+                          disabled={!u.phone}
                           onClick={() => handleTogglePhoneVerified(u)}
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold transition ${
                             u.is_phone_verified
@@ -519,7 +519,7 @@ export default function AdminDashboardPage() {
                           title="Click to toggle phone verification"
                         >
                           <UserCheck className="h-3.5 w-3.5" />
-                          {u.is_phone_verified
+                          {!u.phone ? "No mobile required" : u.is_phone_verified
                             ? "Phone Verified"
                             : "Unverified Phone"}
                         </button>
@@ -552,7 +552,7 @@ export default function AdminDashboardPage() {
                         </label>
                         <select
                           value={u.role}
-                          disabled={isSelf}
+                          disabled={isSelf || !u.phone}
                           onChange={(e) =>
                             handleQuickRoleChange(u, e.target.value as UserRole)
                           }
@@ -710,11 +710,11 @@ export default function AdminDashboardPage() {
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-700">
-                  10-Digit Mobile Number
+                  {newRole === "admin" ? "Mobile number (optional)" : "10-Digit Mobile Number"}
                 </label>
                 <input
                   type="tel"
-                  required
+                  required={newRole !== "admin"}
                   value={newPhone}
                   onChange={(e) => setNewPhone(e.target.value)}
                   placeholder="9848055111"
@@ -750,7 +750,8 @@ export default function AdminDashboardPage() {
               <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
                 <input
                   type="checkbox"
-                  checked={newVerified}
+                  disabled={!newPhone.trim()}
+                  checked={Boolean(newPhone.trim()) && newVerified}
                   onChange={(e) => setNewVerified(e.target.checked)}
                 />
                 Mark mobile number as verified
@@ -785,7 +786,7 @@ export default function AdminDashboardPage() {
                 <h2 className="text-lg font-extrabold text-slate-900">
                   Edit User Account
                 </h2>
-                <p className="text-xs text-slate-500">{editingUser.phone}</p>
+                <p className="text-xs text-slate-500">{editingUser.phone || editingUser.email}</p>
               </div>
               <button
                 type="button"
@@ -824,7 +825,7 @@ export default function AdminDashboardPage() {
                 <label className="text-xs font-bold text-slate-700">Role</label>
                 <select
                   value={editRole}
-                  disabled={editingUser.id === user.id}
+                  disabled={editingUser.id === user.id || !editingUser.phone}
                   onChange={(e) => setEditRole(e.target.value as UserRole)}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold disabled:opacity-60"
                 >
@@ -850,7 +851,8 @@ export default function AdminDashboardPage() {
               <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
                 <input
                   type="checkbox"
-                  checked={editVerified}
+                  disabled={!editingUser.phone}
+                  checked={Boolean(editingUser.phone) && editVerified}
                   onChange={(e) => setEditVerified(e.target.checked)}
                 />
                 <BadgeCheck className="h-4 w-4 text-emerald-600" />

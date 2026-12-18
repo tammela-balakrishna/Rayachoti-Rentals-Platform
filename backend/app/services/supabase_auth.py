@@ -54,7 +54,7 @@ async def verified_session_claims(token: str) -> tuple[uuid.UUID, dict]:
     """Read claims only after the exact token has been validated by Supabase Auth."""
     import jwt
     from datetime import datetime, timezone
-    identity, _ = await verify_supabase_user(token)
+    identity, verified_email = await verify_supabase_user(token)
     try:
         claims = jwt.decode(token, options={"verify_signature": False})
         audience = claims.get("aud")
@@ -65,6 +65,8 @@ async def verified_session_claims(token: str) -> tuple[uuid.UUID, dict]:
             or claims["exp"] <= datetime.now(timezone.utc).timestamp()
             or claims.get("role") != "authenticated"):
             raise unauthorized()
+        # Source from the verified Auth user response, not browser metadata or stale claims.
+        claims["_verified_email"] = verified_email
         return identity, claims
     except (jwt.InvalidTokenError, ValueError, KeyError, TypeError) as exc:
         raise unauthorized() from exc

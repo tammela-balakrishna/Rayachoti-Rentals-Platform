@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User, UserRole
 from app.models.legal import LegalConsent
-from app.schemas.user import SupabaseOnboardingRequest, UserLoginRequest
+from app.schemas.user import SupabaseOnboardingRequest, SupabaseLinkRequest
 from app.services.supabase_auth import verify_supabase_user, verified_session_claims, enforce_session_policy
 from app.utils.security import verify_password
 from app.services.auth_rate_limit import rate_limit
@@ -52,14 +52,26 @@ async def onboard_tenant(token: str, payload: SupabaseOnboardingRequest, db: Asy
     return await commit_profile(db, user)
 
 
-async def link_tenant(token: str, payload: UserLoginRequest, db: AsyncSession):
-    identity, email = await verify_supabase_user(token)
+async def link_tenant(token: str, payload: SupabaseLinkRequest, db: AsyncSession):
+    identity, claims = await verified_session_claims(token)
+    email = claims["_verified_email"]
     await rate_limit(db, "link-identity", str(identity), 8)
-    await rate_limit(db, "link-phone", payload.phone, 12)
-    user = (await db.execute(select(User).where(User.phone == payload.phone)
-                             .with_for_update())).scalar_one_or_none()
+    # Both admin activation methods share the same verified-email limit.
+    await rate_limit(db, "link-email", email, 12)
+    if payload.phone is None:
+        enforce_session_policy(UserRole.ADMIN, claims)
+        # Never use email-only matching to link a public account or assign a role.
+        filters = [func.lower(User.email) == email]
+    else:
+        await rate_limit(db, "link-phone", payload.phone, 12)
+        filters = [User.phone == payload.phone]
+    matches = (await db.execute(
+        select(User).where(*filters).limit(2).with_for_update()
+    )).scalars().all()
+    user = matches[0] if len(matches) == 1 else None
+    if payload.phone is None and user and user.role != UserRole.ADMIN:
+        user = None
     if user and user.auth_user_id == identity:
-        _, claims = await verified_session_claims(token)
         enforce_session_policy(user.role, claims)
         return user
     if not user or not await asyncio.to_thread(
@@ -70,7 +82,6 @@ async def link_tenant(token: str, payload: UserLoginRequest, db: AsyncSession):
         raise HTTPException(409, "Account is already linked.")
     if user.email and user.email.lower() != email:
         raise HTTPException(409, "Verified email must match existing account.")
-    _, claims = await verified_session_claims(token)
     enforce_session_policy(user.role, claims)
     if user.role in (UserRole.ADMIN, UserRole.FIELD_AGENT) and not user.email:
         raise HTTPException(403, "Staff migration requires an existing registered email.")

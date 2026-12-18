@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 import uuid
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.models.user import UserRole
 from app.utils.security import normalize_phone
@@ -48,6 +48,20 @@ class UserLoginRequest(BaseModel):
         return normalize_phone(value)
 
 
+class SupabaseLinkRequest(BaseModel):
+    """Legacy proof: mobile + password, or verified email + password for admins only."""
+
+    phone: str | None = Field(default=None, min_length=10, max_length=20)
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, value: str | None) -> str | None:
+        return normalize_phone(value) if value is not None else None
+
+    _password_bytes = field_validator("password")(validate_password_bytes)
+
+
 class OTPRequest(BaseModel):
     """Request an SMS/WhatsApp OTP for phone-first login."""
 
@@ -89,7 +103,7 @@ class UserPublicResponse(BaseModel):
 
     id: uuid.UUID
     name: str
-    phone: str
+    phone: str | None
     email: str | None
     role: UserRole
     is_phone_verified: bool
@@ -128,7 +142,7 @@ class AdminUserCreateRequest(BaseModel):
     """Admin endpoint payload to create a Field Assistant, Owner, Tenant, or Admin."""
 
     name: str = Field(min_length=2, max_length=120)
-    phone: str = Field(min_length=10, max_length=20)
+    phone: str | None = Field(default=None, min_length=10, max_length=20)
     email: EmailStr | None = None
     password: str = Field(min_length=6, max_length=128)
     role: UserRole = UserRole.FIELD_AGENT
@@ -139,8 +153,18 @@ class AdminUserCreateRequest(BaseModel):
 
     @field_validator("phone")
     @classmethod
-    def validate_phone(cls, value: str) -> str:
-        return normalize_phone(value)
+    def validate_phone(cls, value: str | None) -> str | None:
+        return normalize_phone(value) if value is not None else None
+
+    @model_validator(mode="after")
+    def validate_contact(self):
+        if self.phone is None:
+            if self.role != UserRole.ADMIN:
+                raise ValueError("Mobile number is required for non-admin accounts.")
+            if not self.email:
+                raise ValueError("Administrators require a registered email.")
+            self.is_phone_verified = False
+        return self
 
 
 class AdminUserUpdateRequest(BaseModel):

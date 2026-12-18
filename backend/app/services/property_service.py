@@ -308,6 +308,10 @@ async def reveal_property_contact(
     if prop is None:
         raise HTTPException(status_code=404, detail="Active property listing not found.")
 
+    owner_phone = prop.owner.phone
+    if not owner_phone:
+        raise HTTPException(status_code=409, detail="Owner contact is unavailable.")
+
     inquiry = PropertyInquiry(
         property_id=prop.id,
         tenant_id=tenant.id,
@@ -318,7 +322,6 @@ async def reveal_property_contact(
     await db.commit()
     await db.refresh(inquiry)
 
-    owner_phone = prop.owner.phone
     digits = re.sub(r"\D+", "", owner_phone)
     wa_text = urllib.parse.quote(
         f"Hello {prop.owner.name}, I saw your rental listing '{prop.title}' "

@@ -4,7 +4,7 @@ from enum import StrEnum
 import uuid
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, String, UniqueConstraint, Uuid, text
+from sqlalchemy import Boolean, CheckConstraint, String, UniqueConstraint, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -30,7 +30,13 @@ class User(CreatedAtMixin, Base):
     """Registered Rayachoti rental platform user (tenant, landlord, agent, or admin)."""
 
     __tablename__ = "users"
-    __table_args__ = (UniqueConstraint("auth_user_id", name="uq_users_auth_user_id"),)
+    __table_args__ = (
+        UniqueConstraint("auth_user_id", name="uq_users_auth_user_id"),
+        CheckConstraint(
+            "phone IS NOT NULL OR (role = 'admin' AND email IS NOT NULL AND NOT is_phone_verified)",
+            name="ck_users_phone_required_except_admin",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
@@ -40,7 +46,7 @@ class User(CreatedAtMixin, Base):
     # Existing accounts remain unlinked until ownership is verified.
     auth_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
-    phone: Mapped[str] = mapped_column(String(20), unique=True, index=True, nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(20), unique=True, index=True, nullable=True)
     email: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[UserRole] = mapped_column(

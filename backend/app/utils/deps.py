@@ -5,7 +5,7 @@ import uuid
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -27,6 +27,19 @@ async def _resolve_user_from_token(token: str, db: AsyncSession) -> User:
         result = await db.execute(select(User).where(User.auth_user_id == auth_id))
         user = result.scalar_one_or_none()
         if user is None:
+            email = claims.get("_verified_email")
+            if email:
+                matches = (await db.execute(
+                    select(User).where(func.lower(User.email) == email).limit(2)
+                )).scalars().all()
+                if matches:
+                    if (len(matches) == 1 and matches[0].role == UserRole.ADMIN
+                            and matches[0].auth_user_id is None):
+                        # Email is only a lookup hint, never proof of account ownership.
+                        # A password session is required before the activation UI is offered.
+                        enforce_session_policy(UserRole.FIELD_AGENT, claims)
+                        raise HTTPException(403, "Administrator account activation required.")
+                    raise HTTPException(409, "Existing application account requires support.")
             raise HTTPException(403, "Application account linking required.")
         enforce_session_policy(user.role, claims)
         return user

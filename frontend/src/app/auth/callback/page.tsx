@@ -120,6 +120,15 @@ export default function CallbackPage() {
           finish(body);
           return;
         }
+        if (res.status === 403 && body.detail === "Administrator account activation required.") {
+          router.replace("/account/security");
+          return;
+        }
+        if (res.status === 409) {
+          await logout();
+          router.replace("/login?account=existing");
+          return;
+        }
         if (
           res.status === 403 &&
           body.detail === "Administrator MFA required."

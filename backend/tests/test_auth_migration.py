@@ -32,7 +32,7 @@ async def test_link_preserves_identity_and_disables_legacy(client,db_session,mon
     db_session.add(user);await db_session.commit()
     old_id=user.id;legacy=create_access_token(old_id,"landlord");identity=uuid.uuid4()
     async def verified_user(token):return identity,"owner@example.test"
-    async def verified_claims(token):return identity,{"amr":[{"method":"password"}],"aal":"aal1"}
+    async def verified_claims(token):return identity,{"amr":[{"method":"password"}],"aal":"aal1","_verified_email":"owner@example.test"}
     monkeypatch.setattr("app.services.supabase_onboarding.verify_supabase_user",verified_user)
     monkeypatch.setattr("app.services.supabase_onboarding.verified_session_claims",verified_claims)
     monkeypatch.setattr("app.utils.deps.verified_session_claims",verified_claims)
