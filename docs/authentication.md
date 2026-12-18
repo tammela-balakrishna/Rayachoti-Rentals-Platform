@@ -4,7 +4,7 @@ Supabase Auth is the browser's only session provider. FastAPI validates the exac
 bearer token via Supabase /auth/v1/user (signature validation by the issuer),
 then rejects wrong issuer/audience/subject/expiry and loads the application
 profile with the unique auth_user_id. Daily sign-in uses email/password for all roles
-or Google for tenants; email OTP is only for signup/migration confirmation. After
+or Google for tenants; email OTP is only for signup confirmation. After
 confirmation the browser ends the temporary session and asks for the password.
 FastAPI rejects OTP-only application sessions. Existing OTP-only users should set
 a password using recovery before rollout. The provider's native OTP endpoint remains
@@ -27,24 +27,33 @@ and MFA. Browser metadata is onboarding input only, never authority for staff ro
    HMAC rate-limit counters. ALLOW_LEGACY_AUTH defaults false. It can temporarily
    permit old non-admin legacy clients, but **never** legacy admin access or
    linked accounts; turn it off after migration. Legacy public signup and
-   mobile OTP are development-only. Keep the separate migration path until all
-   existing accounts have been linked; do not remove it prematurely.
+   mobile OTP are development-only. Public migration forms have been removed;
+   old /migrate-account bookmarks redirect to login. Keep the protected migration
+   API available until all existing accounts have been verified and linked.
 3. Verify admin/field-agent email addresses on existing application records via
    an authorized operator before migration. For new staff, an MFA-verified
    admin creates the application record with the registered email and temporary
    migration password using the existing admin UI. Communicate temporary
-   credentials securely. Users open /migrate-account directly when instructed by support (not linked from normal login), verify their email,
-   then sign in with the new email password and prove previous password ownership. Staff use email/password, not OTP
+   credentials securely. Legacy migrations and new staff provisioning require
+   a controlled operator-assisted process before rollout. The account owner must
+   obtain a verified Supabase password session and, from their own trusted client,
+   call POST /api/v1/auth/supabase/link with their bearer token and their existing
+   phone and password. Do not send tokens or passwords to support; no direct DB
+   identity assignment or email-only matching. For admins the token must satisfy
+   TOTP MFA. The API verifies the old credentials, email, role and rate limits.
+   Staff use email/password, not OTP
    or Google. An admin with no registered email needs operator identity
    verification and corrective email assignment before rollout. For admin
-   migration, complete TOTP then re-enter the old credential if prompted.
+   migration, complete TOTP before calling the protected migration API.
    Existing ID and role are preserved; the legacy password hash for a
    successfully linked account is replaced with a non-usable marker.
    Legacy users who have forgotten their old password require an authorized
    identity-verified recovery process BEFORE linking; never infer ownership
    from phone/email matching alone. Password reset is for Supabase accounts.
-   Do not launch until an existing administrator has completed migration
-   and verified admin APIs using MFA in staging.
+   Account conflicts return to the regular login page with a support notice.
+   Do not launch until the operator-assisted procedure has been tested, all legacy
+   users requiring access have been migrated, and an existing administrator has
+   verified admin APIs using MFA in staging. This change does not migrate any users.
 4. Supabase Authentication: enable Email and Google ONLY for this project,
    enable Confirm email, set minimum password length >=8, enable TOTP MFA.
    Configure the Site URL and allowlist exact app origins + /auth/callback

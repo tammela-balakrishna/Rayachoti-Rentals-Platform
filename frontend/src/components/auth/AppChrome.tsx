@@ -12,7 +12,6 @@ const AUTH_ROUTES = [
   "/reset-password",
   "/complete-profile",
   "/auth/callback",
-  "/migrate-account",
   "/account/security",
 ];
 export function AppChrome({ children }: { children: ReactNode }) {

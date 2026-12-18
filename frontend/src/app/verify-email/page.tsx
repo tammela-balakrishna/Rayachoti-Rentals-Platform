@@ -56,7 +56,8 @@ export default function VerifyEmail() {
       if (signedOut.error) throw signedOut.error;
       sessionStorage.removeItem("rr_email_verification");
       sessionStorage.setItem("rr_verified_email", request.email);
-      router.replace(request.kind === "migration" ? "/migrate-account?verified=1" : "/login?verified=1");
+      sessionStorage.removeItem("rr_migration");
+      router.replace("/login?verified=1");
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -140,7 +141,7 @@ export default function VerifyEmail() {
           <p className="text-center text-sm">
             <AuthLink
               href={
-                request.kind === "migration" ? "/migrate-account" : "/signup"
+                request.kind === "migration" ? "/login" : "/signup"
               }
             >
               {t(

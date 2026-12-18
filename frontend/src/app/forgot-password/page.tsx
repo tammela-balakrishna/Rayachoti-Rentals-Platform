@@ -69,14 +69,6 @@ export default function ForgotPassword() {
           </Action>
         </form>
       )}
-      <p className="text-sm">
-        <AuthLink href="/migrate-account">
-          {t(
-            "Still using a mobile account? Link it first.",
-            "పాత మొబైల్ ఖాతా వాడుతున్నారా? ముందుగా లింక్ చేయండి.",
-          )}
-        </AuthLink>
-      </p>
       <p className="text-center text-sm">
         <AuthLink href="/login">
           {t("Back to sign in", "లాగిన్‌కు తిరిగి వెళ్లండి")}

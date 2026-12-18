@@ -25,9 +25,12 @@ export default function LoginPage() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [verified, setVerified] = useState(false),
+    [existingAccount, setExistingAccount] = useState(false),
     [needsVerification, setNeedsVerification] = useState(false);
   useEffect(() => {
-    if (new URLSearchParams(location.search).get("verified") === "1") {
+    const params = new URLSearchParams(location.search);
+    setExistingAccount(params.get("account") === "existing");
+    if (params.get("verified") === "1") {
       setVerified(true);
       const address = sessionStorage.getItem("rr_verified_email");
       if (address) setEmail(address);
@@ -82,6 +85,7 @@ export default function LoginPage() {
       )}
     >
       {verified && <Notice>{t("Email verified. Sign in with your password.", "ఇమెయిల్ ధృవీకరించబడింది. పాస్‌వర్డ్‌తో లాగిన్ చేయండి.")}</Notice>}
+      {existingAccount && <Notice error>{t("An account already exists with these details. Contact support to recover it safely.", "ఈ వివరాలతో ఖాతా ఇప్పటికే ఉంది. సురక్షితంగా తిరిగి పొందడానికి సహాయం సంప్రదించండి.")}{" "}<AuthLink href="/contact">{t("Contact support", "సహాయం")}</AuthLink></Notice>}
       {error && <Notice error>{error}</Notice>}
       <form onSubmit={submit} className="space-y-4">
         <Field
