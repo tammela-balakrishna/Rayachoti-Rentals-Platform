@@ -54,56 +54,57 @@ class Mock(BaseHTTPRequestHandler):
     elif "/admin/users" in self.path:self.reply(200,[{"id":"22222222-2222-4222-8222-222222222222","name":"Mock Administrator","email":"admin@example.com","phone":None,"role":"admin","is_phone_verified":False,"preferred_lang":"en","created_at":"2026-12-17T00:00:00Z","property_count":0,"inquiry_count":0,"assigned_verification_count":0}])
     elif "/properties" in self.path:self.reply(200,{"items":[],"total":0,"page":1,"page_size":12,"total_pages":0})
     else:self.reply(200,[])
-for port in (54321,8000):
-    server=ThreadingHTTPServer(("127.0.0.1",port),Mock);threading.Thread(target=server.serve_forever,daemon=True).start()
-with sync_playwright() as p:
-    executable=os.getenv("CHROMIUM_EXECUTABLE")
-    browser=p.chromium.launch(**({"executable_path":executable} if executable else {}),headless=True,args=["--no-sandbox"])
-    fail=0
-    for role,target in [("tenant","/"),("landlord","/dashboard"),("field_agent","/admin/verifications"),("admin","/account/security")]:
-      ctx=browser.new_context();page=ctx.new_page()
-      try:
-        page.goto("http://127.0.0.1:3098/login");page.get_by_label("Email address").fill(role+"@example.com");page.get_by_label("Password",exact=True).fill("mock-only-password");page.get_by_role("button",name="Sign in",exact=True).click();page.wait_for_url("http://127.0.0.1:3098"+target,timeout=15000);print("PASS mocked role redirect",role,target,flush=True)
-      except Exception as err:print("FAIL",role,str(err)[:400],flush=True);fail+=1
-      ctx.close()
-    ctx=browser.new_context();page=ctx.new_page()
-    try:
-      page.goto("http://127.0.0.1:3098/login");page.get_by_label("Email address").fill("legacy@example.com");page.get_by_label("Password",exact=True).fill("mock-only-password");page.get_by_role("button",name="Sign in",exact=True).click()
-      page.wait_for_url("**/login?account=existing",timeout=15000)
-      page.get_by_text("An account already exists with these details.",exact=False).wait_for()
-      assert page.get_by_role("link",name="Contact support").count()==1
-      assert page.get_by_text("Previous mobile account password",exact=False).count()==0
-      print("PASS legacy conflict returns to login without linking form",flush=True)
-    except Exception as err:print("FAIL legacy conflict",str(err)[:400],flush=True);fail+=1
-    ctx.close()
-    for role,width in [("legacyadmin",390),("admin",1440)]:
-      ctx=browser.new_context(viewport={"width":width,"height":900});page=ctx.new_page()
-      try:
-        page.goto("http://127.0.0.1:3098/login")
-        page.get_by_label("Email address").fill(role+"@example.com")
-        page.get_by_label("Password",exact=True).fill("mock-only-password")
-        page.get_by_role("button",name="Sign in",exact=True).click()
-        page.wait_for_url("**/account/security",timeout=15000)
-        assert page.locator('input[type="tel"]').count()==0
-        page.get_by_role("button",name="Set up or verify authenticator").click()
-        page.get_by_label("Authenticator code").fill("123456")
-        page.get_by_role("button",name="Verify code").click()
-        if role=="legacyadmin":
-          page.get_by_label("Previous account password").fill("old-mock-password")
-          assert page.locator('input[type="tel"]').count()==0
-          assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-          with page.expect_request(lambda req: "/supabase/link" in req.url and req.method=="POST") as sent:
-            page.get_by_role("button",name="Activate account").click()
-          assert sent.value.post_data_json=={"password":"old-mock-password"}
-        page.wait_for_url("http://127.0.0.1:3098/admin",timeout=15000)
-        page.get_by_role("heading",name="Admin Users & Operations Dashboard").wait_for()
-        page.get_by_text("Mock Administrator",exact=False).first.wait_for()
-        assert page.locator('input[type="tel"]').count()==0
-        print("PASS phone-free admin MFA/activation",role,width,flush=True)
-      except Exception as err:
-        print("FAIL phone-free admin",role,str(err)[:500],flush=True);fail+=1
-      ctx.close()
-    browser.close()
-    print("ROLE RESULTS",7-fail,"passed",fail,"failed",flush=True)
+if __name__ == "__main__":
+    for port in (54321,8000):
+        server=ThreadingHTTPServer(("127.0.0.1",port),Mock);threading.Thread(target=server.serve_forever,daemon=True).start()
+    with sync_playwright() as p:
+        executable=os.getenv("CHROMIUM_EXECUTABLE")
+        browser=p.chromium.launch(**({"executable_path":executable} if executable else {}),headless=True,args=["--no-sandbox"])
+        fail=0
+        for role,target in [("tenant","/"),("landlord","/dashboard"),("field_agent","/admin/verifications"),("admin","/account/security")]:
+          ctx=browser.new_context();page=ctx.new_page()
+          try:
+            page.goto("http://127.0.0.1:3098/login");page.get_by_label("Email address").fill(role+"@example.com");page.get_by_label("Password",exact=True).fill("mock-only-password");page.get_by_role("button",name="Sign in",exact=True).click();page.wait_for_url("http://127.0.0.1:3098"+target,timeout=15000);print("PASS mocked role redirect",role,target,flush=True)
+          except Exception as err:print("FAIL",role,str(err)[:400],flush=True);fail+=1
+          ctx.close()
+        ctx=browser.new_context();page=ctx.new_page()
+        try:
+          page.goto("http://127.0.0.1:3098/login");page.get_by_label("Email address").fill("legacy@example.com");page.get_by_label("Password",exact=True).fill("mock-only-password");page.get_by_role("button",name="Sign in",exact=True).click()
+          page.wait_for_url("**/login?account=existing",timeout=15000)
+          page.get_by_text("An account already exists with these details.",exact=False).wait_for()
+          assert page.get_by_role("link",name="Contact support").count()==1
+          assert page.get_by_text("Previous mobile account password",exact=False).count()==0
+          print("PASS legacy conflict returns to login without linking form",flush=True)
+        except Exception as err:print("FAIL legacy conflict",str(err)[:400],flush=True);fail+=1
+        ctx.close()
+        for role,width in [("legacyadmin",390),("admin",1440)]:
+          ctx=browser.new_context(viewport={"width":width,"height":900});page=ctx.new_page()
+          try:
+            page.goto("http://127.0.0.1:3098/login")
+            page.get_by_label("Email address").fill(role+"@example.com")
+            page.get_by_label("Password",exact=True).fill("mock-only-password")
+            page.get_by_role("button",name="Sign in",exact=True).click()
+            page.wait_for_url("**/account/security",timeout=15000)
+            assert page.locator('input[type="tel"]').count()==0
+            page.get_by_role("button",name="Set up or verify authenticator").click()
+            page.get_by_label("Authenticator code").fill("123456")
+            page.get_by_role("button",name="Verify code").click()
+            if role=="legacyadmin":
+              page.get_by_label("Previous account password").fill("old-mock-password")
+              assert page.locator('input[type="tel"]').count()==0
+              assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+              with page.expect_request(lambda req: "/supabase/link" in req.url and req.method=="POST") as sent:
+                page.get_by_role("button",name="Activate account").click()
+              assert sent.value.post_data_json=={"password":"old-mock-password"}
+            page.wait_for_url("http://127.0.0.1:3098/admin",timeout=15000)
+            page.get_by_role("heading",name="Admin Users & Operations Dashboard").wait_for()
+            page.get_by_text("Mock Administrator",exact=False).first.wait_for()
+            assert page.locator('input[type="tel"]').count()==0
+            print("PASS phone-free admin MFA/activation",role,width,flush=True)
+          except Exception as err:
+            print("FAIL phone-free admin",role,str(err)[:500],flush=True);fail+=1
+          ctx.close()
+        browser.close()
+        print("ROLE RESULTS",7-fail,"passed",fail,"failed",flush=True)
 
-    raise SystemExit(bool(fail))
+        raise SystemExit(bool(fail))

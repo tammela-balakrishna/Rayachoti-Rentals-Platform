@@ -30,7 +30,7 @@ jobs:
           python-version: '3.12'
       - run: pip install playwright==1.55.0
       - run: python -m playwright install --with-deps chromium
-      - name: Isolated authentication browser tests
+      - name: Isolated authentication and responsive browser tests
         env:
           RR_SCREEN_DIR: ${{ runner.temp }}/rr-auth-screens
         run: |
@@ -40,9 +40,10 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3098/login >/dev/null && break; sleep 1; done
           python tests/auth_ui.py
           python tests/auth_roles.py
+          python tests/responsive_ui.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: auth-ui-screenshots
+          name: frontend-ui-screenshots
           path: ${{ runner.temp }}/rr-auth-screens/
           if-no-files-found: ignore

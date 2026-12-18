@@ -1,5 +1,7 @@
 "use client";
 
+import { ResponsiveDialog } from "@/components/ResponsiveDialog";
+
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -299,15 +301,15 @@ export default function AdminDashboardPage() {
   });
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 sm:space-y-8">
       {/* Header Banner */}
-      <div className="rounded-3xl bg-gradient-to-r from-slate-950 via-brand-900 to-brand-700 p-6 text-white shadow-xl sm:p-8">
+      <div className="rounded-3xl bg-gradient-to-r from-slate-950 via-brand-900 to-brand-700 p-4 text-white shadow-xl sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-saffron-400">
               Bala Tech IT Solution • Super Admin
             </p>
-            <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
+            <h1 className="mt-1 break-words text-2xl font-extrabold tracking-tight sm:text-4xl">
               Admin Users &amp; Operations Dashboard
             </h1>
             <p className="mt-1 text-sm text-brand-100">
@@ -322,14 +324,14 @@ export default function AdminDashboardPage() {
                 setNewRole("field_agent");
                 setShowCreateModal(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-saffron-500 px-4 py-2 text-xs font-extrabold text-slate-950 shadow transition hover:bg-saffron-400"
+              className="inline-flex flex-wrap items-center gap-1.5 rounded-full bg-saffron-500 px-4 py-2 text-xs font-extrabold text-slate-950 shadow transition hover:bg-saffron-400"
             >
               <Plus className="h-4 w-4" />
               Add Field Assistant / User
             </button>
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20"
+              className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20"
             >
               <Building2 className="h-3.5 w-3.5" />
               Edit Properties
@@ -338,38 +340,38 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* KPI Strip */}
-        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
-          <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
+          <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
             <p className="text-[11px] text-brand-100">Total Users</p>
             <p className="mt-1 text-2xl font-extrabold">
               {overview?.total_users ?? users.length}
             </p>
           </div>
-          <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+          <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
             <p className="text-[11px] text-emerald-200">Field Assistants</p>
             <p className="mt-1 text-2xl font-extrabold text-emerald-300">
               {overview?.field_agents_count ?? fieldAssistants.length}
             </p>
           </div>
-          <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+          <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
             <p className="text-[11px] text-saffron-100">Property Owners</p>
             <p className="mt-1 text-2xl font-extrabold text-saffron-400">
               {overview?.landlords_count ?? 0}
             </p>
           </div>
-          <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+          <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
             <p className="text-[11px] text-sky-100">Tenants</p>
             <p className="mt-1 text-2xl font-extrabold text-sky-300">
               {overview?.tenants_count ?? 0}
             </p>
           </div>
-          <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+          <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
             <p className="text-[11px] text-brand-100">Total Properties</p>
             <p className="mt-1 text-2xl font-extrabold">
               {overview?.total_properties ?? 0}
             </p>
           </div>
-          <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+          <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
             <p className="text-[11px] text-amber-100">Pending Visits</p>
             <p className="mt-1 text-2xl font-extrabold text-amber-300">
               {overview?.pending_verifications ?? 0}
@@ -391,11 +393,11 @@ export default function AdminDashboardPage() {
 
       {/* Primary Section Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-full border border-slate-200 bg-white p-1 shadow-sm">
+        <div className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm sm:inline-flex sm:w-auto">
           <button
             type="button"
             onClick={() => setActiveSection("users")}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+            className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-xs font-bold transition sm:px-4 ${
               activeSection === "users"
                 ? "bg-brand-700 text-white"
                 : "text-slate-600 hover:text-slate-900"
@@ -407,7 +409,7 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             onClick={() => setActiveSection("verifications")}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+            className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-xs font-bold transition sm:px-4 ${
               activeSection === "verifications"
                 ? "bg-emerald-600 text-white"
                 : "text-slate-600 hover:text-slate-900"
@@ -437,7 +439,7 @@ export default function AdminDashboardPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setRoleTab(tab.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  className={`min-h-10 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                     roleTab === tab.id
                       ? "bg-slate-900 text-white"
                       : "bg-stone-100 text-slate-600 hover:bg-stone-200"
@@ -473,16 +475,16 @@ export default function AdminDashboardPage() {
                 return (
                   <div
                     key={u.id}
-                    className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-card"
+                    className="flex min-w-0 flex-col justify-between rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-card"
                   >
                     <div>
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-base font-extrabold text-brand-700">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-base font-extrabold text-brand-700">
                             {u.name.charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <h3 className="text-base font-extrabold text-slate-900">
+                            <h3 className="break-words [overflow-wrap:anywhere] text-base font-extrabold text-slate-900">
                               {u.name}{" "}
                               {isSelf && (
                                 <span className="ml-1 text-[11px] font-semibold text-brand-600">
@@ -490,7 +492,7 @@ export default function AdminDashboardPage() {
                                 </span>
                               )}
                             </h3>
-                            <p className="text-xs font-medium text-slate-500">
+                            <p className="break-words [overflow-wrap:anywhere] text-xs font-medium text-slate-500">
                               {[u.phone, u.email].filter(Boolean).join(" • ")}
                             </p>
                           </div>
@@ -511,7 +513,7 @@ export default function AdminDashboardPage() {
                           type="button"
                           disabled={!u.phone}
                           onClick={() => handleTogglePhoneVerified(u)}
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold transition ${
+                          className={`inline-flex min-h-10 items-center gap-1 rounded-full px-2.5 py-1 font-semibold transition ${
                             u.is_phone_verified
                               ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                               : "bg-stone-100 text-slate-600 hover:bg-stone-200"
@@ -546,7 +548,7 @@ export default function AdminDashboardPage() {
                     </div>
 
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3.5">
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <label className="text-[11px] font-bold text-slate-500">
                           Role:
                         </label>
@@ -556,7 +558,7 @@ export default function AdminDashboardPage() {
                           onChange={(e) =>
                             handleQuickRoleChange(u, e.target.value as UserRole)
                           }
-                          className="rounded-full border border-slate-200 bg-canvas px-3 py-1 text-xs font-semibold text-slate-800 disabled:opacity-60"
+                          className="min-h-10 rounded-full border border-slate-200 bg-canvas px-3 py-1 text-xs font-semibold text-slate-800 disabled:opacity-60"
                         >
                           <option value="tenant">Tenant</option>
                           <option value="landlord">Owner (Landlord)</option>
@@ -565,11 +567,11 @@ export default function AdminDashboardPage() {
                         </select>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => openEditUser(u)}
-                          className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-canvas px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-brand-50 hover:text-brand-700"
+                          className="inline-flex min-h-10 items-center gap-1 rounded-full border border-slate-200 bg-canvas px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-brand-50 hover:text-brand-700"
                         >
                           <Pencil className="h-3 w-3" /> Edit
                         </button>
@@ -577,7 +579,7 @@ export default function AdminDashboardPage() {
                           <button
                             type="button"
                             onClick={() => handleDeleteUser(u)}
-                            className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
+                            className="inline-flex min-h-10 items-center gap-1 rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
                           >
                             <Trash2 className="h-3 w-3" /> Delete
                           </button>
@@ -600,7 +602,7 @@ export default function AdminDashboardPage() {
             verifications.map((task) => (
               <div
                 key={task.id}
-                className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card"
+                className="min-w-0 rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 shadow-card"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -622,10 +624,10 @@ export default function AdminDashboardPage() {
                         </span>
                       )}
                     </div>
-                    <h3 className="mt-2 text-base font-extrabold text-slate-900">
+                    <h3 className="mt-2 break-words [overflow-wrap:anywhere] text-base font-extrabold text-slate-900">
                       {task.property_title || `Property ${task.property_id}`}
                     </h3>
-                    <p className="text-xs font-medium text-slate-500">
+                    <p className="break-words [overflow-wrap:anywhere] text-xs font-medium text-slate-500">
                       {task.property_neighborhood || "Rayachoti"} • Requested{" "}
                       {new Date(task.created_at).toLocaleDateString("en-IN")}
                     </p>
@@ -666,8 +668,8 @@ export default function AdminDashboardPage() {
 
       {/* Create User Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+        <ResponsiveDialog title="Add New Platform User" onClose={() => setShowCreateModal(false)}>
+          <div className="min-w-0 p-4 sm:p-6">
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <h2 className="text-lg font-extrabold text-slate-900">
                 Add New Platform User
@@ -675,7 +677,8 @@ export default function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
-                className="rounded-full p-1.5 text-slate-500 hover:bg-stone-100"
+                aria-label="Close modal"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-stone-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -757,41 +760,42 @@ export default function AdminDashboardPage() {
                 Mark mobile number as verified
               </label>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="rounded-full border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
+                  className="min-h-11 rounded-full border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-brand-700 px-5 py-2 text-xs font-bold text-white hover:bg-brand-600"
+                  className="min-h-11 rounded-xl bg-brand-700 px-5 py-2 text-xs font-bold text-white hover:bg-brand-600"
                 >
                   Create Account
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </ResponsiveDialog>
       )}
 
       {/* Edit User Modal */}
       {editingUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+        <ResponsiveDialog title="Edit User Account" onClose={() => setEditingUser(null)}>
+          <div className="min-w-0 p-4 sm:p-6">
             <div className="flex items-center justify-between border-b border-stone-100 pb-3">
               <div>
                 <h2 className="text-lg font-extrabold text-slate-900">
                   Edit User Account
                 </h2>
-                <p className="text-xs text-slate-500">{editingUser.phone || editingUser.email}</p>
+                <p className="break-all text-xs text-slate-500">{editingUser.phone || editingUser.email}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingUser(null)}
-                className="rounded-full p-1.5 text-slate-500 hover:bg-stone-100"
+                aria-label="Close modal"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-stone-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -859,24 +863,24 @@ export default function AdminDashboardPage() {
                 Phone Verified
               </label>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setEditingUser(null)}
-                  className="rounded-full border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
+                  className="min-h-11 rounded-full border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-brand-700 px-5 py-2 text-xs font-bold text-white hover:bg-brand-600"
+                  className="min-h-11 rounded-xl bg-brand-700 px-5 py-2 text-xs font-bold text-white hover:bg-brand-600"
                 >
                   Save Changes
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </ResponsiveDialog>
       )}
     </div>
   );

@@ -72,7 +72,7 @@ export function OwnerPlansSection({
   const displayPlans = plans.length > 0 ? plans : FALLBACK_PLANS;
 
   return (
-    <section id="owner-plans" className="mt-16 scroll-mt-24">
+    <section id="owner-plans" className="mt-9 scroll-mt-24 sm:mt-16">
       <div className="mx-auto max-w-2xl text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-saffron-100 px-3 py-1 text-xs font-bold text-saffron-700">
           <Crown className="h-3.5 w-3.5" />
@@ -84,14 +84,14 @@ export function OwnerPlansSection({
         <p className="mt-2 text-sm text-slate-600">{t("plansSubheading")}</p>
       </div>
 
-      <div className="mt-10 grid items-stretch gap-5 md:grid-cols-3">
+      <div className="mt-6 grid items-stretch gap-4 sm:mt-10 lg:grid-cols-3">
         {displayPlans.map((plan) => {
           const isAssisted = plan.tier === "Assisted";
           const isBoost = plan.tier === "Boost";
           return (
             <div
               key={plan.tier}
-              className={`relative flex flex-col rounded-3xl p-7 transition ${
+              className={`relative flex min-w-0 flex-col rounded-3xl p-4 sm:p-7 transition ${
                 isAssisted
                   ? "bg-gradient-to-br from-slate-900 via-brand-900 to-emerald-950 text-white shadow-xl ring-2 ring-emerald-500/40"
                   : isBoost
@@ -99,7 +99,7 @@ export function OwnerPlansSection({
                     : "border border-slate-200 bg-white shadow-sm"
               }`}
             >
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span
                   className={`text-xs font-bold uppercase tracking-wider ${
                     isAssisted ? "text-emerald-300" : "text-slate-500"

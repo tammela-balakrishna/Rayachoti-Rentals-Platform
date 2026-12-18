@@ -84,23 +84,23 @@ export default async function PropertyDetailPage({
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-4 sm:space-y-6 lg:col-span-2">
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card">
             {property.images.length > 0 ? (
-              <div className="grid gap-3 p-3 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-2 p-2 sm:gap-3 sm:p-3">
                 {property.images.map((url, idx) => (
                   <img
                     key={url}
                     src={url}
                     alt={`${property.title} photo ${idx + 1}`}
                     className={`w-full rounded-2xl object-cover ${
-                      idx === 0 ? "h-80 sm:col-span-2" : "h-48"
+                      idx === 0 ? "col-span-2 aspect-[4/3] sm:aspect-auto sm:h-80" : "h-24 sm:h-48"
                     }`}
                   />
                 ))}
               </div>
             ) : (
-              <div className="flex h-72 flex-col items-center justify-center bg-gradient-to-br from-brand-50 to-saffron-50 text-slate-400">
+              <div className="flex h-48 sm:h-72 flex-col items-center justify-center bg-gradient-to-br from-brand-50 to-saffron-50 text-slate-400">
                 <Home className="h-12 w-12 text-brand-600/50" />
                 <p className="mt-2 text-xs font-medium text-slate-500">
                   No photos uploaded yet
@@ -122,7 +122,7 @@ export default async function PropertyDetailPage({
             )}
           </div>
 
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card sm:p-8">
+          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-card sm:p-8">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-bold text-white">
                 {property.bhk_type}
@@ -139,34 +139,34 @@ export default async function PropertyDetailPage({
               )}
             </div>
 
-            <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+            <h1 className="mt-4 break-words text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
               {property.title}
             </h1>
 
             <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-slate-600">
-              <MapPin className="h-4 w-4 text-saffron-600" />
+              <MapPin className="h-4 w-4 shrink-0 text-saffron-600" />
               {property.neighborhood}
               {property.landmark ? ` • ${property.landmark}` : ""}
             </p>
 
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-2xl border border-stone-100 bg-canvas p-4">
+            <div className="mt-5 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+              <div className="min-w-0 rounded-2xl border border-stone-100 bg-canvas p-3 sm:p-4">
                 <p className="flex items-center gap-1 text-[11px] font-semibold uppercase text-slate-500">
                   <IndianRupee className="h-3 w-3 text-brand-600" /> Rent
                 </p>
-                <p className="mt-1 text-lg font-extrabold text-slate-900">
+                <p className="mt-1 break-words text-base sm:text-lg font-extrabold text-slate-900">
                   {formatINR(property.rent_amount)}
                 </p>
               </div>
-              <div className="rounded-2xl border border-stone-100 bg-canvas p-4">
+              <div className="min-w-0 rounded-2xl border border-stone-100 bg-canvas p-3 sm:p-4">
                 <p className="text-[11px] font-semibold uppercase text-slate-500">
                   Deposit
                 </p>
-                <p className="mt-1 text-lg font-extrabold text-slate-900">
+                <p className="mt-1 break-words text-base sm:text-lg font-extrabold text-slate-900">
                   {formatINR(property.security_deposit)}
                 </p>
               </div>
-              <div className="rounded-2xl border border-stone-100 bg-canvas p-4">
+              <div className="min-w-0 rounded-2xl border border-stone-100 bg-canvas p-3 sm:p-4">
                 <p className="flex items-center gap-1 text-[11px] font-semibold uppercase text-slate-500">
                   <Users className="h-3 w-3 text-brand-600" /> Tenant
                 </p>
@@ -174,7 +174,7 @@ export default async function PropertyDetailPage({
                   {property.target_tenant}
                 </p>
               </div>
-              <div className="rounded-2xl border border-stone-100 bg-canvas p-4">
+              <div className="min-w-0 rounded-2xl border border-stone-100 bg-canvas p-3 sm:p-4">
                 <p className="flex items-center gap-1 text-[11px] font-semibold uppercase text-slate-500">
                   <Layers className="h-3 w-3 text-brand-600" /> Furnishing
                 </p>
@@ -184,12 +184,13 @@ export default async function PropertyDetailPage({
               </div>
             </div>
 
+            <a href="#owner-contact" className="mt-4 flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-4 text-sm font-bold text-white lg:hidden">Contact owner</a>
             {property.description && (
               <div className="mt-7 border-t border-stone-100 pt-6">
                 <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-500">
                   About This Property
                 </h2>
-                <p className="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-slate-700">
+                <p className="mt-2.5 whitespace-pre-line [overflow-wrap:anywhere] text-sm leading-relaxed text-slate-700">
                   {property.description}
                 </p>
               </div>
@@ -199,7 +200,7 @@ export default async function PropertyDetailPage({
               <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-500">
                 Full Address
               </h2>
-              <p className="mt-2 text-sm font-medium text-slate-700">
+              <p className="mt-2 [overflow-wrap:anywhere] text-sm font-medium text-slate-700">
                 {property.full_address}
               </p>
             </div>
@@ -238,7 +239,7 @@ export default async function PropertyDetailPage({
           </div>
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+        <aside id="owner-contact" className="min-w-0 scroll-mt-24 space-y-4 lg:sticky lg:top-24 lg:self-start">
           <ContactRevealCard
             propertyId={property.id}
             ownerName={property.owner.name}

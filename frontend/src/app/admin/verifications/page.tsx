@@ -68,11 +68,11 @@ export default function AdminVerificationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl bg-gradient-to-r from-emerald-900 to-brand-900 p-6 text-white shadow-lg sm:p-8">
+      <div className="rounded-3xl bg-gradient-to-r from-emerald-900 to-brand-900 p-4 text-white shadow-lg sm:p-8">
         <p className="text-xs font-bold uppercase tracking-wider text-emerald-300">
           Bala Tech Operations
         </p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
+        <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-4xl">
           Assisted Field Plan Verification Queue
         </h1>
         <p className="mt-1 text-sm text-emerald-100">
@@ -101,10 +101,10 @@ export default function AdminVerificationsPage() {
           tasks.map((task) => (
             <div
               key={task.id}
-              className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card"
+              className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 shadow-card"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+                <div className="min-w-0">
                   <span
                     className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${
                       task.status === "Verified"
@@ -116,17 +116,17 @@ export default function AdminVerificationsPage() {
                   >
                     {task.status}
                   </span>
-                  <p className="mt-2 text-base font-extrabold text-slate-900">
+                  <p className="mt-2 break-words [overflow-wrap:anywhere] text-base font-extrabold text-slate-900">
                     {task.property_title || `Property ${task.property_id}`}
                   </p>
-                  <p className="text-xs font-medium text-slate-500">
+                  <p className="break-words [overflow-wrap:anywhere] text-xs font-medium text-slate-500">
                     {task.property_neighborhood || "Rayachoti"}
                     {task.assigned_agent_name
                       ? ` • Assigned to ${task.assigned_agent_name}`
                       : ""}
                   </p>
                 </div>
-                <span className="text-xs font-medium text-slate-500">
+                <span className="break-words [overflow-wrap:anywhere] text-xs font-medium text-slate-500">
                   Requested{" "}
                   {new Date(task.created_at).toLocaleDateString("en-IN")}
                 </span>
@@ -149,7 +149,7 @@ export default function AdminVerificationsPage() {
                 <button
                   type="button"
                   onClick={() => handleDecision(task.id, "Verified")}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Approve &amp; Mark Verified
@@ -157,7 +157,7 @@ export default function AdminVerificationsPage() {
                 <button
                   type="button"
                   onClick={() => handleDecision(task.id, "Rejected")}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-red-200 px-4 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-red-200 px-4 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50"
                 >
                   <XCircle className="h-3.5 w-3.5" />
                   Reject

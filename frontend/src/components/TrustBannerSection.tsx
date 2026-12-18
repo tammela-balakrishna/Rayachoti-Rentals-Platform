@@ -58,13 +58,13 @@ export function TrustBannerSection() {
         </div>
       </div>
 
-      <div className="grid gap-5 md:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         {steps.map((step) => {
           const Icon = step.icon;
           return (
             <div
               key={step.title}
-              className="rounded-2xl border border-stone-100 bg-canvas p-6"
+              className="rounded-2xl border border-stone-100 bg-canvas p-4 sm:p-6"
             >
               <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
                 <Icon className="h-5 w-5" />

@@ -1,5 +1,7 @@
 "use client";
 
+import { ResponsiveDialog } from "./ResponsiveDialog";
+
 import React, { useState } from "react";
 import {
   ChevronLeft,
@@ -180,10 +182,10 @@ export function EditPropertyModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-2 sm:p-4 backdrop-blur-sm">
-      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-4 backdrop-blur sm:px-6">
-          <div>
+    <ResponsiveDialog title="Edit Property Details & Media" onClose={onClose} wide>
+      <div className="min-w-0">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 py-4 backdrop-blur sm:px-6">
+          <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">
               Edit Property Details &amp; Media
             </p>
@@ -194,7 +196,7 @@ export function EditPropertyModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full border border-slate-200 p-2 text-slate-500 transition hover:bg-stone-100 hover:text-slate-900"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-200 p-2 text-slate-500 transition hover:bg-stone-100 hover:text-slate-900"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
@@ -488,8 +490,8 @@ export function EditPropertyModal({
             )}
 
             {/* Add by URL */}
-            <div className="flex gap-2">
-              <div className="relative flex-1">
+            <div className="flex flex-wrap gap-2">
+              <div className="relative min-w-0 flex-1">
                 <Link2 className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
@@ -558,18 +560,18 @@ export function EditPropertyModal({
             </div>
           </div>
 
-          <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-slate-200 bg-white pt-4">
+          <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-white pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full border border-slate-200 px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-stone-100"
+              className="rounded-full border border-slate-200 min-h-11 px-4 sm:px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-stone-100"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || uploadingMedia}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-700 px-6 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-600 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand-700 min-h-11 px-4 sm:px-6 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-brand-600 disabled:opacity-60"
             >
               <Save className="h-3.5 w-3.5" />
               {saving ? "Saving Changes..." : "Save Changes"}
@@ -577,6 +579,6 @@ export function EditPropertyModal({
           </div>
         </form>
       </div>
-    </div>
+    </ResponsiveDialog>
   );
 }

@@ -11,12 +11,12 @@ export function Footer() {
   const isVerifier = user?.role === "field_agent" || user?.role === "admin";
 
   return (
-    <footer className="mt-20 border-t border-slate-800 bg-brand-900 text-slate-300">
-      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
-        <div className="grid gap-10 md:grid-cols-3">
+    <footer className="mt-10 sm:mt-20 border-t border-slate-800 bg-brand-900 text-slate-300">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-14">
+        <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
                 <Building2 className="h-4 w-4" />
               </div>
               <div>
@@ -48,10 +48,10 @@ export function Footer() {
                 <li key={area.slug}>
                   <Link
                     href={`/rentals/rayachoti/${area.slug}`}
-                    className="inline-flex items-center gap-1.5 text-slate-400 transition hover:text-white"
+                    className="inline-flex min-w-0 min-h-9 items-center gap-1.5 text-slate-400 transition hover:text-white"
                   >
-                    <MapPin className="h-3 w-3 text-saffron-400" />
-                    <span className="truncate">{area.nameEn}</span>
+                    <MapPin className="h-3 w-3 shrink-0 text-saffron-400" />
+                    <span className="break-words">{area.nameEn}</span>
                   </Link>
                 </li>
               ))}

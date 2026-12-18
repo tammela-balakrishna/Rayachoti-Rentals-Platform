@@ -51,14 +51,14 @@ export default async function NeighborhoodSeoPage({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-3xl bg-gradient-to-r from-brand-900 to-brand-700 p-7 text-white shadow-md sm:p-12">
+      <div className="rounded-3xl bg-gradient-to-r from-brand-900 to-brand-700 p-4 text-white shadow-md sm:p-12">
         <Link
           href="/"
           className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white transition hover:bg-white/25"
         >
           <ArrowLeft className="h-3.5 w-3.5" /> All Rayachoti Areas
         </Link>
-        <div className="mt-4 flex flex-wrap items-center gap-4">
+        <div className="mt-3 flex flex-wrap items-center gap-3">
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 text-saffron-400">
             <MapPin className="h-6 w-6" />
           </span>

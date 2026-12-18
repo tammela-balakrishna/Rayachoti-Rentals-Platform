@@ -23,7 +23,7 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
   const coverImage = property.images[0];
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-card-hover">
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-card-hover">
       <Link href={`/properties/${property.slug}`} className="relative block aspect-[4/3] w-full overflow-hidden bg-slate-100">
         {coverImage ? (
           <img
@@ -44,7 +44,7 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-slate-950/80 via-slate-950/30 to-transparent" />
 
         {/* Top badges */}
-        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+        <div className="absolute left-3 right-3 top-3 flex flex-wrap gap-1.5">
           {property.is_verified && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/95 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur">
               <BadgeCheck className="h-3.5 w-3.5" />
@@ -60,9 +60,9 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
         </div>
 
         {/* Bottom price overlay */}
-        <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between text-white">
+        <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-end justify-between gap-2 text-white">
           <div>
-            <p className="text-xl font-extrabold leading-none tracking-tight">
+            <p className="text-lg sm:text-xl font-extrabold leading-none tracking-tight">
               {formatINR(property.rent_amount)}
               <span className="ml-1 text-xs font-medium text-slate-200">
                 {t("perMonth")}
@@ -85,8 +85,8 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
         </div>
       </Link>
 
-      <div className="flex flex-1 flex-col p-5">
-        <h3 className="line-clamp-2 text-lg font-bold leading-snug text-slate-900 transition group-hover:text-brand-700">
+      <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
+        <h3 className="line-clamp-2 break-words text-lg font-bold leading-snug text-slate-900 transition group-hover:text-brand-700">
           <Link href={`/properties/${property.slug}`}>{property.title}</Link>
         </h3>
 
@@ -132,14 +132,14 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
           )}
         </div>
 
-        <div className="mt-5 flex items-center justify-between border-t border-stone-100 pt-3.5 text-xs">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3.5 text-xs">
           <span className="inline-flex items-center gap-1 font-medium text-slate-400">
             <Eye className="h-3.5 w-3.5" />
             {property.view_count} views
           </span>
           <Link
             href={`/properties/${property.slug}`}
-            className="inline-flex items-center gap-1 rounded-xl bg-brand-700 px-4 py-2.5 font-semibold text-white transition hover:bg-brand-700"
+            className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-brand-700 px-4 py-2.5 font-semibold text-white transition hover:bg-brand-700"
           >
             {t("viewDetails")}
             <ArrowUpRight className="h-3.5 w-3.5" />

@@ -41,17 +41,17 @@ export function ContactRevealCard({
   };
 
   return (
-    <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card sm:p-7">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-base font-extrabold text-brand-700">
+    <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-card sm:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-base font-extrabold text-brand-700">
             {ownerName.charAt(0).toUpperCase()}
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Direct Owner
             </p>
-            <p className="text-base font-bold text-slate-900">{ownerName}</p>
+            <p className="break-words [overflow-wrap:anywhere] text-base font-bold text-slate-900">{ownerName}</p>
           </div>
         </div>
         {isPhoneVerified && (

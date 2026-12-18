@@ -31,7 +31,7 @@ export default async function HomePage({
     <div>
       <HomeBanner totalListings={data.total} />
 
-      <div className="-mt-8 px-1 sm:px-4">
+      <div className="mt-3 sm:-mt-8 sm:px-4">
         <Suspense
           fallback={
             <div className="h-32 animate-pulse rounded-2xl bg-stone-200" />
@@ -53,7 +53,7 @@ export default async function HomePage({
         </div>
       )}
 
-      <section id="listings-grid" className="mt-12 scroll-mt-32">
+      <section id="listings-grid" className="mt-7 scroll-mt-24 sm:mt-12">
         <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
@@ -69,13 +69,13 @@ export default async function HomePage({
         </div>
 
         {data.items.length > 0 ? (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:gap-7">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:gap-7">
             {data.items.map((property) => (
               <PropertyCard key={property.id} property={property} />
             ))}
           </div>
         ) : (
-          <div className="rounded-3xl border border-dashed border-stone-300 bg-white p-12 text-center shadow-sm">
+          <div className="rounded-3xl border border-dashed border-stone-300 bg-white p-6 sm:p-12 text-center shadow-sm">
             <Home className="mx-auto h-10 w-10 text-slate-400" />
             <h3 className="mt-3 text-base font-bold text-slate-900">
               No matching rental properties found

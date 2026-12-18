@@ -21,7 +21,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
   return (
     <>
       <Header />
-      <main className="mx-auto min-h-[80vh] max-w-7xl px-4 py-6 sm:px-6 lg:py-10">
+      <main className="mx-auto min-h-[80vh] max-w-7xl min-w-0 px-3 py-4 sm:px-6 lg:py-10">
         <LegalActions />
         {children}
       </main>
