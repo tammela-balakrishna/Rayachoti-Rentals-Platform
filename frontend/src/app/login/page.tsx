@@ -148,14 +148,6 @@ export default function LoginPage() {
           "Google లాగిన్ అద్దెదారులకు మాత్రమే.",
         )}
       </p>
-      <p className="text-center text-sm">
-        <AuthLink href="/migrate-account">
-          {t(
-            "Link an existing mobile account",
-            "పాత మొబైల్ ఖాతాను లింక్ చేయండి",
-          )}
-        </AuthLink>
-      </p>
       <p className="border-t pt-4 text-center text-sm text-slate-600">
         {t("New here?", "కొత్త వినియోగదారా?")}{" "}
         <AuthLink href="/signup">

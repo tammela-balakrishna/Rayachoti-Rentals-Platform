@@ -33,7 +33,7 @@ and MFA. Browser metadata is onboarding input only, never authority for staff ro
    an authorized operator before migration. For new staff, an MFA-verified
    admin creates the application record with the registered email and temporary
    migration password using the existing admin UI. Communicate temporary
-   credentials securely. Users use /migrate-account, verify their email,
+   credentials securely. Users open /migrate-account directly when instructed by support (not linked from normal login), verify their email,
    then sign in with the new email password and prove previous password ownership. Staff use email/password, not OTP
    or Google. An admin with no registered email needs operator identity
    verification and corrective email assignment before rollout. For admin

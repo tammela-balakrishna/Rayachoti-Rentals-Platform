@@ -53,7 +53,12 @@ with sync_playwright() as p:
         visit(start);page.get_by_role("link",name=label,exact=True).click();page.wait_for_url("**"+end)
     check("login -> signup",lambda:navigation("/login","Create account","/signup"))
     check("login -> recovery",lambda:navigation("/login","Forgot password?","/forgot-password"))
-    check("login -> migration",lambda:navigation("/login","Link an existing mobile account","/migrate-account"))
+    def migration_is_separate():
+        visit("/login")
+        expect(page.locator('a[href="/migrate-account"]')).to_have_count(0)
+        visit("/migrate-account")
+        expect(page.get_by_role("heading",name="Link your existing account")).to_be_visible()
+    check("migration remains accessible separately, not on login",migration_is_separate)
     check("reset invalid link -> new request",lambda:navigation("/reset-password","Request a new link","/forgot-password"))
     def locale():
         visit("/login");page.get_by_role("button",name="తెలుగు").click();assert page.locator("h1").inner_text()=="మళ్లీ స్వాగతం";page.get_by_role("button",name="EN",exact=True).click()
