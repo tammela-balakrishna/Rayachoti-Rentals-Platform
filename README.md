@@ -44,3 +44,27 @@ Local frontend: http://localhost:3000. API: http://localhost:8000/docs. /live ch
 
 ## Deployment
 Use a separate development/staging environment and verify builds before production. Backend deployment instructions: DEPLOYMENT.md and infra/template.yaml. Run Alembic upgrades with the intended database configuration **before** deploying code that uses new columns. Vercel requires public API URL, internal API URL, site URL, Supabase URL and publishable key. Never deploy database credentials or service keys as NEXT_PUBLIC variables. Configure Google redirects, email templates and SMTP in Supabase; see docs/authentication.md and docs/auth-email-templates.md.
+
+### Local discovery: tenant rental requests
+
+The `/requirements` page lets a tenant publish structured, anonymous criteria
+(property type, curated Rayachoti locality, monthly budget and optional desired
+move-in date). Tenants explicitly agree to share these criteria with signed-in
+landlords; the API never returns tenant identity, phone or email. A tenant may
+have up to five open requests, close one at any time, and view owner responses.
+Requests expire after 30 days at read time, without a scheduled task.
+
+Landlords can browse open requests and send only their own currently available
+listings matching type, locality and maximum rent. A desired move-in date is
+informational, not a guaranteed availability appointment. Duplicate offers are
+idempotent, and offers disappear from the tenant's view when a listing becomes
+unavailable or stops matching. Contact remains via the existing property page;
+there are no new payments, chat, or external notification services. Up to 100
+matching listings or responses are displayed per request; request history and
+open requests are paginated in groups of 20.
+
+Migration `20261219_0008` creates two new tables with restricted foreign keys,
+leaving existing accounts, listings, payments and relationships intact. Run
+`alembic upgrade head` only against the intended database after a backup and
+deployment approval. Local tests use an isolated database and mock external
+services; browser tests use loopback-only API and auth fixtures.

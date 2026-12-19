@@ -75,6 +75,12 @@ export function Header() {
               {t("browseHomes")}
             </Link>
 
+            {(isGuest || user?.role === "tenant" || user?.role === "landlord") && (
+              <Link href="/requirements" className={navLinkClass(pathname === "/requirements")}>
+                {user?.role === "landlord" ? (lang === "te" ? "అద్దె అవసరాలు" : "Rental requests") : (lang === "te" ? "అద్దె ఇల్లు కావాలి" : "I need a rental")}
+              </Link>
+            )}
+
             {(isOwner || isGuest) && (
               <Link
                 href="/dashboard"

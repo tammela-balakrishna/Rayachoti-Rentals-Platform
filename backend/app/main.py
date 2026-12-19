@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.database import engine, verify_db_connection
-from app.routers import admin, auth, media, payments, properties, legal
+from app.routers import admin, auth, media, payments, properties, legal, rental_requirements
 from app.services.s3_service import LOCAL_UPLOAD_ROOT
 
 logger = logging.getLogger("rayachoti_rentals")
@@ -70,6 +70,7 @@ async def health_check() -> dict[str, str]:
 app.include_router(legal.router, prefix=settings.API_V1_PREFIX)
 app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
 app.include_router(properties.router, prefix=settings.API_V1_PREFIX)
+app.include_router(rental_requirements.router, prefix=settings.API_V1_PREFIX)
 app.include_router(payments.router, prefix=settings.API_V1_PREFIX)
 app.include_router(media.router, prefix=settings.API_V1_PREFIX)
 app.include_router(admin.router, prefix=settings.API_V1_PREFIX)

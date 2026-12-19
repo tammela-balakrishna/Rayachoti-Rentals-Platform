@@ -33,3 +33,4 @@ __all__ = [
 
 from app.models.legal import LegalConsent, Grievance
 from app.models.auth_attempt import AuthAttempt
+from app.models.rental_requirement import RentalRequirement, RentalRequirementOffer

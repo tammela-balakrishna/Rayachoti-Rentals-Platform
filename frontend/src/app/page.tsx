@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ListingPagination } from "@/components/ListingPagination";
 import { LocalText } from "@/components/LocalText";
 import { Suspense } from "react";
@@ -76,6 +77,10 @@ export default async function HomePage({
             </p>
           </div>
         )}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+          <p className="text-sm font-medium text-emerald-950"><LocalText en="Can't find the rental you need? Let local owners respond to your requirements." te="మీకు కావాల్సిన అద్దె దొరకలేదా? మీ అవసరాలకు స్థానిక యజమానులు స్పందించే అవకాశం ఇవ్వండి." /></p>
+          <Link href="/requirements" className="inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white"><LocalText en="I need a rental" te="అద్దె ఇల్లు కావాలి" /></Link>
+        </div>
         <ListingPagination page={data.page} totalPages={data.total_pages} path="/" query={sp} />
       </section>
 

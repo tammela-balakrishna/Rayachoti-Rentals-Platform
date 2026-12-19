@@ -41,6 +41,7 @@ jobs:
           python tests/auth_ui.py
           python tests/auth_roles.py
           python tests/responsive_ui.py
+          python tests/requirements_ui.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
