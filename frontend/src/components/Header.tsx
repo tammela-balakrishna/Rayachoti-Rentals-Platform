@@ -88,6 +88,7 @@ export function Header() {
                 {lang === "te" ? "సేవ్ చేసినవి" : "Saved"}{savedIds.length > 0 ? ` (${savedIds.length})` : ""}
               </Link>
             )}
+            {(user?.role === "tenant" || user?.role === "landlord") && <Link href="/visits" className={navLinkClass(pathname === "/visits")}>{lang === "te" ? "సందర్శనలు" : "Visits"}</Link>}
             <Link href="/compare" className={navLinkClass(pathname === "/compare")}>
               {lang === "te" ? "పోలిక" : "Compare"}{comparisonIds.length > 0 ? ` (${comparisonIds.length})` : ""}
             </Link>

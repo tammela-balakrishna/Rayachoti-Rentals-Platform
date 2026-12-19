@@ -1,4 +1,5 @@
 "use client";
+import { AvailabilityLabel } from "@/components/VisitScheduling";
 
 import Link from "next/link";
 import { Home, Columns2, X, RefreshCw } from "lucide-react";
@@ -39,6 +40,7 @@ export default function ComparePage() {
   const furnish=(p:PropertySummary)=>lang==="en"?p.furnishing:({"Unfurnished":"ఖాళీ ఇల్లు","Semi-Furnished":"కొంత ఫర్నిచర్","Fully Furnished":"పూర్తి ఫర్నిచర్"}[p.furnishing]);
   const target=(p:PropertySummary)=>lang==="en"?p.target_tenant:({Any:"ఎవరైనా",Family:"కుటుంబం",Bachelors:"అవివాహితులు",Students:"విద్యార్థులు"}[p.target_tenant]);
   const rows:{label:string;value:(p:PropertySummary)=>ReactNode}[]=[
+    {label:tr("Availability","అందుబాటు"),value:p=><AvailabilityLabel property={p}/>},
     {label:tr("Monthly rent","నెల అద్దె"),value:p=><strong className="text-emerald-800">{formatINR(p.rent_amount)}</strong>},
     {label:tr("Security deposit","డిపాజిట్"),value:p=>formatINR(p.security_deposit)},
     {label:tr("First month + deposit","మొదటి నెల అద్దె + డిపాజిట్"),value:p=><div className="font-bold">{formatINR(p.rent_amount+p.security_deposit)}{minCost===p.rent_amount+p.security_deposit&&<span className="mt-1 block text-xs font-semibold text-emerald-700">{tr("Lowest among selected","ఎంచుకున్న వాటిలో తక్కువ")}</span>}</div>},

@@ -15,6 +15,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { AvailabilityLabel, RentalAvailabilityControl } from "@/components/VisitScheduling";
 import { EditPropertyModal } from "@/components/EditPropertyModal";
 import { useAppContext } from "@/components/LanguageProvider";
 import { OwnerPlansSection } from "@/components/OwnerPlansSection";
@@ -680,6 +681,9 @@ export default function LandlordDashboardPage() {
                   </div>
                 </div>
 
+                <div className="mt-3"><AvailabilityLabel property={item}/></div>
+                <RentalAvailabilityControl key={item.id+":"+item.updated_at} property={item} onUpdated={()=>void loadListings()}/>
+                {user?.role==="landlord"&&<Link href="/visits" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white">{tr("Manage visits","సందర్శనలు నిర్వహించండి")}</Link>}
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3.5">
                   <button
                     type="button"
@@ -692,6 +696,7 @@ export default function LandlordDashboardPage() {
 
                   <button
                     type="button"
+                    disabled={!item.is_active && item.rental_status !== undefined && item.rental_status !== "available"}
                     onClick={() => handleToggleActive(item)}
                     className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-stone-100"
                   >
@@ -706,7 +711,7 @@ export default function LandlordDashboardPage() {
                     )}
                   </button>
 
-                  <button type="button" className="rounded-xl border px-3 py-2 text-xs font-bold" onClick={() => confirmAvailable(item, planExpired && item.plan_tier !== "Free")}>{planExpired ? tr("Renew as Free","ఉచితంగా పునరుద్ధరించండి") : tr("Confirm available","అందుబాటులో ఉంది")}</button>
+                  <button type="button" className="rounded-xl border px-3 py-2 text-xs font-bold" disabled={Boolean(item.rental_status && item.rental_status !== "available")} onClick={() => confirmAvailable(item, planExpired && item.plan_tier !== "Free")}>{planExpired ? tr("Renew as Free","ఉచితంగా పునరుద్ధరించండి") : tr("Confirm available","అందుబాటులో ఉంది")}</button>
                   {(item.plan_tier === "Free" || planExpired) && (
                     <button
                       type="button"

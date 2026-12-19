@@ -1,6 +1,6 @@
 """Pydantic schemas for Rayachoti property CRUD, search, and contact reveals."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 import uuid
 
@@ -102,6 +102,8 @@ class PropertySummary(BaseModel):
     is_active: bool
     plan_expires_at: datetime | None
     view_count: int
+    rental_status: Literal["available", "rented", "temporarily_unavailable"] = "available"
+    available_from: date | None = None
     availability_confirmed_at: datetime | None = None
     availability_expires_at: datetime | None = None
     created_at: datetime
@@ -158,3 +160,15 @@ class ContactRevealResponse(BaseModel):
 
 
 PropertySortBy = Literal["recommended", "rent_asc", "rent_desc", "newest", "move_in_asc"]
+
+
+class RentalAvailabilityUpdate(BaseModel):
+    status: Literal["available", "rented", "temporarily_unavailable"]
+    available_from: date | None = None
+    renew_free: bool = False
+
+    @model_validator(mode="after")
+    def validate_date(self):
+        if self.status != "available" and self.available_from is not None:
+            raise ValueError("Move-in date is only supported for available rentals.")
+        return self

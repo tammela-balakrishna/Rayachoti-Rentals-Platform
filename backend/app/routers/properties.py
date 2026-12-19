@@ -22,6 +22,7 @@ from app.schemas.property import (
     PropertySortBy,
     PropertySummary,
     PropertyUpdate,
+    RentalAvailabilityUpdate,
 )
 from app.services import property_service
 from app.utils.deps import get_current_user, require_roles
@@ -234,3 +235,13 @@ async def reveal_contact(
         payload=payload,
         db=db,
     )
+
+
+@router.patch("/{property_id}/rental-availability", response_model=PropertyDetailResponse,
+              dependencies=[Depends(require_current_consent)])
+async def rental_availability(property_id: uuid.UUID, payload: RentalAvailabilityUpdate,
+    current_user: User = Depends(require_roles(UserRole.LANDLORD, UserRole.ADMIN)),
+    db: AsyncSession = Depends(get_db),
+):
+    prop = await property_service.confirm_availability(property_id, current_user, db, availability=payload)
+    return PropertyDetailResponse.model_validate(prop)

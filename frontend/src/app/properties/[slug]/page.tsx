@@ -1,3 +1,4 @@
+import { AvailabilityLabel, VisitSchedulingCard } from "@/components/VisitScheduling";
 import { PropertyActions } from "@/components/PropertyActions";
 import { PropertyViewTracker } from "@/components/PropertyViewTracker";
 import { LocalText } from "@/components/LocalText";
@@ -86,7 +87,9 @@ export default async function PropertyDetailPage({
         </span>
       </div>
 
+      <AvailabilityLabel property={property}/>
       <PropertyActions id={property.id} slug={property.slug}/>
+      <a href="#visit-scheduling" className="inline-flex min-h-11 items-center rounded-xl border border-emerald-200 bg-white px-4 text-sm font-semibold text-emerald-800"><LocalText en="View visit times" te="సందర్శన సమయాలు చూడండి"/></a>
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-4 sm:space-y-6 lg:col-span-2">
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card">
@@ -246,6 +249,7 @@ export default async function PropertyDetailPage({
               </div>
             </div>
           </div>
+          <VisitSchedulingCard property={property}/>
         </div>
 
         <aside id="owner-contact" className="min-w-0 scroll-mt-24 space-y-4 lg:sticky lg:top-24 lg:self-start">

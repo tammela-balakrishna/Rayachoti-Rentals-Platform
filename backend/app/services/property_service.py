@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.config import settings
+from app.services.visit_lifecycle import close_future_visits
 from app.constants import RAYACHOTI_NEIGHBORHOODS
 from app.models.inquiry import PropertyInquiry
 from app.models.property import (
@@ -47,6 +48,7 @@ def expired(value, now):
 def public_conditions(now):
     return [
         Property.is_active.is_(True),
+        Property.rental_status == "available",
         Property.owner.has(User.is_active.is_(True)),
         or_(Property.plan_expires_at.is_(None), Property.plan_expires_at > now),
         or_(Property.availability_expires_at.is_(None), Property.availability_expires_at > now),
@@ -319,7 +321,7 @@ async def update_property(
     stmt = (
         select(Property)
         .options(selectinload(Property.owner))
-        .where(Property.id == property_id)
+        .where(Property.id == property_id).with_for_update()
     )
     prop = (await db.execute(stmt)).scalar_one_or_none()
     if prop is None:
@@ -334,6 +336,8 @@ async def update_property(
         effective = PlanTier.FREE if expired(prop.plan_expires_at, now) else prop.plan_tier
         validate_media(effective, updates.get("images", prop.images), updates.get("video_url", prop.video_url))
     if updates.get("is_active") is True and not prop.is_active:
+        if prop.rental_status != "available":
+            raise HTTPException(409, "Mark the rental available first.")
         if expired(prop.plan_expires_at, now) or expired(prop.availability_expires_at, now):
             raise HTTPException(409, "Confirm availability or renew the expired plan first.")
         if prop.plan_tier == PlanTier.FREE and actor.role != UserRole.ADMIN:
@@ -341,11 +345,13 @@ async def update_property(
     for field, value in updates.items():
         setattr(prop, field, value)
 
+    if updates.get("is_active") is False:
+        await close_future_visits(db, now, property_id=prop.id)
     await db.commit()
     return (await db.execute(stmt)).scalar_one()
 
 
-async def confirm_availability(property_id, actor, db, renew_free=False):
+async def confirm_availability(property_id, actor, db, renew_free=False, availability=None):
     prop = (await db.execute(select(Property).options(selectinload(Property.owner)).where(Property.id == property_id).with_for_update())).scalar_one_or_none()
     if prop is None:
         raise HTTPException(404, "Property listing not found.")
@@ -354,6 +360,20 @@ async def confirm_availability(property_id, actor, db, renew_free=False):
     if not prop.owner.is_active:
         raise HTTPException(403, "Owner account suspended.")
     now = datetime.now(timezone.utc)
+    if availability is not None:
+        today = (now + timedelta(hours=5, minutes=30)).date()
+        if availability.available_from and not today <= availability.available_from <= today + timedelta(days=180):
+            raise HTTPException(422, "Choose a move-in date within the next 180 days.")
+        prop.rental_status = availability.status
+        prop.available_from = availability.available_from
+        if availability.status != "available":
+            prop.is_active = False
+            await close_future_visits(db, now, property_id=prop.id)
+            await db.commit()
+            return prop
+        renew_free = availability.renew_free
+    elif prop.rental_status != "available":
+        raise HTTPException(409, "Mark the rental available first.")
     if expired(prop.plan_expires_at, now):
         if prop.plan_tier != PlanTier.FREE and not renew_free:
             raise HTTPException(409, "Paid plan expired. Renew the paid plan or explicitly renew as Free.")

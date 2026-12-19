@@ -1,6 +1,6 @@
 """Property model for hyper-local Rayachoti listings and owner plans."""
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 import uuid
 from typing import TYPE_CHECKING
@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -164,6 +165,11 @@ class Property(TimestampMixin, Base):
         DateTime(timezone=True),
         nullable=True,
     )
+    rental_status: Mapped[str] = mapped_column(
+        String(24), CheckConstraint("rental_status IN ('available','rented','temporarily_unavailable')", name="ck_properties_rental_status"),
+        default="available", server_default="available", nullable=False,
+    )
+    available_from: Mapped[date | None] = mapped_column(Date, nullable=True)
     availability_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     availability_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     view_count: Mapped[int] = mapped_column(

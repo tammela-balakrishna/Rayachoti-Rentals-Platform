@@ -49,6 +49,8 @@ export interface PropertySummary {
   plan_tier: PlanTier;
   is_active: boolean;
   plan_expires_at: string | null;
+  rental_status?: "available" | "rented" | "temporarily_unavailable";
+  available_from?: string | null;
   availability_confirmed_at?: string | null;
   availability_expires_at?: string | null;
   view_count: number;
