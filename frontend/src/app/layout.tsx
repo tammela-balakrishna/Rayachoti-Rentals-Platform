@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { PropertyDiscoveryProvider } from "@/components/PropertyDiscoveryProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { AppChrome } from "@/components/auth/AppChrome";
 import { LanguageProvider } from "@/components/LanguageProvider";
@@ -30,7 +31,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-canvas font-sans text-slate-900 antialiased selection:bg-brand-100 selection:text-brand-900">
         <AuthProvider>
         <LanguageProvider>
-          <AppChrome>{children}</AppChrome>
+          <PropertyDiscoveryProvider><AppChrome>{children}</AppChrome></PropertyDiscoveryProvider>
         </LanguageProvider>
         </AuthProvider>
       </body>

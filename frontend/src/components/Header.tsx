@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useAppContext } from "./LanguageProvider";
+import { useDiscovery } from "./PropertyDiscoveryProvider";
 import { BrandMark } from "./BrandMark";
 
 export function Header() {
@@ -31,6 +32,7 @@ export function Header() {
   }, [menuOpen]);
   const { lang, setLang, t, user, logout } = useAppContext();
 
+  const { comparisonIds, savedIds } = useDiscovery();
   const isOwner = user?.role === "landlord" || user?.role === "admin";
   const isVerifier = user?.role === "field_agent" || user?.role === "admin";
   const isGuest = !user;
@@ -80,6 +82,15 @@ export function Header() {
                 {user?.role === "landlord" ? (lang === "te" ? "అద్దె అవసరాలు" : "Rental requests") : (lang === "te" ? "అద్దె ఇల్లు కావాలి" : "I need a rental")}
               </Link>
             )}
+
+            {(isGuest || user?.role === "tenant") && (
+              <Link href="/saved" className={navLinkClass(pathname === "/saved")}>
+                {lang === "te" ? "సేవ్ చేసినవి" : "Saved"}{savedIds.length > 0 ? ` (${savedIds.length})` : ""}
+              </Link>
+            )}
+            <Link href="/compare" className={navLinkClass(pathname === "/compare")}>
+              {lang === "te" ? "పోలిక" : "Compare"}{comparisonIds.length > 0 ? ` (${comparisonIds.length})` : ""}
+            </Link>
 
             {(isOwner || isGuest) && (
               <Link

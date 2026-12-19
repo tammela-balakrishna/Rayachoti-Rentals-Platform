@@ -1,3 +1,4 @@
+import { PropertyActions } from "@/components/PropertyActions";
 import { PropertyViewTracker } from "@/components/PropertyViewTracker";
 import { LocalText } from "@/components/LocalText";
 import type { Metadata } from "next";
@@ -85,6 +86,7 @@ export default async function PropertyDetailPage({
         </span>
       </div>
 
+      <PropertyActions id={property.id} slug={property.slug}/>
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-4 sm:space-y-6 lg:col-span-2">
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card">

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { formatINR, rentalTypeLabel } from "@/lib/rayachoti";
 import type { PropertySummary } from "@/lib/types";
+import { PropertyActions } from "./PropertyActions";
 import { useAppContext } from "./LanguageProvider";
 
 export function PropertyCard({ property }: { property: PropertySummary }) {
@@ -135,6 +136,7 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
           )}
         </div>
 
+        <div className="mt-4"><PropertyActions id={property.id} slug={property.slug}/></div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3.5 text-xs">
           <span className="inline-flex items-center gap-1 font-medium text-slate-400">
             <Eye className="h-3.5 w-3.5" />

@@ -68,3 +68,25 @@ leaving existing accounts, listings, payments and relationships intact. Run
 `alembic upgrade head` only against the intended database after a backup and
 deployment approval. Local tests use an isolated database and mock external
 services; browser tests use loopback-only API and auth fixtures.
+
+### Local discovery: saved properties and comparison
+
+Tenants can privately save up to 100 property references, synced to their
+account across devices. Guest users are prompted to sign in before saving.
+The `/saved` page retrieves current public listing details; hidden, expired,
+or unavailable listings are shown without private information and can be
+removed. Save and remove operations are idempotent.
+
+Anyone can add up to three public listings to the comparison at `/compare`.
+Comparison selection stores only property IDs for the current browser tab
+(session storage, not an account-level list). Actual rental values, locality,
+deposit, first-month rent plus deposit, furnishing, tenant preference, field
+verification and amenities come from the live API; no extra fees are inferred.
+The comparison table scrolls within its container on small screens.
+
+Migration `20261219_0009` adds the composite-key `saved_properties` table and
+enables PostgreSQL row-level security / revokes browser Data API access on
+the three new discovery tables (saved properties, rental requirements and
+offers). The FastAPI database role must retain authorized access, as with the
+existing private legal tables. No production records are changed by the
+migration, and no paid API or new external service is required.
