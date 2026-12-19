@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.routers.legal import require_current_consent
-from app.constants import RAYACHOTI_NEIGHBORHOODS
+from app.constants import RAYACHOTI_NEIGHBORHOODS, SEARCH_AMENITIES
 from app.database import get_db
 from app.models.property import BHKType, FurnishingType, PlanTier, TargetTenant
 from app.models.user import User, UserRole
@@ -97,12 +97,14 @@ async def search_properties(
     ),
     bhk_type: list[str] | None = Query(
         default=None,
-        description="Filter by BHK/commercial type (1BHK, 2BHK, 3BHK, 4BHK+, Shop, Commercial)",
+        description="Filter by rental type (repeat or comma-separate values)",
     ),
     target_tenant: TargetTenant | None = Query(default=None),
     furnishing: FurnishingType | None = Query(default=None),
     min_rent: int | None = Query(default=None, ge=0),
     max_rent: int | None = Query(default=None, ge=0),
+    max_move_in: int | None = Query(default=None, ge=0),
+    amenity: list[str] | None = Query(default=None, description="Require every selected amenity; repeat or comma-separate keys."),
     verified_only: bool = Query(default=False),
     plan_tier: PlanTier | None = Query(default=None),
     q: str | None = Query(default=None, max_length=120),
@@ -117,6 +119,10 @@ async def search_properties(
             detail="min_rent cannot be greater than max_rent.",
         )
 
+    amenities = _parse_multi_str(amenity) or []
+    if any(key not in SEARCH_AMENITIES for key in amenities):
+        raise HTTPException(422, detail="Unknown amenity filter.")
+
     return await property_service.search_properties(
         db=db,
         neighborhoods=_parse_multi_str(neighborhood),
@@ -125,6 +131,8 @@ async def search_properties(
         furnishing=furnishing,
         min_rent=min_rent,
         max_rent=max_rent,
+        max_move_in=max_move_in,
+        amenities=amenities,
         verified_only=verified_only,
         plan_tier=plan_tier,
         q=q,

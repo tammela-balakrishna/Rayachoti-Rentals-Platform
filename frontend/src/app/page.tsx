@@ -6,7 +6,7 @@ import { HomeBanner } from "@/components/HomeBanner";
 import { PropertyCard } from "@/components/PropertyCard";
 import { SearchFilters } from "@/components/SearchFilters";
 import { TrustBannerSection } from "@/components/TrustBannerSection";
-import { fetchPropertiesSSR } from "@/lib/api";
+import { fetchPropertiesSSR, searchFilterKey } from "@/lib/api";
 
 export default async function HomePage({
   searchParams,
@@ -14,20 +14,7 @@ export default async function HomePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
-  const pick = (key: string): string | undefined => {
-    const val = sp[key];
-    return Array.isArray(val) ? val[0] : val;
-  };
-
-  const { data, apiOffline } = await fetchPropertiesSSR({
-    neighborhood: pick("neighborhood"),
-    bhk_type: pick("bhk_type"),
-    target_tenant: pick("target_tenant"),
-    max_rent: pick("max_rent"),
-    verified_only: pick("verified_only"),
-    q: pick("q"),
-    page: pick("page"),
-  });
+  const { data, apiOffline, invalidFilters } = await fetchPropertiesSSR(sp);
 
   return (
     <div>
@@ -39,10 +26,11 @@ export default async function HomePage({
             <div className="h-32 animate-pulse rounded-2xl bg-stone-200" />
           }
         >
-          <SearchFilters />
+          <SearchFilters key={searchFilterKey(sp)} />
         </Suspense>
       </div>
 
+      {invalidFilters && <div role="alert" className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900"><LocalText en="Invalid search filters. Reset and try again." te="శోధన ఎంపికలు చెల్లవు. రీసెట్ చేసి మళ్లీ ప్రయత్నించండి."/></div>}
       {apiOffline && (
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />

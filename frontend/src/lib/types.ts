@@ -1,5 +1,5 @@
 export type UserRole = "tenant" | "landlord" | "field_agent" | "admin";
-export type BHKType = "1BHK" | "2BHK" | "3BHK" | "4BHK+" | "Shop" | "Commercial";
+export type BHKType = "1BHK" | "2BHK" | "3BHK" | "4BHK+" | "Single Room" | "Studio / 1RK" | "PG / Hostel" | "Shop" | "Office" | "Godown" | "Commercial";
 export type TargetTenant = "Family" | "Bachelors" | "Students" | "Any";
 export type FurnishingType = "Unfurnished" | "Semi-Furnished" | "Fully Furnished";
 export type PlanTier = "Free" | "Boost" | "Assisted";

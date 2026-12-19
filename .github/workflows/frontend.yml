@@ -1,7 +1,7 @@
 name: Frontend build
 on:
   push:
-    branches: [main, feature/aws-lambda-cloudinary-migration]
+    branches: [main, feature/aws-lambda-cloudinary-migration, feature/local-rental-discovery]
     paths: ['frontend/**', '.github/workflows/frontend.yml']
   workflow_dispatch:
 jobs:

@@ -36,5 +36,11 @@ Local frontend: http://localhost:3000. API: http://localhost:8000/docs. /live ch
 - Account removal is reversible suspension via API/admin dashboard; records are retained. Only assigned staff can record field visits, while approval/rejection is admin-controlled.
 - Migration 20261219_0006 adds suspension and freshness columns without deleting data. Existing listings get a 30-day availability grace period; existing Free listings with no expiry receive a 30-day advertising grace period. Paid listings without expiry require renewal. Backup and review before applying migrations to production. Downgrade intentionally refuses to discard new records.
 
+## Local rental discovery
+- Browse existing BHK and commercial categories plus Single Room, Studio / 1RK, PG / Hostel, Office and Godown. Existing category values remain valid.
+- Filter by locality, rental type, monthly rent range, furnishing, tenant preference, amenities and field verification; sort by rent, estimated initial rent plus deposit, or recent listings. English and Telugu locality names and curated aliases match the same area.
+- Estimated initial rent plus deposit is the first month's listed rent plus the listed refundable security deposit; other charges are excluded. No rent or deposits are collected by the platform.
+- Migration `20261219_0007_rental_types` adds five enum values without changing or removing existing rows; downgrade intentionally refuses to remove potentially used values. Apply to staging before deploying the updated API. Keep separate house/flat classification for a future data-model enhancement.
+
 ## Deployment
 Use a separate development/staging environment and verify builds before production. Backend deployment instructions: DEPLOYMENT.md and infra/template.yaml. Run Alembic upgrades with the intended database configuration **before** deploying code that uses new columns. Vercel requires public API URL, internal API URL, site URL, Supabase URL and publishable key. Never deploy database credentials or service keys as NEXT_PUBLIC variables. Configure Google redirects, email templates and SMTP in Supabase; see docs/authentication.md and docs/auth-email-templates.md.

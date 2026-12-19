@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, MapPin } from "lucide-react";
 import { PropertyCard } from "@/components/PropertyCard";
 import { SearchFilters } from "@/components/SearchFilters";
-import { fetchPropertiesSSR } from "@/lib/api";
+import { fetchPropertiesSSR, searchFilterKey } from "@/lib/api";
 import { findNeighborhoodBySlug } from "@/lib/rayachoti";
 
 export async function generateMetadata({
@@ -35,20 +35,7 @@ export default async function NeighborhoodSeoPage({
   const locality = findNeighborhoodBySlug(slug);
   const localityName = locality ? locality.nameEn : slug.replace(/-/g, " ");
 
-  const pick = (key: string): string | undefined => {
-    const val = sp[key];
-    return Array.isArray(val) ? val[0] : val;
-  };
-
-  const { data } = await fetchPropertiesSSR({
-    neighborhood: localityName,
-    bhk_type: pick("bhk_type"),
-    target_tenant: pick("target_tenant"),
-    max_rent: pick("max_rent"),
-    verified_only: pick("verified_only"),
-    q: pick("q"),
-    page: pick("page"),
-  });
+  const { data, apiOffline, invalidFilters } = await fetchPropertiesSSR({ ...sp, neighborhood: localityName });
 
   return (
     <div className="space-y-6">
@@ -82,10 +69,10 @@ export default async function NeighborhoodSeoPage({
           <div className="h-24 animate-pulse rounded-2xl bg-stone-200" />
         }
       >
-        <SearchFilters fixedNeighborhood={localityName} />
+        <SearchFilters key={searchFilterKey(sp)} fixedNeighborhood={localityName} />
       </Suspense>
 
-      {data.items.length > 0 ? (
+      {invalidFilters ? <div role="alert" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">Invalid search filters. Reset and try again.</div> : apiOffline ? <div role="alert" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">Listings are temporarily unavailable. Try again shortly.</div> : data.items.length > 0 ? (
         <div id="listings-grid" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {data.items.map((property) => (
             <PropertyCard key={property.id} property={property} />

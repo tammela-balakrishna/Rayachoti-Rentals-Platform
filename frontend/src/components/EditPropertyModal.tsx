@@ -1,5 +1,7 @@
 "use client";
 
+import { useAppContext } from "./LanguageProvider";
+
 import { ResponsiveDialog } from "./ResponsiveDialog";
 
 import React, { useState } from "react";
@@ -19,6 +21,7 @@ import { clientApiFetch, uploadMediaFile } from "@/lib/api";
 import {
   AMENITY_KEYS,
   BHK_OPTIONS,
+  rentalTypeLabel,
   FURNISHING_OPTIONS,
   RAYACHOTI_NEIGHBORHOODS,
   TARGET_TENANT_OPTIONS,
@@ -48,6 +51,7 @@ export function EditPropertyModal({
   onClose: () => void;
   onSaved: (updated: PropertyDetail) => void;
 }) {
+  const {lang} = useAppContext();
   const expired = Boolean(property.plan_expires_at && Date.parse(property.plan_expires_at) <= Date.now());
   const tier = expired ? "Free" : property.plan_tier;
   const maxPhotos = tier === "Free" ? 5 : tier === "Boost" ? 12 : 20;
@@ -254,9 +258,10 @@ export function EditPropertyModal({
                   onChange={(e) => setNeighborhood(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
                 >
+                  {!RAYACHOTI_NEIGHBORHOODS.some((n) => n.nameEn === neighborhood) && <option value={neighborhood}>{neighborhood}</option>}
                   {RAYACHOTI_NEIGHBORHOODS.map((n) => (
                     <option key={n.slug} value={n.nameEn}>
-                      {n.nameEn}
+                      {lang === "te" ? n.nameTe : n.nameEn}
                     </option>
                   ))}
                 </select>
@@ -272,7 +277,7 @@ export function EditPropertyModal({
                 >
                   {BHK_OPTIONS.map((b) => (
                     <option key={b} value={b}>
-                      {b}
+                      {rentalTypeLabel(b, lang)}
                     </option>
                   ))}
                 </select>

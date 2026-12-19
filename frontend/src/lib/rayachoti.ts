@@ -100,7 +100,12 @@ export const BHK_OPTIONS: BHKType[] = [
   "2BHK",
   "3BHK",
   "4BHK+",
+  "Single Room",
+  "Studio / 1RK",
+  "PG / Hostel",
   "Shop",
+  "Office",
+  "Godown",
   "Commercial",
 ];
 
@@ -135,4 +140,15 @@ export function formatINR(amount: number): string {
 
 export function findNeighborhoodBySlug(slug: string): NeighborhoodItem | undefined {
   return RAYACHOTI_NEIGHBORHOODS.find((n) => n.slug === slug.toLowerCase());
+}
+
+export const RENTAL_TYPE_TELUGU: Record<BHKType, string> = {
+  "1BHK": "1BHK", "2BHK": "2BHK", "3BHK": "3BHK", "4BHK+": "4BHK+",
+  "Single Room": "ఒక గది", "Studio / 1RK": "స్టూడియో / 1RK",
+  "PG / Hostel": "పీజీ / హాస్టల్", "Shop": "దుకాణం", "Office": "కార్యాలయం",
+  "Godown": "గోదాము", "Commercial": "వాణిజ్య స్థలం",
+};
+
+export function rentalTypeLabel(type: BHKType, lang: "en" | "te"): string {
+  return lang === "te" ? RENTAL_TYPE_TELUGU[type] : type;
 }

@@ -7,11 +7,12 @@ import urllib.parse
 import uuid
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import String, and_, case, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.config import settings
+from app.constants import RAYACHOTI_NEIGHBORHOODS
 from app.models.inquiry import PropertyInquiry
 from app.models.property import (
     BHKType,
@@ -150,6 +151,19 @@ async def create_property(
     return (await db.execute(stmt)).scalar_one()
 
 
+def locality_aliases(value: str) -> set[str]:
+    """Resolve curated English/Telugu locality labels without claiming landmark proximity."""
+    normalized = value.strip().casefold()
+    matches = {normalized}
+    for area in RAYACHOTI_NEIGHBORHOODS:
+        labels = {area.name_en, area.name_te, area.slug,
+                  *area.name_en.split("/"), *area.name_te.split("/")}
+        aliases = {label.strip().casefold() for label in labels}
+        if normalized in aliases:
+            matches.update(aliases)
+    return matches
+
+
 async def search_properties(
     db: AsyncSession,
     *,
@@ -159,6 +173,8 @@ async def search_properties(
     furnishing: FurnishingType | None = None,
     min_rent: int | None = None,
     max_rent: int | None = None,
+    max_move_in: int | None = None,
+    amenities: list[str] | None = None,
     verified_only: bool = False,
     plan_tier: PlanTier | None = None,
     q: str | None = None,
@@ -171,7 +187,7 @@ async def search_properties(
     conditions = public_conditions(now)
 
     if neighborhoods:
-        normalized = [n.strip().lower() for n in neighborhoods if n.strip()]
+        normalized = {alias for n in neighborhoods if n.strip() for alias in locality_aliases(n)}
         if normalized:
             conditions.append(func.lower(Property.neighborhood).in_(normalized))
 
@@ -192,6 +208,12 @@ async def search_properties(
     if max_rent is not None:
         conditions.append(Property.rent_amount <= max_rent)
 
+    if max_move_in is not None:
+        conditions.append(Property.rent_amount + Property.security_deposit <= max_move_in)
+
+    for amenity in set(amenities or []):
+        conditions.append(Property.amenities[amenity].as_boolean().is_(True))
+
     if verified_only:
         conditions.append(Property.is_verified.is_(True))
 
@@ -199,15 +221,25 @@ async def search_properties(
         conditions.append(Property.plan_tier == plan_tier)
 
     if q and q.strip():
-        pattern = f"%{q.strip()}%"
-        conditions.append(
-            or_(
-                Property.title.ilike(pattern),
-                Property.neighborhood.ilike(pattern),
-                Property.landmark.ilike(pattern),
-                Property.description.ilike(pattern),
-            )
-        )
+        # A whole curated locality label (English or Telugu) can match legacy spellings.
+        whole_aliases = locality_aliases(q)
+        # Otherwise each keyword must match a public field; escape LIKE wildcard input.
+        terms = q.split()
+        keyword_conditions = []
+        for term in terms:
+            aliases = locality_aliases(term)
+            keyword_conditions.append(or_(
+                Property.title.icontains(term, autoescape=True),
+                Property.neighborhood.icontains(term, autoescape=True),
+                Property.landmark.icontains(term, autoescape=True),
+                Property.description.icontains(term, autoescape=True),
+                cast(Property.bhk_type, String).icontains(term, autoescape=True),
+                func.lower(Property.neighborhood).in_(aliases),
+            ))
+        conditions.append(or_(
+            func.lower(Property.neighborhood).in_(whole_aliases),
+            and_(*keyword_conditions),
+        ))
 
     total_stmt = select(func.count(Property.id)).where(*conditions)
     total = (await db.execute(total_stmt)).scalar_one()
@@ -224,6 +256,7 @@ async def search_properties(
         "rent_asc": (Property.rent_amount.asc(), priority_expr.asc()),
         "rent_desc": (Property.rent_amount.desc(), priority_expr.asc()),
         "newest": (Property.created_at.desc(),),
+        "move_in_asc": ((Property.rent_amount + Property.security_deposit).asc(), priority_expr.asc()),
     }[sort_by]
 
     offset = (page - 1) * page_size

@@ -39,7 +39,12 @@ class BHKType(StrEnum):
     TWO_BHK = "2BHK"
     THREE_BHK = "3BHK"
     FOUR_BHK_PLUS = "4BHK+"
+    SINGLE_ROOM = "Single Room"
+    STUDIO = "Studio / 1RK"
+    PG_HOSTEL = "PG / Hostel"
     SHOP = "Shop"
+    OFFICE = "Office"
+    GODOWN = "Godown"
     COMMERCIAL = "Commercial"
 
 

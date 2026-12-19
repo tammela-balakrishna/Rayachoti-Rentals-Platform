@@ -169,3 +169,6 @@ def get_owner_plans() -> list[dict]:
             ],
         },
     ]
+
+# Stable keys used by property creation and public search filters.
+SEARCH_AMENITIES = frozenset({"water_24x7", "bike_parking", "car_parking", "power_backup", "cctv"})

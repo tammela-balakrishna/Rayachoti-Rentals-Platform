@@ -157,4 +157,4 @@ class ContactRevealResponse(BaseModel):
     inquiry_id: uuid.UUID
 
 
-PropertySortBy = Literal["recommended", "rent_asc", "rent_desc", "newest"]
+PropertySortBy = Literal["recommended", "rent_asc", "rent_desc", "newest", "move_in_asc"]

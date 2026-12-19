@@ -14,12 +14,12 @@ import {
   Video,
   Zap,
 } from "lucide-react";
-import { formatINR } from "@/lib/rayachoti";
+import { formatINR, rentalTypeLabel } from "@/lib/rayachoti";
 import type { PropertySummary } from "@/lib/types";
 import { useAppContext } from "./LanguageProvider";
 
 export function PropertyCard({ property }: { property: PropertySummary }) {
-  const { t } = useAppContext();
+  const { t, lang } = useAppContext();
   const coverImage = property.images[0];
 
   return (
@@ -36,7 +36,7 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-brand-50 via-white to-saffron-50 text-slate-400">
             <Home className="h-10 w-10 text-brand-600/50" />
             <span className="text-xs font-semibold text-slate-600">
-              {property.bhk_type} • {property.neighborhood}
+              {rentalTypeLabel(property.bhk_type,lang)} • {property.neighborhood}
             </span>
           </div>
         )}
@@ -79,7 +79,7 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
               </span>
             )}
             <span className="rounded-full bg-white/95 px-2.5 py-0.5 text-[11px] font-bold text-slate-900 shadow-sm">
-              {property.bhk_type}
+              {rentalTypeLabel(property.bhk_type,lang)}
             </span>
           </div>
         </div>
@@ -98,6 +98,9 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
           </span>
         </p>
 
+        <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+          {lang === "te" ? "అద్దె + డిపాజిట్" : "First month + deposit"}: <strong>{formatINR(property.rent_amount + property.security_deposit)}</strong>
+        </p>
         <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-600">
           <span className="inline-flex items-center gap-1 rounded-lg bg-stone-100 px-2 py-1">
             <Users className="h-3 w-3 text-slate-500" />

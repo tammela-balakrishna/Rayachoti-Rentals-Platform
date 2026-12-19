@@ -15,29 +15,28 @@ export function getApiBaseUrl(): string {
   return typeof window === "undefined" ? SERVER_API_URL : PUBLIC_API_URL;
 }
 
-export async function fetchPropertiesSSR(params: {
-  neighborhood?: string;
-  bhk_type?: string;
-  target_tenant?: string;
-  max_rent?: string;
-  verified_only?: string;
-  q?: string;
-  page?: string;
-}): Promise<{ data: PropertyListResponse; apiOffline: boolean }> {
+const SEARCH_KEYS = ["neighborhood", "bhk_type", "target_tenant", "furnishing", "min_rent", "max_rent", "max_move_in", "amenity", "verified_only", "q", "sort_by", "page"] as const;
+export type SearchValues = Record<string, string | string[] | undefined>;
+
+export function searchFilterKey(values: SearchValues) {
+  return JSON.stringify(SEARCH_KEYS.filter(key => key !== "page").map(key => [key, values[key]]));
+}
+
+export async function fetchPropertiesSSR(params: SearchValues): Promise<{ data: PropertyListResponse; apiOffline: boolean; invalidFilters?: boolean }> {
   const query = new URLSearchParams();
-  if (params.neighborhood) query.set("neighborhood", params.neighborhood);
-  if (params.bhk_type) query.set("bhk_type", params.bhk_type);
-  if (params.target_tenant && params.target_tenant !== "Any") {
-    query.set("target_tenant", params.target_tenant);
+  for (const key of SEARCH_KEYS) {
+    const value = params[key];
+    for (const entry of Array.isArray(value) ? value : value ? [value] : []) {
+      if (entry && !(key === "target_tenant" && entry === "Any")) query.append(key, entry);
+    }
   }
-  if (params.max_rent) query.set("max_rent", params.max_rent);
-  if (params.verified_only === "true") query.set("verified_only", "true");
-  if (params.q) query.set("q", params.q);
-  if (params.page) query.set("page", params.page);
 
   const url = `${getApiBaseUrl()}/api/v1/properties?${query.toString()}`;
   try {
     const res = await fetch(url, { cache: "no-store" });
+    if (res.status === 422) {
+      return { apiOffline: false, invalidFilters: true, data: {items: [], total: 0, page: 1, page_size: 12, total_pages: 0} };
+    }
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }

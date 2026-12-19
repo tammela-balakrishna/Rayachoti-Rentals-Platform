@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { ContactRevealCard } from "@/components/ContactRevealCard";
 import { fetchPropertyDetailSSR } from "@/lib/api";
-import { AMENITY_KEYS, formatINR } from "@/lib/rayachoti";
+import { AMENITY_KEYS, formatINR, rentalTypeLabel } from "@/lib/rayachoti";
 
 export async function generateMetadata({
   params,
@@ -127,7 +127,7 @@ export default async function PropertyDetailPage({
           <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-card sm:p-8">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-bold text-white">
-                {property.bhk_type}
+                <LocalText en={property.bhk_type} te={rentalTypeLabel(property.bhk_type,"te")} />
               </span>
               {property.is_verified && (
                 <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1 text-xs font-bold text-white">
@@ -186,6 +186,11 @@ export default async function PropertyDetailPage({
               </div>
             </div>
 
+            <div className="mt-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
+              <p className="text-xs font-semibold text-emerald-900"><LocalText en="Estimated initial rent + deposit" te="మొదటి నెల అద్దె + డిపాజిట్ అంచనా" /></p>
+              <p className="mt-1 text-xl font-extrabold text-emerald-950">{formatINR(property.rent_amount + property.security_deposit)}</p>
+              <p className="mt-1 text-xs text-emerald-800"><LocalText en="Includes one month of rent and the stated deposit only. Confirm any additional charges with the owner." te="ఒక నెల అద్దె, పేర్కొన్న డిపాజిట్ మాత్రమే. ఇతర ఛార్జీలను యజమానితో నిర్ధారించుకోండి." /></p>
+            </div>
             <a href="#owner-contact" className="mt-4 flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-4 text-sm font-bold text-white lg:hidden"><LocalText en="Contact owner" te="యజమానిని సంప్రదించండి"/></a>
             {property.description && (
               <div className="mt-7 border-t border-stone-100 pt-6">

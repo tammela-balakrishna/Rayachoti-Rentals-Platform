@@ -39,11 +39,14 @@ TASK = dict(id="task-1",property_id=PROPERTY["id"],requested_by_id="user-landlor
             assigned_agent_name=NAME,status="Assigned",visit_notes="Mock visit notes",
             scheduled_at=None,completed_at=None,created_at=STAMP,updated_at=STAMP)
 
+SEARCH_CALLS = []
+
 class PopulatedMock(Mock):
     def do_GET(self):
         path=urlsplit(self.path).path
         if path=="/api/v1/properties":
             query=parse_qs(urlsplit(self.path).query)
+            SEARCH_CALLS.append(query)
             paginate=query.get("q")==["pagination-fixture"]
             self.reply(200,dict(items=[PROPERTY],total=13 if paginate else 1,
                                 verified_total=1,page=int(query.get("page",["1"])[0]),
@@ -155,17 +158,27 @@ with sync_playwright() as p:
             visit("/",TITLE)
         run(f"{width} accurate counts and pagination",pagination)
         def filters():
-            if width<640:
-                toggle=page.get_by_role("button",name="Filters",exact=True)
-                expect(toggle).to_have_attribute("aria-expanded","false")
-                toggle.click();expect(toggle).to_have_attribute("aria-expanded","true")
-            rent=page.locator('input[type="number"]').first
+            toggle=page.get_by_role("button",name="Filters",exact=True)
+            expect(toggle).to_have_attribute("aria-expanded","false")
+            toggle.click();expect(toggle).to_have_attribute("aria-expanded","true")
+            rent=page.get_by_label("Max Rent (₹)",exact=True)
             expect(rent).to_be_visible();rent.fill("15000")
+            page.get_by_label("Minimum rent (₹)",exact=True).fill("3000")
+            page.get_by_label("Maximum rent + deposit (₹)",exact=True).fill("50000")
+            page.get_by_label("Furnishing",exact=True).select_option("Fully Furnished")
+            page.get_by_label("Sort by",exact=True).select_option("move_in_asc")
+            page.get_by_label("Car Parking",exact=True).check()
             width_check(page)
             search=page.get_by_role("button",name="Search",exact=True)
             expect(search).to_have_count(1)
             search.click()
             page.wait_for_url("**/*max_rent=15000*")
+            params=parse_qs(urlsplit(page.url).query)
+            assert params["min_rent"]==["3000"] and params["max_move_in"]==["50000"]
+            assert params["furnishing"]==["Fully Furnished"] and params["sort_by"]==["move_in_asc"] and params["amenity"]==["car_parking"]
+            assert any(all(q.get(k)==params[k] for k in ("min_rent","max_rent","max_move_in","furnishing","sort_by","amenity")) for q in SEARCH_CALLS)
+            page.get_by_role("button",name="Office",exact=True).click()
+            page.wait_for_url(lambda url: "bhk_type=Office" in url and "max_rent=15000" in url)
             width_check(page)
         run(f"{width} filters and search",filters)
         def menu():
@@ -190,6 +203,8 @@ with sync_playwright() as p:
         def details():
             visit("/properties/responsive-house",TITLE,"property")
             expect(page.get_by_text("Door number 21",exact=False)).to_have_count(0)
+            expect(page.get_by_text("Estimated initial rent + deposit",exact=True)).to_be_visible()
+            expect(page.get_by_text("₹37,500",exact=True)).to_be_visible()
             link=page.locator('a[href^="/login?next="]')
             expect(link).to_have_count(1)
             assert parse_qs(urlsplit(link.get_attribute("href")).query)["next"] == ["/properties/responsive-house#owner-contact"]

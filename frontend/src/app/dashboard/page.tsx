@@ -22,6 +22,7 @@ import { clientApiFetch, uploadMediaFile } from "@/lib/api";
 import {
   AMENITY_KEYS,
   BHK_OPTIONS,
+  rentalTypeLabel,
   FURNISHING_OPTIONS,
   RAYACHOTI_NEIGHBORHOODS,
   TARGET_TENANT_OPTIONS,
@@ -422,7 +423,7 @@ export default function LandlordDashboardPage() {
               className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             >
               {RAYACHOTI_NEIGHBORHOODS.map((n) => (
-                <option key={n.slug} value={lang === "te" ? n.nameTe : n.nameEn}>
+                <option key={n.slug} value={n.nameEn}>
                   {lang === "te" ? n.nameTe : n.nameEn}
                 </option>
               ))}
@@ -434,7 +435,7 @@ export default function LandlordDashboardPage() {
             >
               {BHK_OPTIONS.map((b) => (
                 <option key={b} value={b}>
-                  {b}
+                  {rentalTypeLabel(b, lang)}
                 </option>
               ))}
             </select>
