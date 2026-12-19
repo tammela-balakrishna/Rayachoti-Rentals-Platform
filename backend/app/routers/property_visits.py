@@ -17,6 +17,7 @@ from app.models.user import User, UserRole
 from app.routers.legal import require_current_consent
 from app.services.property_service import aware, public_conditions
 from app.services.visit_lifecycle import close_future_visits
+from app.services.notification_service import notify
 from app.utils.deps import require_roles
 
 router = APIRouter(prefix="/property-visits", tags=["Property visits"])
@@ -182,6 +183,8 @@ async def request_visit(payload: BookingInput, response: Response, user: User = 
     booking = Booking(slot_id=slot.id, tenant_id=user.id, status="pending")
     db.add(booking)
     try:
+        await db.flush()
+        await notify(db, [prop.owner_id], f"visit:{booking.id}:requested", "visit_requested", "/visits")
         await db.commit()
     except IntegrityError:
         await db.rollback()
@@ -231,5 +234,6 @@ async def change_booking(bid: uuid.UUID, payload: ActionInput, response: Respons
         b.status = "completed" if action == "complete" else "no_show"
     else:
         raise HTTPException(409, "This visit cannot be changed in that way.")
+    await notify(db, [b.tenant_id if owner else prop.owner_id], f"visit:{bid}:{b.status}", "visit_" + b.status, "/visits")
     await db.commit()
     return booking_out(b, slot, prop, owner=owner, public=public)

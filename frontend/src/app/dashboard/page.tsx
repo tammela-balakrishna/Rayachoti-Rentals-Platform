@@ -16,6 +16,7 @@ import {
   Upload,
 } from "lucide-react";
 import { AvailabilityLabel, RentalAvailabilityControl } from "@/components/VisitScheduling";
+import { RentalLocationPicker, type Point } from "@/components/LocalRentalMap";
 import { EditPropertyModal } from "@/components/EditPropertyModal";
 import { useAppContext } from "@/components/LanguageProvider";
 import { OwnerPlansSection } from "@/components/OwnerPlansSection";
@@ -68,6 +69,7 @@ export default function LandlordDashboardPage() {
   );
   const [landmark, setLandmark] = useState("");
   const [fullAddress, setFullAddress] = useState("");
+  const [mapPoint,setMapPoint]=useState<Point|null>(null);
   const [amenities, setAmenities] = useState<Record<string, boolean>>({
     water_24x7: true,
     bike_parking: true,
@@ -136,6 +138,7 @@ export default function LandlordDashboardPage() {
           neighborhood,
           landmark: landmark || null,
           full_address: fullAddress,
+          latitude: mapPoint?.lat ?? null, longitude: mapPoint?.lon ?? null,
           images: uploadedImages,
           amenities,
         }),
@@ -143,6 +146,7 @@ export default function LandlordDashboardPage() {
       setTitle("");
       setDescription("");
       setLandmark("");
+      setMapPoint(null);
       setFullAddress("");
       setUploadedImages([]);
       setFeedback(
@@ -504,6 +508,7 @@ export default function LandlordDashboardPage() {
             placeholder="Door No, Street, Colony, Rayachoti"
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
           />
+          <RentalLocationPicker point={mapPoint} onChange={setMapPoint}/>
 
           <textarea
             rows={2}

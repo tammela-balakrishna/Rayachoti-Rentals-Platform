@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
+  Bell,
   LogOut,
   Menu,
   X,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAppContext } from "./LanguageProvider";
 import { useDiscovery } from "./PropertyDiscoveryProvider";
+import { clientApiFetch } from "@/lib/api";
 import { BrandMark } from "./BrandMark";
 
 export function Header() {
@@ -33,6 +35,17 @@ export function Header() {
   const { lang, setLang, t, user, logout } = useAppContext();
 
   const { comparisonIds, savedIds } = useDiscovery();
+  const [unread,setUnread]=useState<{id:string;count:number}|null>(null);
+  useEffect(()=>{
+    if(!user||!["tenant","landlord"].includes(user.role))return;
+    const c=new AbortController();
+    const load=()=>clientApiFetch<{unread:number}>("/api/v1/notifications/unread-count",{cache:"no-store",signal:c.signal}).then(r=>{
+      if(!c.signal.aborted)setUnread({id:user.id,count:typeof r.unread==="number"?r.unread:0});
+    }).catch(()=>{});
+    void load();window.addEventListener("focus",load);window.addEventListener("rr-notification",load);
+    return()=>{c.abort();window.removeEventListener("focus",load);window.removeEventListener("rr-notification",load);};
+  },[user?.id,user?.role,pathname]);
+  const unreadCount=unread?.id===user?.id?unread?.count??0:0;
   const isOwner = user?.role === "landlord" || user?.role === "admin";
   const isVerifier = user?.role === "field_agent" || user?.role === "admin";
   const isGuest = !user;
@@ -88,6 +101,8 @@ export function Header() {
                 {lang === "te" ? "సేవ్ చేసినవి" : "Saved"}{savedIds.length > 0 ? ` (${savedIds.length})` : ""}
               </Link>
             )}
+            <Link href="/discover" className={navLinkClass(pathname === "/discover")}>{lang === "te" ? "స్మార్ట్ శోధన" : "Discover"}</Link>
+            {(user?.role === "tenant" || user?.role === "landlord") && <Link href="/notifications" className={navLinkClass(pathname === "/notifications")}><Bell className="mr-1 h-4 w-4" aria-hidden="true"/>{lang === "te" ? "అలర్ట్లు" : "Alerts"}{unreadCount>0?<span className="ml-1 rounded-full bg-emerald-700 px-1.5 text-xs text-white">{unreadCount>99?"99+":unreadCount}</span>:null}</Link>}
             {(user?.role === "tenant" || user?.role === "landlord") && <Link href="/visits" className={navLinkClass(pathname === "/visits")}>{lang === "te" ? "సందర్శనలు" : "Visits"}</Link>}
             <Link href="/compare" className={navLinkClass(pathname === "/compare")}>
               {lang === "te" ? "పోలిక" : "Compare"}{comparisonIds.length > 0 ? ` (${comparisonIds.length})` : ""}

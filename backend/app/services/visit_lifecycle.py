@@ -1,6 +1,7 @@
 """Closing a listing or time slot cancels future appointments in the same transaction."""
 from sqlalchemy import select, update
 from app.models.property_visit import PropertyVisitBooking, PropertyVisitSlot
+from app.services.notification_service import notify
 
 
 async def close_future_visits(db, now, *, property_id=None, slot_id=None):
@@ -12,6 +13,11 @@ async def close_future_visits(db, now, *, property_id=None, slot_id=None):
     else:
         raise ValueError("A property or slot is required.")
     ids = select(PropertyVisitSlot.id).where(*filters)
+    affected = (await db.execute(select(PropertyVisitBooking.id, PropertyVisitBooking.tenant_id).where(
+        PropertyVisitBooking.slot_id.in_(ids), PropertyVisitBooking.status.in_(("pending", "confirmed"))
+    ))).all()
+    for bid, tenant_id in affected:
+        await notify(db, [tenant_id], f"visit:{bid}:cancelled", "visit_cancelled", "/visits")
     await db.execute(update(PropertyVisitBooking).where(
         PropertyVisitBooking.slot_id.in_(ids),
         PropertyVisitBooking.status.in_(("pending", "confirmed")),

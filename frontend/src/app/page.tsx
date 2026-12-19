@@ -31,6 +31,7 @@ export default async function HomePage({
         </Suspense>
       </div>
 
+      <div className="mt-3 flex flex-wrap gap-2"><Link href="/discover" className="inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white"><LocalText en="Smart search & map" te="స్మార్ట్ శోధన మరియు మ్యాప్"/></Link><Link href="/notifications" className="inline-flex min-h-11 items-center rounded-xl border bg-white px-4 text-sm font-semibold text-emerald-800"><LocalText en="Get new rental alerts" te="కొత్త అద్దె అలర్ట్లు పొందండి"/></Link></div>
       {invalidFilters && <div role="alert" className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900"><LocalText en="Invalid search filters. Reset and try again." te="శోధన ఎంపికలు చెల్లవు. రీసెట్ చేసి మళ్లీ ప్రయత్నించండి."/></div>}
       {apiOffline && (
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">

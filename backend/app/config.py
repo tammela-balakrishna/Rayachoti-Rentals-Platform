@@ -73,6 +73,15 @@ class Settings(BaseSettings):
                 raise ValueError("Mock payments and debug logging are prohibited in production")
         return self
 
+    # Optional provider integrations. Disabled by default; credentials remain server-only.
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEOAPIFY_API_KEY: str = ""
+    FCM_ENABLED: bool = False
+    FIREBASE_SERVICE_ACCOUNT_JSON: str = ""
+    GOOGLE_APPLICATION_CREDENTIALS: str = ""
+    FCM_SITE_URL: str = "https://rcthomerentals.balatech.tech"
+
     # Razorpay Payments
     RAZORPAY_KEY_ID: str | None = None
     RAZORPAY_KEY_SECRET: str | None = None

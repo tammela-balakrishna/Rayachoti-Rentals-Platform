@@ -1,4 +1,5 @@
 "use client";
+import { RentalLocationPicker, type Point } from "./LocalRentalMap";
 
 import { useAppContext } from "./LanguageProvider";
 
@@ -70,6 +71,8 @@ export function EditPropertyModal({
   );
   const [landmark, setLandmark] = useState(property.landmark || "");
   const [fullAddress, setFullAddress] = useState(property.full_address || "");
+  const [mapPoint,setMapPoint]=useState<Point|null>(property.latitude!=null&&property.longitude!=null?{lat:property.latitude,lon:property.longitude}:null);
+  const [mapChanged,setMapChanged]=useState(false);
   const [description, setDescription] = useState(property.description || "");
   const [amenities, setAmenities] = useState<Record<string, boolean>>({
     ...(property.amenities || {}),
@@ -175,6 +178,7 @@ export function EditPropertyModal({
             furnishing,
             landmark: landmark.trim() || null,
             full_address: fullAddress.trim(),
+            ...(mapChanged?{latitude:mapPoint?.lat??null,longitude:mapPoint?.lon??null}:{}),
             description: description.trim() || null,
             amenities,
             images,
@@ -375,6 +379,7 @@ export function EditPropertyModal({
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
                 />
               </div>
+              <RentalLocationPicker point={mapPoint} onChange={p=>{setMapChanged(true);setMapPoint(p);}}/>
             </div>
 
             <div>

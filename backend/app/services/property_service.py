@@ -13,6 +13,7 @@ from sqlalchemy.orm import selectinload
 
 from app.config import settings
 from app.services.visit_lifecycle import close_future_visits
+from app.services.notification_service import notify_listing
 from app.constants import RAYACHOTI_NEIGHBORHOODS
 from app.models.inquiry import PropertyInquiry
 from app.models.property import (
@@ -143,6 +144,8 @@ async def create_property(
         availability_expires_at=now + timedelta(days=AVAILABILITY_DAYS),
     )
     db.add(prop)
+    await db.flush()
+    await notify_listing(db, prop)
     await db.commit()
 
     stmt = (
@@ -391,6 +394,7 @@ async def confirm_availability(property_id, actor, db, renew_free=False, availab
     prop.availability_confirmed_at = now
     prop.availability_expires_at = now + timedelta(days=AVAILABILITY_DAYS)
     prop.is_active = True
+    await notify_listing(db, prop)
     await db.commit()
     return prop
 

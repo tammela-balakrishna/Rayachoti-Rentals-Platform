@@ -121,3 +121,80 @@ the new tables. Review the migration in a staging database before applying
 it in production. Existing rows default to available; existing publication
 and expiry conditions still apply. Deploy backend after migration and then
 frontend. Production rollout is manual.
+
+### Local discovery phases 5–7: alerts, local maps, and smart search
+
+**Alerts.** Users with tenant or landlord roles have a private notification inbox
+at `/notifications`. A tenant can opt into one alert with an optional locality,
+rental type, and monthly budget; a newly published (or deliberately reopened)
+matching listing produces a deduplicated notice. Landlords receive matching
+tenant rental requests and visit requests; tenants receive owner offers and
+visit decisions. Closing a listing/slot notifies affected tenants. The business
+transaction records notifications without waiting for a provider. In-app
+notifications work without Firebase, email, or scheduled infrastructure.
+
+**Optional browser push.** In the existing Firebase project, enable the FCM
+HTTP v1 API, grant the sending service account the narrow Firebase Cloud
+Messaging API Admin role, and create a Web app plus its public Web Push VAPID
+key. Fill the public `NEXT_PUBLIC_FIREBASE_*` variables in the frontend environment.
+In the backend set `FCM_ENABLED=true` and either
+`FIREBASE_SERVICE_ACCOUNT_JSON` (server-only JSON) or
+`GOOGLE_APPLICATION_CREDENTIALS` (an existing secured credential file for local
+execution). Never commit the private key, put it in a frontend variable, or bake
+it into a container. The Lambda environment has a combined size limit; if
+credentials do not fit, leave push disabled until secure credential storage is
+configured. Set `FCM_SITE_URL` to the actual HTTPS site origin.
+Browser push requires HTTPS (localhost for development), a supporting browser,
+and explicit opt-in. The pinned Firebase Web SDK loads from Google's CDN only
+on opt-in; the SDK and service worker depend on that CDN being reachable.
+Users can revoke browser push or remove all device registrations. On logout the
+client attempts to revoke the current device and subscription. Background
+delivery uses generic text to avoid exposing personal data on a lock screen.
+
+Without an always-on worker, configure an optional EventBridge scheduled rule
+(e.g. every five minutes) targeting the deployed Lambda, with the normal
+`source: aws.events` and `detail-type: Scheduled Event` event. The worker processes
+at most ten queued notices per invocation, skips read or expired notices, checks
+device opt-in, and retries transient failures up to three times. Securely
+configure the Lambda permission for that rule only. Do not expose an HTTP
+dispatch endpoint. Local manual test: `python -m app.services.push_service`
+when explicitly configured (sends actual push notifications, so use a test
+project/account). FCM push is best-effort; delivery may be delayed or duplicated
+after a crash, while the inbox is authoritative. Scheduled AWS usage can
+consume credits and quotas, so do not enable it if cost is a concern. No paid
+service is required for the in-app inbox.
+
+**Local maps.** `/discover` includes a landmark and radius search. Set the
+server-only `GEOAPIFY_API_KEY` for optional authenticated geocoding. Use a separate
+domain-restricted public `NEXT_PUBLIC_GEOAPIFY_MAP_KEY` for map tiles, if desired;
+the fallback coordinate grid and text search work without it. Landlords can
+choose an approximate area on create/edit; existing properties without
+coordinates remain in regular search until an owner adds a map location. Map
+results are restricted to the Rayachoti service rectangle and use rounded
+one-kilometre cells, not exact addresses, exact GPS points, or travel distances.
+Straight-line approximate radius search is independent of the provider.
+Attribution is included. Do not interpret an approximate pin as a verified
+address. Public landmarks are sent to Geoapify only when the user chooses
+lookup, not the user's device location.
+
+**Smart and voice search.** Set a server-only `GEMINI_API_KEY` and supported
+`GEMINI_MODEL` (default `gemini-2.5-flash`). The authenticated endpoint sends
+only the typed search phrase and curated filter allowlist; avoid entering
+personal information in search. Gemini produces constrained JSON filters,
+which FastAPI validates. The user reviews interpreted filters before opening
+the existing PostgreSQL-backed search. Provider errors, invalid output,
+missing keys and rate limits fall back to deterministic English/Telugu
+keyword and budget interpretation; guests use standard search. Voice
+recognition uses the browser's optional Web Speech API (English India or
+Telugu); availability, speech processing and language quality depend on the
+browser. Microphone activation requires explicit user action and the transcript
+can be edited before sending. No voice recording or transcription is stored
+by the application. Provider requests are bounded per account and globally.
+
+Migration `20261219_0011_notifications.py` adds three private tables with
+restrictive foreign keys and RLS. Apply in staging first; do not deploy the
+backend before the database migration. Deploy the frontend afterward. Test with
+isolated accounts and separate test provider credentials before enabling push.
+The default configuration has paid/external provider integrations disabled
+until credentials are explicitly set; no production migration or deployment
+is performed by this feature branch.

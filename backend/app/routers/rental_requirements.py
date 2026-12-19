@@ -17,6 +17,7 @@ from app.models.user import User, UserRole
 from app.routers.legal import require_current_consent
 from app.services.property_service import aware, locality_aliases, public_conditions
 from app.utils.deps import require_roles
+from app.services.notification_service import notify
 
 router = APIRouter(prefix="/rental-requirements", tags=["rental requirements"])
 tenant_role = require_roles(UserRole.TENANT)
@@ -101,6 +102,9 @@ def open_conditions(now):
 def match_conditions(req, now):
     filters = [*public_conditions(now), Property.bhk_type == BHKType(req.bhk_type),
                Property.rent_amount <= req.max_rent]
+    if req.move_in_date:
+        from sqlalchemy import or_
+        filters.append(or_(Property.available_from.is_(None), Property.available_from <= req.move_in_date))
     if req.neighborhood_slug:
         filters.append(func.lower(func.trim(Property.neighborhood)).in_(locality_aliases(req.neighborhood_slug)))
     return filters
@@ -148,6 +152,11 @@ async def create_request(payload: RequirementCreate, user: User = Depends(tenant
                       neighborhood_slug=payload.neighborhood_slug, max_rent=payload.max_rent,
                       move_in_date=payload.move_in_date, expires_at=now + timedelta(days=30))
     db.add(req)
+    await db.flush()
+    owners = (await db.scalars(select(Property.owner_id).join(User, User.id == Property.owner_id).where(
+        User.role == UserRole.LANDLORD, *match_conditions(req, now)
+    ).distinct())).all()
+    await notify(db, owners, f"requirement:{req.id}", "rental_request", "/requirements")
     await db.commit()
     return view(req, now)
 
@@ -198,6 +207,7 @@ async def send_offer(rid: uuid.UUID, payload: OfferCreate, user: User = Depends(
     exists = (await db.execute(select(Offer.id).where(Offer.requirement_id == rid, Offer.property_id == prop.id))).scalar_one_or_none()
     if exists is None:
         db.add(Offer(requirement_id=rid, property_id=prop.id))
+        await notify(db, [req.tenant_id], f"offer:{rid}:{prop.id}", "rental_offer", "/requirements")
     await db.commit()
     return listing_view(prop, True)
 

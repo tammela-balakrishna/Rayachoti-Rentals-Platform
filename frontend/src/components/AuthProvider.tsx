@@ -10,6 +10,7 @@ import {
 } from "react";
 import { createClient, authConfigured } from "@/lib/supabase/client";
 import { clearLegacy, isEmailCodeSession } from "@/lib/auth";
+import { clearPushForLogout } from "@/lib/push";
 import { getApiBaseUrl } from "@/lib/api";
 import type { UserPublic } from "@/lib/types";
 interface AuthContextValue {
@@ -85,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, []);
   const logout = useCallback(async () => {
+    await clearPushForLogout();
     if (authConfigured) {
       const { error } = await createClient().auth.signOut({ scope: "local" });
       if (error) throw error;
