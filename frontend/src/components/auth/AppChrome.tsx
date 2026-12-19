@@ -1,6 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { Header } from "@/components/Header";
+import { FloatingRentalChat } from "@/components/FloatingRentalChat";
 import { Footer } from "@/components/Footer";
 import LegalActions from "@/components/LegalActions";
 import type { ReactNode } from "react";
@@ -26,6 +27,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
         {children}
       </main>
       <Footer />
+      <FloatingRentalChat />
     </>
   );
 }

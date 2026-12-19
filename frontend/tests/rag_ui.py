@@ -67,6 +67,119 @@ def flow(page,width):
     width_check(page)
 
 
+def window_check(page, panel):
+    # Resizing emits visualViewport events asynchronously; wait for React to fit the panel.
+    page.wait_for_function("""() => {
+        const e=document.getElementById('floating-rental-chat');
+        if(!e || e.hidden) return false;
+        const r=e.getBoundingClientRect();
+        return r.x>=-1 && r.y>=-1 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1;
+    }""")
+    bounds=panel.bounding_box()
+    viewport=page.viewport_size
+    assert bounds and bounds["x"]>=0 and bounds["y"]>=0
+    assert bounds["x"]+bounds["width"]<=viewport["width"]+1
+    assert bounds["y"]+bounds["height"]<=viewport["height"]+1
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert panel.evaluate("(e)=>e.scrollWidth<=e.clientWidth+2"),"chat horizontal overflow"
+
+
+def floating_flow(page,width):
+    page.goto(BASE)
+    launcher=page.get_by_role("button",name="Open rental chat")
+    panel=page.get_by_role("complementary",name="Rayachoti rental chat")
+    expect(launcher).to_be_visible()
+    expect(panel).to_be_hidden()
+    launcher.click()
+    expect(panel.get_by_role("link",name="Sign in")).to_have_attribute("href","/login?next=%2Fassistant")
+    expect(panel.get_by_label("Ask about rentals")).to_have_count(0)
+    window_check(page,panel)
+    panel.get_by_role("button",name="Minimize chat").click()
+    expect(launcher).to_be_focused()
+    login(page,"/discover","tenant")
+    launcher.click()
+    expect(panel.get_by_role("heading",name="Rental assistant")).to_be_visible()
+    window_check(page,panel)
+    basic=panel.bounding_box()
+    panel.get_by_role("button",name="Expand chat").click()
+    expect(panel.get_by_role("button",name="Restore chat size")).to_be_visible()
+    assert panel.bounding_box()["height"]>basic["height"]
+    window_check(page,panel)
+    if width==390:page.screenshot(path=str(SCREEN/"floating-assistant-expanded-390.png"))
+    panel.get_by_role("button",name="Restore chat size").click()
+    assert abs(panel.bounding_box()["height"]-basic["height"])<2
+    grip=panel.get_by_role("button",name="Resize chat with arrow keys")
+    grip.focus()
+    grip.press("ArrowUp")
+    assert panel.bounding_box()["height"]>basic["height"]
+    before=panel.bounding_box()
+    if width>=768:
+        handle=grip.bounding_box()
+        x,y=handle["x"]+handle["width"]/2,handle["y"]+handle["height"]/2
+        page.mouse.move(x,y);page.mouse.down();page.mouse.move(x-75,y-35,steps=5);page.mouse.up()
+        assert panel.bounding_box()["width"]>before["width"]
+        assert panel.bounding_box()["height"]>before["height"]
+    else:
+        # Exercise real Chromium touch events on the same pointer-resize handle.
+        handle=grip.bounding_box()
+        x,y=handle["x"]+handle["width"]/2,handle["y"]+handle["height"]/2
+        session=page.context.new_cdp_session(page)
+        session.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y}]})
+        session.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":x,"y":y-30}]})
+        session.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+        session.detach()
+        assert panel.bounding_box()["height"]>before["height"]
+    window_check(page,panel)
+    panel.get_by_role("button",name="2BHK in Masapeta under ₹8,000").click()
+    panel.get_by_role("button",name="Send",exact=True).click()
+    expect(panel.get_by_role("heading",name="Mock 2BHK in Masapeta")).to_be_visible()
+    if width in (390,1440):page.screenshot(path=str(SCREEN/f"floating-assistant-{width}.png"))
+    panel.get_by_label("Ask about rentals").fill("under 4000")
+    panel.get_by_role("button",name="Minimize chat").click()
+    expect(panel).to_be_hidden()
+    expect(launcher).to_be_focused()
+    # Client navigation must preserve the draft and existing conversation.
+    if width<1280:page.get_by_role("button",name="Open menu").click()
+    page.get_by_role("navigation",name="Main navigation").get_by_role("link",name="Compare",exact=True).click()
+    page.wait_for_url(BASE+"/compare")
+    launcher.click()
+    expect(panel.get_by_label("Ask about rentals")).to_have_value("under 4000")
+    expect(panel.get_by_role("heading",name="Mock 2BHK in Masapeta")).to_be_visible()
+    panel.get_by_role("button",name="Send",exact=True).click()
+    expect(panel.get_by_text("No matching rentals.",exact=True)).to_be_visible()
+    assert requests[-1]["previous_filters"]["bhk_type"]=="2BHK"
+    # Test screen/keyboard height changes without losing the input.
+    original=page.viewport_size
+    page.set_viewport_size({"width":width,"height":360})
+    window_check(page,panel)
+    composer=panel.get_by_label("Ask about rentals")
+    expect(composer).to_be_visible()
+    page.wait_for_function("""() => {
+        const field=document.querySelector('#floating-rental-chat textarea');
+        if (!field) return false;
+        const r=field.getBoundingClientRect();
+        return r.y>=0 && r.bottom<=innerHeight;
+    }""")
+    page.set_viewport_size(original)
+    panel.get_by_role("button",name="Minimize chat").press("Escape")
+    expect(panel).to_be_hidden()
+    expect(launcher).to_be_focused()
+    if width<1280:page.get_by_role("button",name="Open menu").click()
+    page.get_by_role("button",name="తెలుగు",exact=True).click()
+    if width<1280:page.get_by_role("button",name="Close menu").click()
+    page.get_by_role("button",name="అద్దె చాట్ తెరవండి").click()
+    expect(panel).to_be_hidden()  # accessible name changed with language
+    telugu=page.get_by_role("complementary",name="రాయచోటి అద్దె చాట్")
+    expect(telugu.get_by_label("అద్దెల గురించి అడగండి")).to_be_visible()
+    window_check(page,telugu)
+    telugu.get_by_role("button",name="చాట్ చిన్నది చేయండి").click()
+    if width<1280:page.get_by_role("button",name="Open menu").click()
+    page.get_by_role("navigation",name="Main navigation").get_by_role("link",name="అసిస్టెంట్",exact=True).click()
+    page.wait_for_url(BASE+"/assistant")
+    expect(page.get_by_role("button",name="అద్దె చాట్ తెరవండి")).to_have_count(0)
+    expect(page.get_by_role("heading",name="అద్దె సహాయకుడు",exact=True)).to_have_count(1)
+
+
 if __name__=="__main__":
     for port in (54321,8000):
         srv=ThreadingHTTPServer(("127.0.0.1",port),Mock)
@@ -76,15 +189,17 @@ if __name__=="__main__":
         exe=os.getenv("CHROMIUM_EXECUTABLE")
         browser=p.chromium.launch(**({"executable_path":exe} if exe else {}),headless=True,args=["--no-sandbox"])
         for width,height in [(320,640),(390,844),(768,1024),(1440,900)]:
-            ctx=browser.new_context(viewport={"width":width,"height":height})
-            ctx.route("**/*",lambda route:route.continue_() if route.request.url.startswith(("http://127.0.0.1:","data:")) else route.abort())
-            page=ctx.new_page();page.set_default_timeout(12000)
-            try:
-                flow(page,width);passed+=1;print(f"PASS RAG assistant {width}",flush=True)
-            except Exception as e:
-                failed+=1;print(f"FAIL RAG assistant {width}: {e}",flush=True)
-                page.screenshot(path=str(SCREEN/f"assistant-failed-{width}.png"),full_page=True)
-            finally:ctx.close()
+            for name,test in [("RAG assistant",flow),("Floating chat",floating_flow)]:
+                requests.clear()
+                ctx=browser.new_context(viewport={"width":width,"height":height},has_touch=width<640)
+                ctx.route("**/*",lambda route:route.continue_() if route.request.url.startswith(("http://127.0.0.1:","data:")) else route.abort())
+                page=ctx.new_page();page.set_default_timeout(12000)
+                try:
+                    test(page,width);passed+=1;print(f"PASS {name} {width}",flush=True)
+                except Exception as e:
+                    failed+=1;print(f"FAIL {name} {width}: {e}",flush=True)
+                    page.screenshot(path=str(SCREEN/f"{name.replace(' ','-')}-failed-{width}.png"),full_page=True)
+                finally:ctx.close()
         browser.close()
     print(f"RAG UI RESULTS {passed} passed {failed} failed",flush=True)
     raise SystemExit(bool(failed))

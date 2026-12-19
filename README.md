@@ -201,12 +201,17 @@ is performed by this feature branch.
 
 ### Rental RAG assistant
 
-The authenticated `/assistant` page (Ask AI) lets tenants and landlords ask in
+The floating bottom-right Ask AI chat and authenticated `/assistant` page let tenants and landlords ask in
 English or Telugu about actual listed rentals or how to use the platform. Optional
 browser voice input uses the selected site language; the transcript can be edited
 before sending. The application does not save chat messages or audio. The active
-chat is in page memory only, clears on account change or New chat, and optionally
-carries forward validated search filters for refinements.
+chat is in browser memory only, clears on account change or New chat, and optionally
+carries forward validated search filters for refinements. The floating chat preserves
+its draft and messages when minimized or navigating between ordinary pages. Drag its
+top-left handle (or use arrow keys) to resize, or use Expand / Restore. It fits the
+visual viewport on mobile and is not shown on authentication or admin screens or
+the dedicated assistant page. Reloading or switching to those screens clears the
+conversation; no chat content or size is persisted.
 
 Retrieval uses the existing PostgreSQL property search (active owner, available,
 not expired, matching structured filters) and curated bilingual help documents
