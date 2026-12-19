@@ -54,3 +54,26 @@ An optional SAM template is provided at `infra/template.yaml` for new infrastruc
 Set Vercel `NEXT_PUBLIC_API_URL` and `INTERNAL_API_URL` to the deployed API base, `NEXT_PUBLIC_SITE_URL` to the canonical frontend origin, and the documented public Supabase variables. Set `NEXT_PUBLIC_EMAIL_OTP_LENGTH` to the configured Supabase OTP length. Configure backend CORS for exact approved frontend origins, then rebuild Vercel. Verify authenticated role-specific flows using isolated test accounts. Avoid real payment transactions during automated checks.
 
 GitHub Actions runs isolated backend and frontend tests. Keep automatic production deployment disabled unless approved; review the GitHub Actions settings and enable AWS deployment only with a scoped role and explicit approval. ECR image storage, Lambda, logging and API traffic can incur charges.
+
+### Authentication connectivity smoke test
+
+The database CA and public HTTPS trust stores are separate. Supabase Auth uses
+an explicit verified public CA bundle (Certifi); a database-only
+`SSL_CERT_FILE` must not replace that bundle. Never disable certificate
+verification.
+
+After updating the Lambda image, verify the database and the authentication
+connection from PowerShell using the existing function URL:
+
+```powershell
+curl.exe -i "$backendUrl/health"
+curl.exe -i "$backendUrl/api/v1/auth/me" -H "Authorization: Bearer diagnostic-invalid-token"
+```
+
+The first response should be HTTP 200; the second should be HTTP 401
+(invalid token). A 503 on the second request indicates a Supabase Auth
+connectivity or upstream problem, even when the database is healthy.
+Check CloudWatch for `Supabase Auth connection failed` (exception type and TLS
+certificate error flag) or `Supabase Auth upstream HTTP status`. Logs do not
+include headers or token values. Then verify a real sign-in with an isolated
+test account; the invalid-token probe alone does not verify valid sessions.

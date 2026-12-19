@@ -1,11 +1,36 @@
 """Validate Supabase identities using the project's Auth server."""
+import logging
+import ssl
 import uuid
+from functools import lru_cache
 from urllib.parse import urlsplit
 
+import certifi
 import httpx
 from fastapi import HTTPException
 
 from app.config import settings
+
+
+logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=1)
+def _auth_tls_context() -> ssl.SSLContext:
+    """Trust public HTTPS CAs independently of the PostgreSQL SSL_CERT_FILE."""
+    return ssl.create_default_context(cafile=certifi.where())
+
+
+def _tls_failure(exc: BaseException) -> bool:
+    # HTTPX wraps socket/TLS errors in httpcore and HTTPX exceptions.
+    cause: BaseException | None = exc
+    seen: set[int] = set()
+    while cause is not None and id(cause) not in seen:
+        seen.add(id(cause))
+        if isinstance(cause, ssl.SSLCertVerificationError):
+            return True
+        cause = cause.__cause__ or cause.__context__
+    return False
 
 
 def unauthorized():
@@ -21,17 +46,25 @@ async def verify_supabase_user(token: str) -> tuple[uuid.UUID, str]:
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
         raise HTTPException(503, "Authentication service is not configured correctly.")
     try:
-        async with httpx.AsyncClient(timeout=5.0, follow_redirects=False) as client:
+        async with httpx.AsyncClient(
+            timeout=5.0, follow_redirects=False, verify=_auth_tls_context()
+        ) as client:
             response = await client.get(
                 base + "/auth/v1/user",
                 headers={"apikey": settings.SUPABASE_PUBLISHABLE_KEY,
                          "Authorization": "Bearer " + token},
             )
-    except httpx.RequestError as exc:
+    except (httpx.RequestError, OSError) as exc:
+        # Do not log tokens, API keys, request headers, user records, or upstream bodies.
+        logger.warning(
+            "Supabase Auth connection failed: error_type=%s tls_certificate_error=%s",
+            type(exc).__name__, _tls_failure(exc),
+        )
         raise HTTPException(503, "Authentication service temporarily unavailable.") from exc
     if response.status_code in (400, 401, 403, 404):
         raise unauthorized()
     if response.status_code != 200:
+        logger.warning("Supabase Auth upstream HTTP status=%s", response.status_code)
         raise HTTPException(503, "Authentication service temporarily unavailable.")
     try:
         user = response.json()
