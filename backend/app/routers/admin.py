@@ -227,7 +227,11 @@ async def update_user_by_admin(
             detail="You cannot remove your own admin role.",
         )
 
-    updates = payload.model_dump(exclude_unset=True)
+    updates = payload.model_dump(exclude_unset=True, exclude_none=True)
+    if user.id == current_user.id and updates.get("is_active") is False:
+        raise HTTPException(400, "You cannot suspend your own admin account.")
+    if "email" in payload.model_fields_set and payload.email is None:
+        updates["email"] = None
     if user.phone is None:
         if updates.get("role", user.role) != UserRole.ADMIN:
             raise HTTPException(422, "A mobile number is required before changing this account to a non-admin role.")
@@ -295,7 +299,7 @@ async def update_user_by_admin(
 @router.delete(
     "/users/{user_id}",
     status_code=status.HTTP_200_OK,
-    summary="Delete a user account (Admin only)",
+    summary="Suspend a user account without deleting records (Admin only)",
 )
 async def delete_user_by_admin(
     user_id: uuid.UUID,
@@ -312,9 +316,9 @@ async def delete_user_by_admin(
     if user is None:
         raise HTTPException(status_code=404, detail="User not found.")
 
-    await db.delete(user)
+    user.is_active = False
     await db.commit()
-    return {"status": "deleted", "user_id": str(user_id)}
+    return {"status": "suspended", "user_id": str(user_id)}
 
 
 @router.get(
@@ -341,8 +345,7 @@ async def list_verifications(
         stmt = stmt.where(FieldVerification.status == status_filter)
     if current_user.role == UserRole.FIELD_AGENT:
         stmt = stmt.where(
-            (FieldVerification.assigned_agent_id == current_user.id)
-            | (FieldVerification.assigned_agent_id.is_(None))
+            FieldVerification.assigned_agent_id == current_user.id
         )
 
     rows = (await db.execute(stmt)).scalars().all()
@@ -374,6 +377,14 @@ async def update_verification(
     if verification is None:
         raise HTTPException(status_code=404, detail="Field verification task not found.")
 
+    if current_user.role == UserRole.FIELD_AGENT:
+        if verification.assigned_agent_id != current_user.id:
+            raise HTTPException(403, "Only the assigned field agent may update this task.")
+        if payload.assigned_agent_id is not None:
+            raise HTTPException(403, "Only admins can assign verification tasks.")
+        if payload.status != FieldVerificationStatus.VISITED or verification.status not in (FieldVerificationStatus.ASSIGNED, FieldVerificationStatus.VISITED):
+            raise HTTPException(403, "Field agents may record visits; admins approve or reject verification.")
+
     verification.status = payload.status
     if payload.assigned_agent_id is not None:
         agent = (
@@ -381,6 +392,7 @@ async def update_verification(
                 select(User).where(
                     User.id == payload.assigned_agent_id,
                     User.role.in_([UserRole.FIELD_AGENT, UserRole.ADMIN]),
+                    User.is_active.is_(True),
                 )
             )
         ).scalar_one_or_none()

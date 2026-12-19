@@ -43,7 +43,8 @@ declare global {
 }
 
 export default function LandlordDashboardPage() {
-  const { user } = useAppContext();
+  const { user, lang } = useAppContext();
+  const tr = (en:string,te:string) => lang==="te"?te:en;
   const [listings, setListings] = useState<OwnerPropertyStats[]>([]);
   const [plans, setPlans] = useState<OwnerPlan[]>([]);
   const [loading, setLoading] = useState(false);
@@ -96,6 +97,7 @@ export default function LandlordDashboardPage() {
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
+    if (uploadedImages.length + files.length > 5) {setError(tr("Free plan allows 5 photos.","ఉచిత ప్లాన్‌లో 5 ఫోటోలు మాత్రమే.")); e.target.value=""; return;}
     setUploadingMedia(true);
     setError(null);
     try {
@@ -104,7 +106,7 @@ export default function LandlordDashboardPage() {
         const publicUrl = await uploadMediaFile(file, "image");
         urls.push(publicUrl);
       }
-      setUploadedImages((prev) => [...prev, ...urls].slice(0, 20));
+      setUploadedImages((prev) => [...prev, ...urls]);
       setFeedback(`${urls.length} photo(s) uploaded.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Photo upload failed.");
@@ -182,6 +184,14 @@ export default function LandlordDashboardPage() {
     }
   };
 
+  const confirmAvailable = async (item: OwnerPropertyStats, renewFree = false) => {
+    setError(null);
+    try {
+      await clientApiFetch(`/api/v1/properties/${item.id}/confirm-availability?renew_free=${renewFree}`,{method:"POST"});
+      setFeedback(tr("Availability confirmed.", "అందుబాటు ధృవీకరించబడింది."));
+      await loadListings();
+    } catch(err) {setError(err instanceof Error ? err.message : "Unable to confirm availability.");}
+  };
   const handlePropertySaved = (updated: PropertyDetail) => {
     setListings((prev) =>
       prev.map((row) =>
@@ -282,7 +292,7 @@ export default function LandlordDashboardPage() {
       <div className="mx-auto max-w-lg rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-card">
         <Building2 className="mx-auto h-10 w-10 text-brand-700" />
         <h1 className="mt-3 text-xl font-extrabold text-slate-900">
-          Owner Dashboard
+          {tr("Owner Dashboard","యజమాని డాష్‌బోర్డ్")}
         </h1>
         <p className="mt-2 text-sm text-slate-600">
           Sign in with a Property Owner account to publish or edit Rayachoti
@@ -293,13 +303,13 @@ export default function LandlordDashboardPage() {
             href="/login"
             className="rounded-xl bg-brand-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-600"
           >
-            Sign In
+            {tr("Sign In","లాగిన్")}
           </Link>
           <Link
             href="/signup"
             className="rounded-full border border-slate-200 px-6 py-2.5 text-sm font-bold text-slate-700 hover:bg-stone-50"
           >
-            Register as Owner
+            {tr("Register as Owner","యజమానిగా నమోదు")}
           </Link>
         </div>
       </div>
@@ -310,7 +320,7 @@ export default function LandlordDashboardPage() {
     return (
       <div className="mx-auto max-w-lg rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-card">
         <h1 className="text-xl font-extrabold text-slate-900">
-          Tenant View Active
+          {tr("Tenant View Active","అద్దెదారు వీక్షణ")}
         </h1>
         <p className="mt-2 text-sm text-slate-600">
           Property management and owner tools are only shown to Property Owner
@@ -320,7 +330,7 @@ export default function LandlordDashboardPage() {
           href="/"
           className="mt-6 inline-flex items-center justify-center rounded-xl bg-brand-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-600"
         >
-          Browse Rayachoti Homes
+          {tr("Browse Rayachoti Homes","రాయచోటి ఇళ్లు చూడండి")}
         </Link>
       </div>
     );
@@ -339,7 +349,7 @@ export default function LandlordDashboardPage() {
             : "Bala Tech Owner Console"}
         </p>
         <h1 className="mt-1 break-words text-2xl font-extrabold tracking-tight sm:text-4xl">
-          Welcome, {user.name}
+          {tr("Welcome","స్వాగతం")}, {user.name}
         </h1>
         <p className="mt-1 text-sm text-brand-100">
           Publish properties, edit details and photos, monitor tenant leads, and
@@ -348,21 +358,21 @@ export default function LandlordDashboardPage() {
 
         <div className="mt-5 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
-            <p className="text-xs text-brand-100">Managed Listings</p>
+            <p className="text-xs text-brand-100">{tr("Managed Listings","నిర్వహించే లిస్టింగ్స్")}</p>
             <p className="mt-1 text-2xl font-extrabold">{listings.length}</p>
           </div>
           <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
-            <p className="text-xs text-brand-100">Total Property Views</p>
+            <p className="text-xs text-brand-100">{tr("Total Property Views","ప్రాపర్టీ వీక్షణలు")}</p>
             <p className="mt-1 text-2xl font-extrabold">{totalViews}</p>
           </div>
           <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
-            <p className="text-xs text-brand-100">Tenant Leads</p>
+            <p className="text-xs text-brand-100">{tr("Tenant Leads","అద్దెదారుల విచారణలు")}</p>
             <p className="mt-1 text-2xl font-extrabold text-saffron-400">
               {totalLeads}
             </p>
           </div>
           <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
-            <p className="text-xs text-brand-100">Field Verified</p>
+            <p className="text-xs text-brand-100">{tr("Field Verified","ఫీల్డ్ ధృవీకరణ")}</p>
             <p className="mt-1 text-2xl font-extrabold text-emerald-300">
               {verifiedCount}
             </p>
@@ -382,8 +392,8 @@ export default function LandlordDashboardPage() {
       )}
 
       <nav aria-label="Owner tools" className="grid grid-cols-2 gap-2 lg:hidden">
-        <a href="#my-listings" className="flex min-h-11 items-center justify-center rounded-xl border border-brand-700 bg-white px-2 text-center text-sm font-bold text-brand-700">My listings</a>
-        <a href="#post-property" className="flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-2 text-center text-sm font-bold text-white">Post property</a>
+        <a href="#my-listings" className="flex min-h-11 items-center justify-center rounded-xl border border-brand-700 bg-white px-2 text-center text-sm font-bold text-brand-700">{tr("My listings","నా లిస్టింగ్స్")}</a>
+        <a href="#post-property" className="flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-2 text-center text-sm font-bold text-white">{tr("Post property","ఇల్లు పోస్ట్ చేయండి")}</a>
       </nav>
       <div className="grid min-w-0 gap-5 lg:grid-cols-5 lg:gap-8">
         <form
@@ -393,7 +403,7 @@ export default function LandlordDashboardPage() {
         >
           <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
             <PlusCircle className="h-4 w-4 text-brand-600" />
-            Post a New Property
+            {tr("Post a New Property","కొత్త ఇల్లు పోస్ట్ చేయండి")}
           </h2>
 
           <input
@@ -401,7 +411,7 @@ export default function LandlordDashboardPage() {
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Title (e.g. Spacious 2BHK near S.N. Colony Park)"
+            placeholder={tr("Title (e.g. Spacious 2BHK near S.N. Colony Park)","శీర్షిక (ఉదా: ఎస్.ఎన్ కాలనీలో 2BHK)")}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
           />
 
@@ -412,8 +422,8 @@ export default function LandlordDashboardPage() {
               className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             >
               {RAYACHOTI_NEIGHBORHOODS.map((n) => (
-                <option key={n.slug} value={n.nameEn}>
-                  {n.nameEn}
+                <option key={n.slug} value={lang === "te" ? n.nameTe : n.nameEn}>
+                  {lang === "te" ? n.nameTe : n.nameEn}
                 </option>
               ))}
             </select>
@@ -437,7 +447,7 @@ export default function LandlordDashboardPage() {
               min={500}
               value={rentAmount}
               onChange={(e) => setRentAmount(e.target.value)}
-              placeholder="Monthly Rent (₹)"
+              placeholder={tr("Monthly Rent (₹)","నెల అద్దె (₹)")}
               className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             />
             <input
@@ -502,7 +512,7 @@ export default function LandlordDashboardPage() {
           />
 
           <div className="space-y-1.5 rounded-2xl bg-canvas p-3.5">
-            <p className="text-xs font-bold text-slate-700">Amenities</p>
+            <p className="text-xs font-bold text-slate-700">{tr("Amenities","సౌకర్యాలు")}</p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {AMENITY_KEYS.map((item) => (
                 <label
@@ -519,7 +529,7 @@ export default function LandlordDashboardPage() {
                       }))
                     }
                   />
-                  {item.labelEn}
+                  {lang === "te" ? item.labelTe : item.labelEn}
                 </label>
               ))}
             </div>
@@ -576,7 +586,7 @@ export default function LandlordDashboardPage() {
 
         <div id="my-listings" className="min-w-0 scroll-mt-24 space-y-4 lg:col-span-3">
           <h2 className="text-lg font-extrabold text-slate-900">
-            Your Listings ({listings.length})
+            {tr("Your Listings","మీ లిస్టింగ్స్")} ({listings.length})
           </h2>
 
           {loading ? (
@@ -587,7 +597,10 @@ export default function LandlordDashboardPage() {
               first listing.
             </div>
           ) : (
-            listings.map((item) => (
+            listings.map((item) => {
+              const planExpired = Boolean(item.plan_expires_at && Date.parse(item.plan_expires_at) <= Date.now());
+              const stale = Boolean(item.availability_expires_at && Date.parse(item.availability_expires_at) <= Date.now());
+              return (
               <div
                 key={item.id}
                 className={`min-w-0 rounded-3xl border bg-white p-4 sm:p-5 shadow-card transition ${
@@ -626,16 +639,17 @@ export default function LandlordDashboardPage() {
                                 : "bg-stone-100 text-slate-700"
                           }`}
                         >
-                          {item.plan_tier} Plan
+                          {item.plan_tier} {planExpired ? tr("expired","గడువు ముగిసింది") : tr("Plan","ప్లాన్")}
                         </span>
                         {item.is_verified && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
                             <BadgeCheck className="h-3.5 w-3.5" /> Verified
                           </span>
                         )}
+                        {stale && <span className="rounded-full bg-amber-100 px-2 text-xs">{tr("Availability expired","అందుబాటు గడువు ముగిసింది")}</span>}
                         {!item.is_active && (
                           <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                            Paused
+                            {tr("Paused","ఆపబడింది")}
                           </span>
                         )}
                       </div>
@@ -672,7 +686,7 @@ export default function LandlordDashboardPage() {
                     className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-stone-300 bg-canvas px-4 py-2 text-xs font-bold text-slate-800 transition hover:border-brand-600 hover:bg-brand-50 hover:text-brand-700"
                   >
                     <Pencil className="h-3.5 w-3.5" />
-                    Edit Details &amp; Images
+                    {tr("Edit Details & Images","వివరాలు మరియు ఫోటోలు మార్చండి")}
                   </button>
 
                   <button
@@ -682,16 +696,17 @@ export default function LandlordDashboardPage() {
                   >
                     {item.is_active ? (
                       <>
-                        <EyeOff className="h-3.5 w-3.5" /> Pause
+                        <EyeOff className="h-3.5 w-3.5" /> {tr("Pause","తాత్కాలికంగా ఆపండి")}
                       </>
                     ) : (
                       <>
-                        <Eye className="h-3.5 w-3.5" /> Reactivate
+                        <Eye className="h-3.5 w-3.5" /> {tr("Reactivate","పునరుద్ధరించండి")}
                       </>
                     )}
                   </button>
 
-                  {item.plan_tier === "Free" && (
+                  <button type="button" className="rounded-xl border px-3 py-2 text-xs font-bold" onClick={() => confirmAvailable(item, planExpired && item.plan_tier !== "Free")}>{planExpired ? tr("Renew as Free","ఉచితంగా పునరుద్ధరించండి") : tr("Confirm available","అందుబాటులో ఉంది")}</button>
+                  {(item.plan_tier === "Free" || planExpired) && (
                     <button
                       type="button"
                       onClick={() => handleUpgradePlan(item.id, "Boost")}
@@ -702,7 +717,7 @@ export default function LandlordDashboardPage() {
                     </button>
                   )}
 
-                  {item.plan_tier !== "Assisted" && (
+                  {(item.plan_tier !== "Assisted" || planExpired) && (
                     <button
                       type="button"
                       onClick={() => handleUpgradePlan(item.id, "Assisted")}
@@ -714,7 +729,7 @@ export default function LandlordDashboardPage() {
                   )}
                 </div>
               </div>
-            ))
+            );})
           )}
         </div>
       </div>

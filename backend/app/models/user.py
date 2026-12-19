@@ -61,6 +61,7 @@ class User(CreatedAtMixin, Base):
         server_default=text("false"),
         nullable=False,
     )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
     preferred_lang: Mapped[str] = mapped_column(
         String(5),
         default="en",

@@ -206,7 +206,7 @@ export default function AdminDashboardPage() {
   const handleDeleteUser = async (target: AdminUserStats) => {
     if (
       !window.confirm(
-        `Delete ${target.name} (${target.phone || target.email || "no mobile"})? This will also remove any properties or inquiries linked to this account.`
+        `${target.is_active === false ? "Restore" : "Suspend"} ${target.name}? Existing listings, payments and history will be preserved.`
       )
     ) {
       return;
@@ -215,9 +215,10 @@ export default function AdminDashboardPage() {
     setFeedback(null);
     try {
       await clientApiFetch(`/api/v1/admin/users/${target.id}`, {
-        method: "DELETE",
+        method: "PATCH",
+        body: JSON.stringify({is_active: target.is_active === false}),
       });
-      setFeedback(`Deleted user ${target.name}.`);
+      setFeedback(`${target.is_active === false ? "Restored" : "Suspended"} user ${target.name}.`);
       await loadAdminData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete user.");
@@ -581,7 +582,7 @@ export default function AdminDashboardPage() {
                             onClick={() => handleDeleteUser(u)}
                             className="inline-flex min-h-10 items-center gap-1 rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
                           >
-                            <Trash2 className="h-3 w-3" /> Delete
+                            <Trash2 className="h-3 w-3" /> {u.is_active === false ? "Restore" : "Suspend"}
                           </button>
                         )}
                       </div>

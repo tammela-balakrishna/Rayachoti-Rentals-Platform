@@ -13,6 +13,7 @@ export interface UserPublic {
   is_phone_verified: boolean;
   preferred_lang: string;
   created_at: string;
+  is_active?: boolean;
 }
 
 export interface TokenResponse {
@@ -48,13 +49,19 @@ export interface PropertySummary {
   plan_tier: PlanTier;
   is_active: boolean;
   plan_expires_at: string | null;
+  availability_confirmed_at?: string | null;
+  availability_expires_at?: string | null;
   view_count: number;
   created_at: string;
   owner: PropertyOwnerSummary;
 }
 
-export interface PropertyDetail extends PropertySummary {
+export interface PublicPropertyDetail extends PropertySummary {
   description: string | null;
+  updated_at: string;
+}
+
+export interface PropertyDetail extends PublicPropertyDetail {
   full_address: string;
   latitude: number | null;
   longitude: number | null;
@@ -68,6 +75,7 @@ export interface OwnerPropertyStats extends PropertyDetail {
 export interface PropertyListResponse {
   items: PropertySummary[];
   total: number;
+  verified_total?: number;
   page: number;
   page_size: number;
   total_pages: number;

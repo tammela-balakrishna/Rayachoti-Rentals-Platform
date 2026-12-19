@@ -90,7 +90,7 @@ export function SearchFilters({
               : "bg-stone-100 text-slate-600 hover:bg-stone-200"
           }`}
         >
-          All Types
+          {lang === "te" ? "అన్ని రకాలు" : "All Types"}
         </button>
         {BHK_OPTIONS.map((bhk) => (
           <button
@@ -170,7 +170,7 @@ export function SearchFilters({
             <option value="">{t("allTenants")}</option>
             {TARGET_TENANT_OPTIONS.filter((x) => x !== "Any").map((tenant) => (
               <option key={tenant} value={tenant}>
-                {tenant}
+                {lang === "te" ? ({Family:"కుటుంబం",Bachelors:"బ్యాచిలర్లు",Students:"విద్యార్థులు",Any:"ఎవరైనా"}[tenant]) : tenant}
               </option>
             ))}
           </select>

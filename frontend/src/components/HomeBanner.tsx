@@ -12,7 +12,7 @@ import {
 import { RAYACHOTI_NEIGHBORHOODS } from "@/lib/rayachoti";
 import { useAppContext } from "./LanguageProvider";
 
-export function HomeBanner({ totalListings }: { totalListings: number }) {
+export function HomeBanner({ totalListings, verifiedListings }: { totalListings: number; verifiedListings?: number }) {
   const { lang, t, user } = useAppContext();
   const showOwnerAction =
     !user || user.role === "landlord" || user.role === "admin";
@@ -66,8 +66,9 @@ export function HomeBanner({ totalListings }: { totalListings: number }) {
                   Rayachoti Marketplace
                 </p>
                 <p className="text-lg font-extrabold text-white">
-                  {totalListings} Live Verified &amp; Direct Homes
+                  {totalListings} {lang === "te" ? "అందుబాటులో ఉన్న లిస్టింగ్స్" : "Matching rental listings"}
                 </p>
+                {verifiedListings !== undefined && <p className="text-xs text-brand-100">{verifiedListings} {lang === "te" ? "ఫీల్డ్ ధృవీకరణ పొందినవి" : "field verified"}</p>}
               </div>
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300">
                 <BadgeCheck className="h-5 w-5" />

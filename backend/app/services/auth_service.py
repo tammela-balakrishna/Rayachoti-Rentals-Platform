@@ -46,6 +46,8 @@ _OTP_STORE: dict[str, _OTPRecord] = {}
 
 def build_token_response(user: User) -> TokenResponse:
     """Issue access & refresh token pair for a verified user."""
+    if not user.is_active:
+        raise HTTPException(403, "Account suspended. Contact support.")
     if not settings.ALLOW_LEGACY_AUTH or user.role == UserRole.ADMIN or user.auth_user_id is not None:
         raise HTTPException(403, "Use Supabase sign-in and existing account migration.")
     access_token = create_access_token(user_id=user.id, role=user.role.value)
@@ -166,6 +168,8 @@ async def verify_otp_and_login(
         await db.flush()
         db.add(LegalConsent(user_id=user.id, version=payload.legal_version, language=payload.preferred_lang))
     else:
+        if not user.is_active:
+            raise HTTPException(403, "Account suspended. Contact support.")
         if user.auth_user_id is not None:
             raise HTTPException(403, "Use Supabase sign-in for this linked account.")
         user.is_phone_verified = True

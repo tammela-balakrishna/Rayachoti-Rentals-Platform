@@ -1,3 +1,5 @@
+import { PropertyViewTracker } from "@/components/PropertyViewTracker";
+import { LocalText } from "@/components/LocalText";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -52,8 +54,7 @@ export default async function PropertyDetailPage({
     description: property.description || property.title,
     address: {
       "@type": "PostalAddress",
-      streetAddress: property.full_address,
-      addressLocality: "Rayachoti",
+      addressLocality: property.neighborhood + ", Rayachoti",
       addressRegion: "Andhra Pradesh",
       addressCountry: "IN",
     },
@@ -66,9 +67,10 @@ export default async function PropertyDetailPage({
 
   return (
     <div className="space-y-6">
+      <PropertyViewTracker id={property.id} />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -76,7 +78,7 @@ export default async function PropertyDetailPage({
           href="/"
           className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-stone-50"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to Rayachoti Listings
+          <ArrowLeft className="h-3.5 w-3.5" /> <LocalText en="Back to Rayachoti Listings" te="రాయచోటి లిస్టింగ్స్‌కు తిరిగి వెళ్ళండి" />
         </Link>
         <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
           <Eye className="h-3.5 w-3.5" /> {property.view_count} views
@@ -111,7 +113,7 @@ export default async function PropertyDetailPage({
             {property.video_url && (
               <div className="border-t border-slate-200 p-4">
                 <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Property Walkthrough Video
+                  <LocalText en="Property Walkthrough Video" te="ఇంటి వీడియో"/>
                 </p>
                 <video
                   src={property.video_url}
@@ -129,12 +131,12 @@ export default async function PropertyDetailPage({
               </span>
               {property.is_verified && (
                 <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1 text-xs font-bold text-white">
-                  <BadgeCheck className="h-3.5 w-3.5" /> Bala Tech Verified
+                  <BadgeCheck className="h-3.5 w-3.5" /> <LocalText en="Bala Tech Verified" te="బాలా టెక్ ధృవీకరించింది"/>
                 </span>
               )}
               {!property.is_verified && property.plan_tier !== "Free" && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
-                  <Sparkles className="h-3.5 w-3.5" /> Featured Listing
+                  <Sparkles className="h-3.5 w-3.5" /> <LocalText en="Featured Listing" te="ప్రత్యేక ప్రకటన"/>
                 </span>
               )}
             </div>
@@ -152,7 +154,7 @@ export default async function PropertyDetailPage({
             <div className="mt-5 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
               <div className="min-w-0 rounded-2xl border border-stone-100 bg-canvas p-3 sm:p-4">
                 <p className="flex items-center gap-1 text-[11px] font-semibold uppercase text-slate-500">
-                  <IndianRupee className="h-3 w-3 text-brand-600" /> Rent
+                  <IndianRupee className="h-3 w-3 text-brand-600" /> <LocalText en="Rent" te="అద్దె"/>
                 </p>
                 <p className="mt-1 break-words text-base sm:text-lg font-extrabold text-slate-900">
                   {formatINR(property.rent_amount)}
@@ -160,7 +162,7 @@ export default async function PropertyDetailPage({
               </div>
               <div className="min-w-0 rounded-2xl border border-stone-100 bg-canvas p-3 sm:p-4">
                 <p className="text-[11px] font-semibold uppercase text-slate-500">
-                  Deposit
+                  <LocalText en="Deposit" te="డిపాజిట్"/>
                 </p>
                 <p className="mt-1 break-words text-base sm:text-lg font-extrabold text-slate-900">
                   {formatINR(property.security_deposit)}
@@ -168,7 +170,7 @@ export default async function PropertyDetailPage({
               </div>
               <div className="min-w-0 rounded-2xl border border-stone-100 bg-canvas p-3 sm:p-4">
                 <p className="flex items-center gap-1 text-[11px] font-semibold uppercase text-slate-500">
-                  <Users className="h-3 w-3 text-brand-600" /> Tenant
+                  <Users className="h-3 w-3 text-brand-600" /> <LocalText en="Tenant" te="అద్దెదారు"/>
                 </p>
                 <p className="mt-1 text-sm font-bold text-slate-900">
                   {property.target_tenant}
@@ -176,7 +178,7 @@ export default async function PropertyDetailPage({
               </div>
               <div className="min-w-0 rounded-2xl border border-stone-100 bg-canvas p-3 sm:p-4">
                 <p className="flex items-center gap-1 text-[11px] font-semibold uppercase text-slate-500">
-                  <Layers className="h-3 w-3 text-brand-600" /> Furnishing
+                  <Layers className="h-3 w-3 text-brand-600" /> <LocalText en="Furnishing" te="ఫర్నిచర్"/>
                 </p>
                 <p className="mt-1 text-sm font-bold text-slate-900">
                   {property.furnishing}
@@ -184,11 +186,11 @@ export default async function PropertyDetailPage({
               </div>
             </div>
 
-            <a href="#owner-contact" className="mt-4 flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-4 text-sm font-bold text-white lg:hidden">Contact owner</a>
+            <a href="#owner-contact" className="mt-4 flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-4 text-sm font-bold text-white lg:hidden"><LocalText en="Contact owner" te="యజమానిని సంప్రదించండి"/></a>
             {property.description && (
               <div className="mt-7 border-t border-stone-100 pt-6">
                 <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-500">
-                  About This Property
+                  <LocalText en="About This Property" te="ఈ ఇంటి గురించి" />
                 </h2>
                 <p className="mt-2.5 whitespace-pre-line [overflow-wrap:anywhere] text-sm leading-relaxed text-slate-700">
                   {property.description}
@@ -198,16 +200,16 @@ export default async function PropertyDetailPage({
 
             <div className="mt-6 border-t border-stone-100 pt-6">
               <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-500">
-                Full Address
+                <LocalText en="Approximate location" te="సుమారు ప్రాంతం" />
               </h2>
               <p className="mt-2 [overflow-wrap:anywhere] text-sm font-medium text-slate-700">
-                {property.full_address}
+                {property.neighborhood}, Rayachoti{property.landmark ? " • " + property.landmark : ""}. <LocalText en="Contact the owner for the exact address." te="ఖచ్చితమైన చిరునామా కోసం యజమానిని సంప్రదించండి." />
               </p>
             </div>
 
             <div className="mt-6 border-t border-stone-100 pt-6">
               <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-500">
-                Amenities Included
+                <LocalText en="Amenities Included" te="సౌకర్యాలు" />
               </h2>
               <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
                 {AMENITY_KEYS.map((amenity) => {
@@ -230,7 +232,7 @@ export default async function PropertyDetailPage({
                       >
                         <Check className="h-3 w-3" />
                       </span>
-                      {amenity.labelEn}
+                      <LocalText en={amenity.labelEn} te={amenity.labelTe} />
                     </div>
                   );
                 })}
@@ -242,6 +244,7 @@ export default async function PropertyDetailPage({
         <aside id="owner-contact" className="min-w-0 scroll-mt-24 space-y-4 lg:sticky lg:top-24 lg:self-start">
           <ContactRevealCard
             propertyId={property.id}
+            propertySlug={property.slug}
             ownerName={property.owner.name}
             isPhoneVerified={property.owner.is_phone_verified}
           />
@@ -252,7 +255,7 @@ export default async function PropertyDetailPage({
             </p>
             <p className="mt-1.5 leading-relaxed text-emerald-900/90">
               Always visit the property in person before paying any advance.
-              Listings marked <strong>Bala Tech Verified</strong> have been
+              Listings marked <strong><LocalText en="Bala Tech Verified" te="బాలా టెక్ ధృవీకరించింది"/></strong> have been
               physically checked by our Rayachoti field executive.
             </p>
           </div>

@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { errorMessage, saveVerification, roleHome } from "@/lib/auth";
+import { errorMessage, saveVerification, postLoginDestination, rememberPropertyReturn } from "@/lib/auth";
 import { useAuth } from "@/components/AuthProvider";
 import { startGoogleLogin } from "@/lib/google-auth";
 import {
@@ -18,7 +18,8 @@ export default function LoginPage() {
     router = useRouter(),
     { user } = useAuth();
   useEffect(() => {
-    if (user) router.replace(roleHome(user.role));
+    rememberPropertyReturn(new URLSearchParams(location.search).get("next"));
+    if (user) router.replace(postLoginDestination(user.role));
   }, [user, router]);
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),

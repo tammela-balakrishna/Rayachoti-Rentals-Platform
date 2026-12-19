@@ -28,6 +28,8 @@ async def onboard_tenant(token: str, payload: SupabaseOnboardingRequest, db: Asy
     _, claims = await verified_session_claims(token)
     existing = (await db.execute(select(User).where(User.auth_user_id == identity))).scalar_one_or_none()
     if existing:
+        if not existing.is_active:
+            raise HTTPException(403, "Account suspended. Contact support.")
         if existing.role not in (UserRole.TENANT, UserRole.LANDLORD):
             raise HTTPException(403, "Tenant account required.")
         enforce_session_policy(existing.role, claims)
@@ -71,6 +73,8 @@ async def link_tenant(token: str, payload: SupabaseLinkRequest, db: AsyncSession
     user = matches[0] if len(matches) == 1 else None
     if payload.phone is None and user and user.role != UserRole.ADMIN:
         user = None
+    if user and not user.is_active:
+        raise HTTPException(403, "Account suspended. Contact support.")
     if user and user.auth_user_id == identity:
         enforce_session_policy(user.role, claims)
         return user

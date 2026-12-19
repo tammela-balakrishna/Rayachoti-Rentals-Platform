@@ -3,7 +3,7 @@ import os
 import threading
 from pathlib import Path
 from http.server import ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 from playwright.sync_api import sync_playwright, expect
 from auth_roles import Mock
 
@@ -43,7 +43,11 @@ class PopulatedMock(Mock):
     def do_GET(self):
         path=urlsplit(self.path).path
         if path=="/api/v1/properties":
-            self.reply(200,dict(items=[PROPERTY],total=1,page=1,page_size=12,total_pages=1))
+            query=parse_qs(urlsplit(self.path).query)
+            paginate=query.get("q")==["pagination-fixture"]
+            self.reply(200,dict(items=[PROPERTY],total=13 if paginate else 1,
+                                verified_total=1,page=int(query.get("page",["1"])[0]),
+                                page_size=12,total_pages=2 if paginate else 1))
         elif path=="/api/v1/properties/me/listings":
             self.reply(200,[PROPERTY])
         elif path.startswith("/api/v1/properties/"):
@@ -139,6 +143,17 @@ with sync_playwright() as p:
             assert response.ok and "image/svg+xml" in response.headers["content-type"]
             width_check(page)
         run(f"{width} SVG branding and favicon",branding)
+        def pagination():
+            visit("/?q=pagination-fixture",TITLE)
+            expect(page.get_by_text("13 Matching rental listings",exact=True)).to_be_visible()
+            expect(page.get_by_text("1 field verified",exact=True)).to_be_visible()
+            page.get_by_role("link",name="Next",exact=True).click()
+            page.wait_for_url(lambda url: "q=pagination-fixture" in url and "page=2" in url)
+            expect(page.get_by_text("Page 2 / 2",exact=True)).to_be_visible()
+            expect(page.get_by_role("link",name="Previous",exact=True)).to_be_visible()
+            width_check(page)
+            visit("/",TITLE)
+        run(f"{width} accurate counts and pagination",pagination)
         def filters():
             if width<640:
                 toggle=page.get_by_role("button",name="Filters",exact=True)
@@ -147,7 +162,9 @@ with sync_playwright() as p:
             rent=page.locator('input[type="number"]').first
             expect(rent).to_be_visible();rent.fill("15000")
             width_check(page)
-            page.locator("form").filter(has=rent).locator('button[type="submit"]').click()
+            search=page.get_by_role("button",name="Search",exact=True)
+            expect(search).to_have_count(1)
+            search.click()
             page.wait_for_url("**/*max_rent=15000*")
             width_check(page)
         run(f"{width} filters and search",filters)
@@ -172,6 +189,10 @@ with sync_playwright() as p:
         run(f"{width} neighborhood",lambda:visit("/rentals/rayachoti/sn-colony",TITLE))
         def details():
             visit("/properties/responsive-house",TITLE,"property")
+            expect(page.get_by_text("Door number 21",exact=False)).to_have_count(0)
+            link=page.locator('a[href^="/login?next="]')
+            expect(link).to_have_count(1)
+            assert parse_qs(urlsplit(link.get_attribute("href")).query)["next"] == ["/properties/responsive-house#owner-contact"]
             if width<1024:
                 page.get_by_role("link",name="Contact owner",exact=True).click()
                 expect(page.locator("#owner-contact")).to_be_in_viewport()

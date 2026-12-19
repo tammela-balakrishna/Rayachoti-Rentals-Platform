@@ -9,14 +9,16 @@ import { useAppContext } from "./LanguageProvider";
 
 export function ContactRevealCard({
   propertyId,
+  propertySlug,
   ownerName,
   isPhoneVerified,
 }: {
   propertyId: string;
+  propertySlug: string;
   ownerName: string;
   isPhoneVerified: boolean;
 }) {
-  const { user, t } = useAppContext();
+  const { user, t, lang } = useAppContext();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<ContactRevealResponse | null>(null);
@@ -49,7 +51,7 @@ export function ContactRevealCard({
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Direct Owner
+              {lang === "te" ? "నేరుగా యజమాని" : "Direct Owner"}
             </p>
             <p className="break-words [overflow-wrap:anywhere] text-base font-bold text-slate-900">{ownerName}</p>
           </div>
@@ -64,7 +66,7 @@ export function ContactRevealCard({
       {revealed ? (
         <div className="mt-5 space-y-3">
           <div className="rounded-2xl border border-brand-100 bg-brand-50/60 p-4 text-center">
-            <p className="text-xs font-medium text-slate-500">Owner Mobile Number</p>
+            <p className="text-xs font-medium text-slate-500">{lang === "te" ? "యజమాని మొబైల్ నంబర్" : "Owner Mobile Number"}</p>
             <a
               href={`tel:${revealed.owner_phone}`}
               className="mt-1 inline-flex items-center gap-2 text-xl font-extrabold tracking-tight text-brand-700 hover:underline"
@@ -80,7 +82,7 @@ export function ContactRevealCard({
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
           >
             <MessageCircle className="h-4 w-4" />
-            Chat on WhatsApp
+            {lang === "te" ? "వాట్సాప్‌లో మాట్లాడండి" : "Chat on WhatsApp"}
           </a>
         </div>
       ) : user ? (
@@ -96,20 +98,20 @@ export function ContactRevealCard({
           </button>
           {error && <p className="text-center text-xs text-red-600">{error}</p>}
           <p className="text-center text-[11px] text-slate-400">
-            Zero brokerage • Direct owner inquiry
+            {lang === "te" ? "బ్రోకరేజ్ లేదు • నేరుగా యజమానిని సంప్రదించండి" : "Zero brokerage • Direct owner inquiry"}
           </p>
         </div>
       ) : (
         <div className="mt-5 space-y-2.5">
           <Link
-            href="/login"
+            href={`/login?next=${encodeURIComponent("/properties/" + propertySlug + "#owner-contact")}`}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-600"
           >
             <Lock className="h-4 w-4" />
-            Sign In to View Owner Phone
+            {lang === "te" ? "యజమాని ఫోన్ కోసం లాగిన్ చేయండి" : "Sign In to View Owner Phone"}
           </Link>
           <p className="text-center text-[11px] text-slate-500">
-            Quick free login protects Rayachoti landlords from broker spam.
+            {lang === "te" ? "యజమానుల వివరాల భద్రత కోసం ఉచిత లాగిన్ చేయండి." : "Quick free login protects Rayachoti landlords from broker spam."}
           </p>
         </div>
       )}

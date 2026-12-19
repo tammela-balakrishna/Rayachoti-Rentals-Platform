@@ -6,7 +6,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useAppContext } from "@/components/LanguageProvider";
 import { createClient, authConfigured } from "@/lib/supabase/client";
 import { getApiBaseUrl } from "@/lib/api";
-import { errorMessage, roleHome, validPhone, isEmailCodeSession } from "@/lib/auth";
+import { errorMessage, postLoginDestination, validPhone, isEmailCodeSession } from "@/lib/auth";
 import type { UserPublic } from "@/lib/types";
 import {
   Action,
@@ -47,7 +47,7 @@ export default function CallbackPage() {
     sessionStorage.removeItem("rr_migration");
     sessionStorage.removeItem("rr_email_verification");
     acceptProfile(user);
-    router.replace(roleHome(user.role));
+    router.replace(postLoginDestination(user.role));
   }
   async function complete(token: string, payload: object) {
     const res = await fetch(

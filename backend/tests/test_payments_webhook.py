@@ -22,7 +22,7 @@ def _sign_webhook(body: bytes, secret: str) -> str:
 
 @pytest.mark.asyncio
 async def test_assisted_plan_upgrade_and_field_verification(
-    client: AsyncClient, db_session: AsyncSession
+    client: AsyncClient, db_session: AsyncSession, monkeypatch
 ) -> None:
     landlord_resp = await client.post(
         "/api/v1/auth/signup",
@@ -97,14 +97,24 @@ async def test_assisted_plan_upgrade_and_field_verification(
     await db_session.refresh(agent)
 
     agent_token = create_access_token(agent.id, agent.role.value)
-    approve_resp = await client.patch(
-        f"/api/v1/admin/verifications/{fv.id}",
-        headers={"Authorization": f"Bearer {agent_token}"},
-        json={
-            "status": "Verified",
-            "visit_notes": "Physically inspected house and owner documents.",
-        },
-    )
+    agent_headers = {"Authorization": f"Bearer {agent_token}"}
+    endpoint = f"/api/v1/admin/verifications/{fv.id}"
+    assert (await client.patch(endpoint, headers=agent_headers, json={"status":"Verified"})).status_code == 403
+    assert (await client.get("/api/v1/admin/verifications", headers=agent_headers)).json() == []
+    admin = User(name="Review Admin", phone="+919000022223", password_hash=hash_password("admin1234"), role=UserRole.ADMIN, auth_user_id=uuid.uuid4())
+    db_session.add(admin)
+    await db_session.commit()
+    async def claims(token):
+        assert token == "mock-admin"
+        return admin.auth_user_id, {"amr":[{"method":"password"},{"method":"totp"}],"aal":"aal2"}
+    monkeypatch.setattr("app.utils.deps.verified_session_claims", claims)
+    admin_headers = {"Authorization":"Bearer mock-admin"}
+    assignment = await client.patch(endpoint,headers=admin_headers,json={"status":"Assigned","assigned_agent_id":str(agent.id)})
+    assert assignment.status_code == 200
+    assert (await client.patch(endpoint, headers=agent_headers, json={"status":"Verified"})).status_code == 403
+    visited = await client.patch(endpoint,headers=agent_headers,json={"status":"Visited","visit_notes":"Physically inspected property."})
+    assert visited.status_code == 200
+    approve_resp = await client.patch(endpoint,headers=admin_headers,json={"status":"Verified"})
     assert approve_resp.status_code == 200
     assert approve_resp.json()["status"] == "Verified"
 

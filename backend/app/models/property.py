@@ -159,6 +159,8 @@ class Property(TimestampMixin, Base):
         DateTime(timezone=True),
         nullable=True,
     )
+    availability_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    availability_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     view_count: Mapped[int] = mapped_column(
         Integer,
         default=0,

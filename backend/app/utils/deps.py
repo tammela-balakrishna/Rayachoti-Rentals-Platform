@@ -41,6 +41,8 @@ async def _resolve_user_from_token(token: str, db: AsyncSession) -> User:
                         raise HTTPException(403, "Administrator account activation required.")
                     raise HTTPException(409, "Existing application account requires support.")
             raise HTTPException(403, "Application account linking required.")
+        if not user.is_active:
+            raise HTTPException(403, "Account suspended. Contact support.")
         enforce_session_policy(user.role, claims)
         return user
 
@@ -52,6 +54,8 @@ async def _resolve_user_from_token(token: str, db: AsyncSession) -> User:
             detail="User account not found.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if not user.is_active:
+        raise HTTPException(403, "Account suspended. Contact support.")
     if user.role == UserRole.ADMIN:
         raise HTTPException(403, "Administrator MFA required. Sign in through Supabase.")
     if not settings.ALLOW_LEGACY_AUTH or user.auth_user_id is not None:

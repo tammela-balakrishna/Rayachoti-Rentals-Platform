@@ -2,7 +2,7 @@ import { currentToken } from "./auth";
 import { uploadCloudinaryMedia } from "./cloudinary-upload";
 import type {
   OwnerPlan,
-  PropertyDetail,
+  PublicPropertyDetail,
   PropertyListResponse,
 } from "./types";
 
@@ -59,14 +59,14 @@ export async function fetchPropertiesSSR(params: {
 
 export async function fetchPropertyDetailSSR(
   slugOrId: string
-): Promise<PropertyDetail | null> {
+): Promise<PublicPropertyDetail | null> {
   try {
     const res = await fetch(
       `${getApiBaseUrl()}/api/v1/properties/${encodeURIComponent(slugOrId)}?track_view=false`,
       { cache: "no-store" }
     );
     if (!res.ok) return null;
-    return (await res.json()) as PropertyDetail;
+    return (await res.json()) as PublicPropertyDetail;
   } catch {
     return null;
   }

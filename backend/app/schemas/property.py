@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 import uuid
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.inquiry import InquiryType
 from app.models.property import BHKType, FurnishingType, PlanTier, TargetTenant
@@ -70,6 +70,13 @@ class PropertyUpdate(BaseModel):
     amenities: dict[str, bool] | None = None
     is_active: bool | None = None
 
+    @model_validator(mode="after")
+    def reject_null_required_fields(self):
+        for name in ("title","rent_amount","security_deposit","bhk_type","target_tenant","furnishing","neighborhood","full_address","images","amenities","is_active"):
+            if name in self.model_fields_set and getattr(self,name) is None:
+                raise ValueError(f"{name} cannot be null.")
+        return self
+
 
 class PropertySummary(BaseModel):
     """Card representation returned in multi-filter search results."""
@@ -95,6 +102,8 @@ class PropertySummary(BaseModel):
     is_active: bool
     plan_expires_at: datetime | None
     view_count: int
+    availability_confirmed_at: datetime | None = None
+    availability_expires_at: datetime | None = None
     created_at: datetime
     owner: PropertyOwnerSummary
 
@@ -114,9 +123,15 @@ class PropertyListResponse(BaseModel):
 
     items: list[PropertySummary]
     total: int
+    verified_total: int = 0
     page: int
     page_size: int
     total_pages: int
+
+
+class PublicPropertyDetailResponse(PropertySummary):
+    description: str | None
+    updated_at: datetime
 
 
 class OwnerPropertyStatsResponse(PropertyDetailResponse):

@@ -67,6 +67,17 @@ if __name__ == "__main__":
             page.goto("http://127.0.0.1:3098/login");page.get_by_label("Email address").fill(role+"@example.com");page.get_by_label("Password",exact=True).fill("mock-only-password");page.get_by_role("button",name="Sign in",exact=True).click();page.wait_for_url("http://127.0.0.1:3098"+target,timeout=15000);print("PASS mocked role redirect",role,target,flush=True)
           except Exception as err:print("FAIL",role,str(err)[:400],flush=True);fail+=1
           ctx.close()
+        for suffix,target in [("?next=%2Fproperties%2Fresponsive-house%23owner-contact","/properties/responsive-house#owner-contact"),("?next=https%3A%2F%2Fevil.example","/")]:
+          ctx=browser.new_context();page=ctx.new_page()
+          try:
+            page.goto("http://127.0.0.1:3098/login"+suffix)
+            page.get_by_label("Email address").fill("tenant@example.com")
+            page.get_by_label("Password",exact=True).fill("mock-only-password")
+            page.get_by_role("button",name="Sign in",exact=True).click()
+            page.wait_for_url("http://127.0.0.1:3098"+target,timeout=15000)
+            print("PASS safe property return",target,flush=True)
+          except Exception as err:print("FAIL safe property return",str(err)[:400],flush=True);fail+=1
+          ctx.close()
         ctx=browser.new_context();page=ctx.new_page()
         try:
           page.goto("http://127.0.0.1:3098/login");page.get_by_label("Email address").fill("legacy@example.com");page.get_by_label("Password",exact=True).fill("mock-only-password");page.get_by_role("button",name="Sign in",exact=True).click()
@@ -105,6 +116,6 @@ if __name__ == "__main__":
             print("FAIL phone-free admin",role,str(err)[:500],flush=True);fail+=1
           ctx.close()
         browser.close()
-        print("ROLE RESULTS",7-fail,"passed",fail,"failed",flush=True)
+        print("ROLE RESULTS",9-fail,"passed",fail,"failed",flush=True)
 
         raise SystemExit(bool(fail))

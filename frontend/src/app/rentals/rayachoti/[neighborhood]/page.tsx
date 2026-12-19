@@ -1,3 +1,4 @@
+import { ListingPagination } from "@/components/ListingPagination";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -85,7 +86,7 @@ export default async function NeighborhoodSeoPage({
       </Suspense>
 
       {data.items.length > 0 ? (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div id="listings-grid" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {data.items.map((property) => (
             <PropertyCard key={property.id} property={property} />
           ))}
@@ -95,6 +96,7 @@ export default async function NeighborhoodSeoPage({
           No active listings found in {localityName} right now.
         </div>
       )}
+      <ListingPagination page={data.page} totalPages={data.total_pages} path={`/rentals/rayachoti/${slug}`} query={sp} />
     </div>
   );
 }

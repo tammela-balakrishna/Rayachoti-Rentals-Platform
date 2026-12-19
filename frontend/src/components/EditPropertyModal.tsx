@@ -48,6 +48,9 @@ export function EditPropertyModal({
   onClose: () => void;
   onSaved: (updated: PropertyDetail) => void;
 }) {
+  const expired = Boolean(property.plan_expires_at && Date.parse(property.plan_expires_at) <= Date.now());
+  const tier = expired ? "Free" : property.plan_tier;
+  const maxPhotos = tier === "Free" ? 5 : tier === "Boost" ? 12 : 20;
   const [title, setTitle] = useState(property.title);
   const [neighborhood, setNeighborhood] = useState(property.neighborhood);
   const [bhkType, setBhkType] = useState<BHKType>(property.bhk_type);
@@ -78,6 +81,7 @@ export function EditPropertyModal({
   const handlePhotoFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
+    if (images.length + files.length > maxPhotos) { setError(`Your plan allows ${maxPhotos} photographs. Remove photos or upgrade first.`); e.target.value = ""; return; }
     setUploadingMedia(true);
     setError(null);
     try {
@@ -86,7 +90,7 @@ export function EditPropertyModal({
         const url = await uploadMediaFile(file, "image");
         uploadedUrls.push(url);
       }
-      setImages((prev) => [...prev, ...uploadedUrls].slice(0, 20));
+      setImages((prev) => [...prev, ...uploadedUrls]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Photo upload failed.");
     } finally {
@@ -98,6 +102,7 @@ export function EditPropertyModal({
   const handleVideoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (tier === "Free") {setError("Walkthrough video requires a paid plan."); e.target.value=""; return;}
     setUploadingMedia(true);
     setError(null);
     try {
@@ -115,7 +120,8 @@ export function EditPropertyModal({
     const cleaned = imageUrlInput.trim();
     if (!cleaned) return;
     if (!images.includes(cleaned)) {
-      setImages((prev) => [...prev, cleaned].slice(0, 20));
+      if (images.length >= maxPhotos) {setError(`Your plan allows ${maxPhotos} photographs.`);return;}
+      setImages((prev) => [...prev, cleaned]);
     }
     setImageUrlInput("");
   };
@@ -521,9 +527,9 @@ export function EditPropertyModal({
                   type="button"
                   onClick={() =>
                     setImages((prev) =>
-                      prev.includes(sample.url)
+                      prev.includes(sample.url) || prev.length >= maxPhotos
                         ? prev
-                        : [...prev, sample.url].slice(0, 20)
+                        : [...prev, sample.url]
                     )
                   }
                   className="rounded-full border border-slate-200 bg-canvas px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-brand-50 hover:text-brand-700"
@@ -538,13 +544,14 @@ export function EditPropertyModal({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
                   <Video className="h-3.5 w-3.5 text-brand-600" />
-                  Walkthrough Video URL (Optional)
+                  Walkthrough Video URL (Optional) {tier === "Free" ? "— paid plans only; clear old video to renew Free" : ""}
                 </label>
                 <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline">
                   <Upload className="h-3 w-3" /> Upload Video File
                   <input
                     type="file"
                     accept="video/mp4,video/webm,video/quicktime"
+                    disabled={tier === "Free"}
                     onChange={handleVideoFile}
                     className="hidden"
                   />

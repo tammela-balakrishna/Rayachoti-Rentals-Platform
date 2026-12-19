@@ -109,6 +109,7 @@ class UserPublicResponse(BaseModel):
     is_phone_verified: bool
     preferred_lang: str
     created_at: datetime
+    is_active: bool = True
 
 
 class TokenResponse(BaseModel):
@@ -175,6 +176,7 @@ class AdminUserUpdateRequest(BaseModel):
     role: UserRole | None = None
     is_phone_verified: bool | None = None
     preferred_lang: Literal["en", "te"] | None = None
+    is_active: bool | None = None
     new_password: str | None = Field(default=None, min_length=6, max_length=128)
 
     @field_validator("new_password")

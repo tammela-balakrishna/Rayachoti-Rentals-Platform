@@ -1,6 +1,6 @@
 """Property CRUD, priority search query builder, and lead tracking services."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import math
 import re
 import urllib.parse
@@ -27,11 +27,53 @@ from app.schemas.property import (
     OwnerPropertyStatsResponse,
     PropertyCreate,
     PropertyDetailResponse,
+    PublicPropertyDetailResponse,
     PropertyListResponse,
     PropertySortBy,
     PropertySummary,
     PropertyUpdate,
 )
+
+# Confirmation deadlines are evaluated at read time; no scheduler is required.
+AVAILABILITY_DAYS = 14
+
+def aware(value):
+    return value.replace(tzinfo=timezone.utc) if value and value.tzinfo is None else value
+
+def expired(value, now):
+    return value is not None and aware(value) <= now
+
+def public_conditions(now):
+    return [
+        Property.is_active.is_(True),
+        Property.owner.has(User.is_active.is_(True)),
+        or_(Property.plan_expires_at.is_(None), Property.plan_expires_at > now),
+        or_(Property.availability_expires_at.is_(None), Property.availability_expires_at > now),
+    ]
+
+PHOTO_LIMITS = {PlanTier.FREE: 5, PlanTier.BOOST: 12, PlanTier.ASSISTED: 20}
+
+def serialize_public_property(prop, detail=False):
+    schema = PublicPropertyDetailResponse if detail else PropertySummary
+    return schema.model_validate(prop).model_copy(update={
+        "images": prop.images[:PHOTO_LIMITS[prop.plan_tier]],
+        "video_url": None if prop.plan_tier == PlanTier.FREE else prop.video_url,
+    })
+
+def validate_media(tier, images, video):
+    limit = PHOTO_LIMITS[tier]
+    if len(images) > limit or (tier == PlanTier.FREE and video):
+        raise HTTPException(422, f"{tier.value} plan allows {limit} photos" + (" and no video." if tier == PlanTier.FREE else " and one video."))
+
+async def check_free_quota(db, owner_id, exclude_id=None):
+    # Serialize publishing against the owning account in PostgreSQL.
+    await db.execute(select(User.id).where(User.id == owner_id).with_for_update())
+    filters = [Property.owner_id == owner_id, Property.plan_tier == PlanTier.FREE, *public_conditions(datetime.now(timezone.utc))]
+    if exclude_id:
+        filters.append(Property.id != exclude_id)
+    count = (await db.execute(select(func.count(Property.id)).where(*filters))).scalar_one()
+    if count >= settings.FREE_PLAN_MAX_ACTIVE_LISTINGS:
+        raise HTTPException(402, f"Free plan allows {settings.FREE_PLAN_MAX_ACTIVE_LISTINGS} active available listing(s). Pause an older listing or upgrade.")
 
 SLUG_CLEAN_RE = re.compile(r"[^a-z0-9]+")
 
@@ -67,22 +109,10 @@ async def create_property(
             detail="Only landlords or admins can publish property listings.",
         )
 
+    validate_media(PlanTier.FREE, payload.images, payload.video_url)
     if owner.role != UserRole.ADMIN:
-        active_free_count_stmt = select(func.count(Property.id)).where(
-            Property.owner_id == owner.id,
-            Property.is_active.is_(True),
-            Property.plan_tier == PlanTier.FREE,
-        )
-        active_free_count = (await db.execute(active_free_count_stmt)).scalar_one()
-        if active_free_count >= settings.FREE_PLAN_MAX_ACTIVE_LISTINGS:
-            raise HTTPException(
-                status_code=status.HTTP_402_PAYMENT_REQUIRED,
-                detail=(
-                    f"Free tier allows up to {settings.FREE_PLAN_MAX_ACTIVE_LISTINGS} "
-                    "active listing per phone number. Upgrade an existing listing or "
-                    "deactivate an older Free listing."
-                ),
-            )
+        await check_free_quota(db, owner.id)
+    now = datetime.now(timezone.utc)
 
     prop = Property(
         owner_id=owner.id,
@@ -105,6 +135,9 @@ async def create_property(
         plan_tier=PlanTier.FREE,
         is_verified=False,
         is_active=True,
+        plan_expires_at=now + timedelta(days=settings.FREE_PLAN_DURATION_DAYS),
+        availability_confirmed_at=now,
+        availability_expires_at=now + timedelta(days=AVAILABILITY_DAYS),
     )
     db.add(prop)
     await db.commit()
@@ -134,7 +167,8 @@ async def search_properties(
     page_size: int = 12,
 ) -> PropertyListResponse:
     """Execute optimized async multi-filter search with paid-plan priority ranking."""
-    conditions = [Property.is_active.is_(True)]
+    now = datetime.now(timezone.utc)
+    conditions = public_conditions(now)
 
     if neighborhoods:
         normalized = [n.strip().lower() for n in neighborhoods if n.strip()]
@@ -178,7 +212,7 @@ async def search_properties(
     total_stmt = select(func.count(Property.id)).where(*conditions)
     total = (await db.execute(total_stmt)).scalar_one()
 
-    now = datetime.now(timezone.utc)
+    verified_total = (await db.execute(select(func.count(Property.id)).where(*conditions, Property.is_verified.is_(True)))).scalar_one()
     priority_expr = _priority_rank_expr(now)
 
     order_clauses = {
@@ -197,7 +231,7 @@ async def search_properties(
         select(Property)
         .options(selectinload(Property.owner))
         .where(*conditions)
-        .order_by(*order_clauses)
+        .order_by(*order_clauses, Property.id.asc())
         .offset(offset)
         .limit(page_size)
     )
@@ -205,8 +239,9 @@ async def search_properties(
     total_pages = math.ceil(total / page_size) if total > 0 else 0
 
     return PropertyListResponse(
-        items=[PropertySummary.model_validate(item) for item in items],
+        items=[serialize_public_property(item) for item in items],
         total=total,
+        verified_total=verified_total,
         page=page,
         page_size=page_size,
         total_pages=total_pages,
@@ -217,7 +252,7 @@ async def get_property_by_slug_or_id(
     slug_or_id: str, db: AsyncSession, *, increment_views: bool = True
 ) -> Property:
     """Fetch an active property by UUID or SEO slug and optionally increment views."""
-    stmt = select(Property).options(selectinload(Property.owner))
+    stmt = select(Property).options(selectinload(Property.owner)).where(*public_conditions(datetime.now(timezone.utc)))
     try:
         prop_uuid = uuid.UUID(slug_or_id)
         stmt = stmt.where(Property.id == prop_uuid)
@@ -232,7 +267,8 @@ async def get_property_by_slug_or_id(
         )
 
     if increment_views:
-        prop.view_count += 1
+        from sqlalchemy import update
+        await db.execute(update(Property).where(Property.id == prop.id).values(view_count=Property.view_count + 1))
         await db.commit()
         await db.refresh(prop)
         prop = (await db.execute(stmt)).scalar_one()
@@ -259,11 +295,51 @@ async def update_property(
         raise HTTPException(status_code=403, detail="Not authorized to modify this listing.")
 
     updates = payload.model_dump(exclude_unset=True)
+    now = datetime.now(timezone.utc)
+    if updates.get("images", prop.images) != prop.images or updates.get("video_url", prop.video_url) != prop.video_url:
+        # An expired paid plan confers no new paid media rights; owners can reduce media.
+        effective = PlanTier.FREE if expired(prop.plan_expires_at, now) else prop.plan_tier
+        validate_media(effective, updates.get("images", prop.images), updates.get("video_url", prop.video_url))
+    if updates.get("is_active") is True and not prop.is_active:
+        if expired(prop.plan_expires_at, now) or expired(prop.availability_expires_at, now):
+            raise HTTPException(409, "Confirm availability or renew the expired plan first.")
+        if prop.plan_tier == PlanTier.FREE and actor.role != UserRole.ADMIN:
+            await check_free_quota(db, prop.owner_id, prop.id)
     for field, value in updates.items():
         setattr(prop, field, value)
 
     await db.commit()
     return (await db.execute(stmt)).scalar_one()
+
+
+async def confirm_availability(property_id, actor, db, renew_free=False):
+    prop = (await db.execute(select(Property).options(selectinload(Property.owner)).where(Property.id == property_id).with_for_update())).scalar_one_or_none()
+    if prop is None:
+        raise HTTPException(404, "Property listing not found.")
+    if prop.owner_id != actor.id and actor.role != UserRole.ADMIN:
+        raise HTTPException(403, "Not authorized to confirm this listing.")
+    if not prop.owner.is_active:
+        raise HTTPException(403, "Owner account suspended.")
+    now = datetime.now(timezone.utc)
+    if expired(prop.plan_expires_at, now):
+        if prop.plan_tier != PlanTier.FREE and not renew_free:
+            raise HTTPException(409, "Paid plan expired. Renew the paid plan or explicitly renew as Free.")
+        validate_media(PlanTier.FREE, prop.images, prop.video_url)
+        prop.plan_tier = PlanTier.FREE
+        prop.plan_expires_at = now + timedelta(days=settings.FREE_PLAN_DURATION_DAYS)
+    elif renew_free and prop.plan_tier != PlanTier.FREE:
+        raise HTTPException(409, "An active paid plan cannot be discarded.")
+    if prop.plan_tier == PlanTier.FREE:
+        validate_media(PlanTier.FREE, prop.images, prop.video_url)
+        if actor.role != UserRole.ADMIN:
+            await check_free_quota(db, prop.owner_id, prop.id)
+        # Deliberate confirmation also renews the Free advertising window.
+        prop.plan_expires_at = now + timedelta(days=settings.FREE_PLAN_DURATION_DAYS)
+    prop.availability_confirmed_at = now
+    prop.availability_expires_at = now + timedelta(days=AVAILABILITY_DAYS)
+    prop.is_active = True
+    await db.commit()
+    return prop
 
 
 async def list_owner_properties(
@@ -302,7 +378,7 @@ async def reveal_property_contact(
     stmt = (
         select(Property)
         .options(selectinload(Property.owner))
-        .where(Property.id == property_id, Property.is_active.is_(True))
+        .where(Property.id == property_id, *public_conditions(datetime.now(timezone.utc)))
     )
     prop = (await db.execute(stmt)).scalar_one_or_none()
     if prop is None:

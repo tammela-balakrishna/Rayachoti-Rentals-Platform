@@ -93,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionStorage.removeItem("rr_email_verification");
     sessionStorage.removeItem("rr_migration");
     sessionStorage.removeItem("rr_verified_email");
+    sessionStorage.removeItem("rr_property_return");
     generation.current++;
     setUser(null);
     setLoading(false);

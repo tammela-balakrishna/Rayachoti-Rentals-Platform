@@ -31,7 +31,7 @@ export default function AdminVerificationsPage() {
 
   const handleDecision = async (
     id: string,
-    status: "Verified" | "Rejected"
+    status: "Visited" | "Verified" | "Rejected"
   ) => {
     setError(null);
     setMessage(null);
@@ -148,20 +148,21 @@ export default function AdminVerificationsPage() {
               <div className="mt-4 flex flex-wrap gap-2.5">
                 <button
                   type="button"
-                  onClick={() => handleDecision(task.id, "Verified")}
+                  disabled={user.role === "field_agent" && !["Assigned","Visited"].includes(task.status)}
+                  onClick={() => handleDecision(task.id, user.role === "field_agent" ? "Visited" : "Verified")}
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  Approve &amp; Mark Verified
+                  {user.role === "field_agent" ? "Record visit" : "Approve & Mark Verified"}
                 </button>
-                <button
+                {user.role === "admin" && <button
                   type="button"
                   onClick={() => handleDecision(task.id, "Rejected")}
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-red-200 px-4 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50"
                 >
                   <XCircle className="h-3.5 w-3.5" />
                   Reject
-                </button>
+                </button>}
               </div>
             </div>
           ))

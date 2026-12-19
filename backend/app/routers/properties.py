@@ -17,6 +17,7 @@ from app.schemas.property import (
     OwnerPropertyStatsResponse,
     PropertyCreate,
     PropertyDetailResponse,
+    PublicPropertyDetailResponse,
     PropertyListResponse,
     PropertySortBy,
     PropertySummary,
@@ -151,18 +152,18 @@ async def create_property(
 
 @router.get(
     "/{slug_or_id}",
-    response_model=PropertyDetailResponse,
-    summary="Get full SSR-ready property details by UUID or SEO slug",
+    response_model=PublicPropertyDetailResponse,
+    summary="Get public SSR-ready property details by UUID or SEO slug",
 )
 async def get_property(
     slug_or_id: str,
     track_view: bool = Query(default=True),
     db: AsyncSession = Depends(get_db),
-) -> PropertyDetailResponse:
+) -> PublicPropertyDetailResponse:
     prop = await property_service.get_property_by_slug_or_id(
         slug_or_id, db, increment_views=track_view
     )
-    return PropertyDetailResponse.model_validate(prop)
+    return property_service.serialize_public_property(prop, detail=True)
 
 
 @router.patch(
@@ -195,6 +196,17 @@ async def deactivate_property(
         property_id, PropertyUpdate(is_active=False), current_user, db
     )
     return PropertySummary.model_validate(prop)
+
+
+@router.post("/{property_id}/confirm-availability", response_model=PropertyDetailResponse,
+             dependencies=[Depends(require_current_consent)])
+async def confirm_availability(
+    property_id: uuid.UUID, renew_free: bool = Query(False),
+    current_user: User = Depends(require_roles(UserRole.LANDLORD, UserRole.ADMIN)),
+    db: AsyncSession = Depends(get_db),
+):
+    prop = await property_service.confirm_availability(property_id, current_user, db, renew_free)
+    return PropertyDetailResponse.model_validate(prop)
 
 
 @router.post(

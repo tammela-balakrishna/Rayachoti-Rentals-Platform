@@ -1,3 +1,5 @@
+import { ListingPagination } from "@/components/ListingPagination";
+import { LocalText } from "@/components/LocalText";
 import { Suspense } from "react";
 import { AlertCircle, Home } from "lucide-react";
 import { HomeBanner } from "@/components/HomeBanner";
@@ -29,7 +31,7 @@ export default async function HomePage({
 
   return (
     <div>
-      <HomeBanner totalListings={data.total} />
+      <HomeBanner totalListings={data.total} verifiedListings={data.verified_total} />
 
       <div className="mt-3 sm:-mt-8 sm:px-4">
         <Suspense
@@ -57,10 +59,10 @@ export default async function HomePage({
         <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-              Available Rentals in Rayachoti
+              <LocalText en="Available Rentals in Rayachoti" te="రాయచోటిలో అందుబాటులో ఉన్న అద్దె ఇళ్లు" />
             </h2>
             <p className="text-xs text-slate-500">
-              Verified &amp; direct owner homes across Rayachoti — zero brokerage
+              <LocalText en="Direct owner listings — field verification available" te="నేరుగా యజమానుల లిస్టింగ్స్ — ఫీల్డ్ ధృవీకరణ అందుబాటులో ఉంది" />
             </p>
           </div>
           <span className="rounded-full bg-stone-200/70 px-3 py-1 text-xs font-bold text-slate-700">
@@ -86,6 +88,7 @@ export default async function HomePage({
             </p>
           </div>
         )}
+        <ListingPagination page={data.page} totalPages={data.total_pages} path="/" query={sp} />
       </section>
 
       <TrustBannerSection />

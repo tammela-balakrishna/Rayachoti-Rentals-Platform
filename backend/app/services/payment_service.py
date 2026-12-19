@@ -129,14 +129,12 @@ async def _activate_plan_idempotently(
         await db.execute(select(Property).where(Property.id == payment.property_id))
     ).scalar_one()
 
-    base_time = (
-        prop.plan_expires_at
-        if prop.plan_expires_at and prop.plan_expires_at > now
-        else now
-    )
+    from app.services.property_service import aware
+    previous_expiry = aware(prop.plan_expires_at)
+    base_time = previous_expiry if previous_expiry and previous_expiry > now and prop.plan_tier != PlanTier.FREE else now
     prop.plan_tier = PlanTier(payment.plan_purchased.value)
     prop.plan_expires_at = base_time + timedelta(days=payment.plan_duration_days)
-    prop.is_active = True
+    # Payment extends advertising, not owner confirmation or manual publication.
 
     if payment.plan_purchased == PlanPurchaseTier.ASSISTED:
         open_verification = (
