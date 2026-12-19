@@ -46,6 +46,7 @@ export default function DiscoveryPage(){
   const queryLabels:Record<string,string>={neighborhood:tr("Locality","ప్రాంతం"),bhk_type:tr("Rental type","అద్దె రకం"),target_tenant:tr("Tenant","అద్దెదారు"),furnishing:tr("Furnishing","ఫర్నిచర్"),max_rent:tr("Maximum rent","గరిష్ఠ అద్దె"),min_rent:tr("Minimum rent","కనిష్ఠ అద్దె"),verified_only:tr("Verified only","ధృవీకరించినవి"),amenity:tr("Amenities","సౌకర్యాలు"),q:tr("Keywords","పదాలు")};
   return <div className="space-y-5">
     <h1 className="text-2xl font-extrabold text-emerald-950 sm:text-3xl">{tr("Find rentals your way","మీకు నచ్చిన విధంగా అద్దెలను వెతకండి")}</h1>
+    <Link href="/assistant" className={visitButton}>{tr("Ask the rental assistant","అద్దె సహాయకుడిని అడగండి")}</Link>
     <section className="space-y-4 rounded-3xl border bg-white p-4 sm:p-6">
       <h2 className="flex items-center gap-2 text-lg font-bold"><Search className="h-5 w-5 text-emerald-700"/>{tr("Smart search · English and Telugu","స్మార్ట్ శోధన · తెలుగు మరియు ఇంగ్లీష్")}</h2>
       <p className="text-xs text-slate-600">{tr("Smart search may send your typed query to Gemini. Do not enter phone numbers, passwords or private addresses.","స్మార్ట్ శోధన మీ పదాలను Geminiకి పంపవచ్చు. ఫోన్ నంబర్లు, పాస్‌వర్డ్‌లు లేదా వ్యక్తిగత చిరునామాలు నమోదు చేయవద్దు.")}</p>

@@ -74,13 +74,13 @@ export function isEmailCodeSession(token: string): boolean {
 
 const PROPERTY_RETURN = /^\/properties\/[a-zA-Z0-9-]+(?:#(?:owner-contact|visit-scheduling))?$/;
 export function rememberPropertyReturn(value: string | null) {
-  if (value && (PROPERTY_RETURN.test(value) || value === "/requirements" || value === "/saved" || value === "/visits" || value === "/notifications" || value === "/discover")) sessionStorage.setItem("rr_property_return", value);
+  if (value && (PROPERTY_RETURN.test(value) || value === "/requirements" || value === "/saved" || value === "/visits" || value === "/notifications" || value === "/discover" || value === "/assistant")) sessionStorage.setItem("rr_property_return", value);
   else if (value !== null) sessionStorage.removeItem("rr_property_return");
 }
 export function postLoginDestination(role: UserPublic["role"]) {
   const target = sessionStorage.getItem("rr_property_return");
   sessionStorage.removeItem("rr_property_return");
-  if ((target === "/notifications" || target === "/discover") && (role === "tenant" || role === "landlord")) return target;
+  if ((target === "/notifications" || target === "/discover" || target === "/assistant") && (role === "tenant" || role === "landlord")) return target;
   if (target === "/visits" && (role === "tenant" || role === "landlord")) return target;
   if (target === "/saved" && role === "tenant") return target;
   if (target === "/requirements" && (role === "tenant" || role === "landlord")) return target;

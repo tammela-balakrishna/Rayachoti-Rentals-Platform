@@ -198,3 +198,42 @@ isolated accounts and separate test provider credentials before enabling push.
 The default configuration has paid/external provider integrations disabled
 until credentials are explicitly set; no production migration or deployment
 is performed by this feature branch.
+
+### Rental RAG assistant
+
+The authenticated `/assistant` page (Ask AI) lets tenants and landlords ask in
+English or Telugu about actual listed rentals or how to use the platform. Optional
+browser voice input uses the selected site language; the transcript can be edited
+before sending. The application does not save chat messages or audio. The active
+chat is in page memory only, clears on account change or New chat, and optionally
+carries forward validated search filters for refinements.
+
+Retrieval uses the existing PostgreSQL property search (active owner, available,
+not expired, matching structured filters) and curated bilingual help documents
+about contacts, visits, publishing, saving, alerts, verification and map search.
+An optional Gemini interpretation generates validated search filters; after
+retrieval Gemini generates a constrained evidence-selection JSON response. The
+application renders factual answer templates, retrieved listing cards, counts,
+prices, deposits, and source links itself. Unknown or duplicate evidence refs
+are rejected. This is structured retrieval-augmented generation, not a free-form
+general-purpose chatbot. No embeddings, external vector store, or new database
+migration are needed. Results are limited to six retrieved and four displayed
+listings per response; use Browse matching rentals for the full list. Live data
+can change, so availability must still be confirmed with the owner.
+
+Reuse server-only `GEMINI_API_KEY` and `GEMINI_MODEL`; no new credentials are
+required. If disabled, rate limited, unavailable or invalid, the assistant falls
+back to the same local search/help retrieval. Each turn may use up to two
+bounded Gemini requests, sharing existing search quotas (10 provider requests
+per user and 60 globally per ten minutes). The chat endpoint separately limits
+requests per user and globally. Only the submitted question and whitelisted
+public structured evidence or curated help snippets are sent to the provider;
+owner text, contact details, exact locations, account records, and credentials
+are not sent as retrieval context. Avoid entering private data in the question;
+obvious phone/email strings are rejected, but this is not a comprehensive PII
+detector. All listing data and source links come from the application.
+
+Deployment: existing database migrations must already be applied. Deploy the
+FastAPI backend, then the Next.js frontend. Automated tests use isolated SQLite
+and mocked Gemini/browser network responses. Live credentials, quota and real
+microphone quality require manual testing on isolated accounts.

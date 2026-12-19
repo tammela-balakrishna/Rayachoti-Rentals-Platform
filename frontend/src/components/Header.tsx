@@ -102,6 +102,7 @@ export function Header() {
               </Link>
             )}
             <Link href="/discover" className={navLinkClass(pathname === "/discover")}>{lang === "te" ? "స్మార్ట్ శోధన" : "Discover"}</Link>
+            <Link href="/assistant" className={navLinkClass(pathname === "/assistant")}>{lang === "te" ? "అసిస్టెంట్" : "Ask AI"}</Link>
             {(user?.role === "tenant" || user?.role === "landlord") && <Link href="/notifications" className={navLinkClass(pathname === "/notifications")}><Bell className="mr-1 h-4 w-4" aria-hidden="true"/>{lang === "te" ? "అలర్ట్లు" : "Alerts"}{unreadCount>0?<span className="ml-1 rounded-full bg-emerald-700 px-1.5 text-xs text-white">{unreadCount>99?"99+":unreadCount}</span>:null}</Link>}
             {(user?.role === "tenant" || user?.role === "landlord") && <Link href="/visits" className={navLinkClass(pathname === "/visits")}>{lang === "te" ? "సందర్శనలు" : "Visits"}</Link>}
             <Link href="/compare" className={navLinkClass(pathname === "/compare")}>
