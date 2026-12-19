@@ -211,9 +211,12 @@ with sync_playwright() as p:
             expect(page.get_by_text("Door number 21",exact=False)).to_have_count(0)
             expect(page.get_by_text("Estimated initial rent + deposit",exact=True)).to_be_visible()
             expect(page.get_by_text("₹37,500",exact=True)).to_be_visible()
-            link=page.locator('a[href^="/login?next="]')
+            link=page.locator('#owner-contact a[href^="/login?next="]')
             expect(link).to_have_count(1)
             assert parse_qs(urlsplit(link.get_attribute("href")).query)["next"] == ["/properties/responsive-house#owner-contact"]
+            save_link=page.get_by_role("link",name="Save",exact=True)
+            expect(save_link).to_have_count(1)
+            assert parse_qs(urlsplit(save_link.get_attribute("href")).query)["next"] == ["/properties/responsive-house"]
             if width<1024:
                 page.get_by_role("link",name="Contact owner",exact=True).click()
                 expect(page.locator("#owner-contact")).to_be_in_viewport()
