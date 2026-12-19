@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Building2, MapPin, ShieldCheck } from "lucide-react";
+import { MapPin, ShieldCheck } from "lucide-react";
 import { RAYACHOTI_NEIGHBORHOODS } from "@/lib/rayachoti";
 import { useAppContext } from "./LanguageProvider";
+import { BrandMark } from "./BrandMark";
 
 export function Footer() {
   const { user } = useAppContext();
@@ -16,15 +17,13 @@ export function Footer() {
         <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
-                <Building2 className="h-4 w-4" />
-              </div>
+              <BrandMark variant="dark" className="h-11 w-11" />
               <div>
                 <h3 className="text-base font-bold text-white">
-                  Rayachoti Rentals Platform
+                  Rayachoti Rentals
                 </h3>
                 <p className="text-[11px] text-slate-400">
-                  Bala Tech IT Solution
+                  Bala Tech IT Solutions
                 </p>
               </div>
             </div>
@@ -121,7 +120,7 @@ export function Footer() {
         </nav>
         <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
           <p>
-            © {new Date().getFullYear()} Bala Tech IT Solution • Rayachoti,
+            © {new Date().getFullYear()} Bala Tech IT Solutions • Rayachoti,
             Annamayya District, AP.
           </p>
           <p>Direct Owner-to-Tenant Housing Platform</p>

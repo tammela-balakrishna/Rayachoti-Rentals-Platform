@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { Building2, Eye, EyeOff, ArrowLeft, LoaderCircle } from "lucide-react";
+import { Eye, EyeOff, ArrowLeft, LoaderCircle } from "lucide-react";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { useAppContext } from "@/components/LanguageProvider";
+import { BrandMark } from "@/components/BrandMark";
 import { authConfigured } from "@/lib/auth";
 export function useAuthText() {
   const { lang } = useAppContext();
@@ -57,11 +58,9 @@ export function AuthShell({
       <div className="flex flex-1 items-center justify-center py-3 sm:py-8">
         <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-card sm:p-8">
           <Link href="/" className="mb-6 flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white">
-              <Building2 className="h-6 w-6" />
-            </span>
+            <BrandMark className="h-12 w-12" />
             <span>
-              <span className="block font-extrabold text-slate-900">
+              <span className="block font-extrabold text-[#064E3B]">
                 Rayachoti Rentals
               </span>
               <span className="block text-xs text-slate-500">

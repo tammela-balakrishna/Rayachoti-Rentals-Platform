@@ -125,6 +125,20 @@ with sync_playwright() as p:
             width_check(page)
             if name and width in (390,1440):page.screenshot(path=str(SCREENS/f"{name}-{width}.png"),full_page=True,animations="disabled")
         run(f"{width} home",lambda:visit("/",TITLE,"home"))
+        def branding():
+            for selector in (
+                'header img[src="/brand/rayachoti-rentals-mark.svg"]',
+                'footer img[src="/brand/rayachoti-rentals-mark-inverse.svg"]',
+            ):
+                mark=page.locator(selector)
+                expect(mark).to_be_visible()
+                assert mark.evaluate("(el)=>el.decode().then(()=>el.naturalWidth > 0)")
+            icon=page.locator('link[rel="icon"][href^="/icon.svg"]').first
+            href=icon.get_attribute("href")
+            response=page.request.get(BASE+href)
+            assert response.ok and "image/svg+xml" in response.headers["content-type"]
+            width_check(page)
+        run(f"{width} SVG branding and favicon",branding)
         def filters():
             if width<640:
                 toggle=page.get_by_role("button",name="Filters",exact=True)

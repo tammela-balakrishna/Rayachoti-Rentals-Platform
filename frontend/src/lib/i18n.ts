@@ -3,7 +3,7 @@ export type Language = "en" | "te";
 export const DICTIONARY: Record<Language, Record<string, string>> = {
   en: {
     brandName: "Rayachoti Rentals",
-    operatedBy: "Operated by Bala Tech IT Solution",
+    operatedBy: "Operated by Bala Tech IT Solutions",
     heroBadge: "Annamayya District HQ • Zero Brokerage",
     heroTitle: "Find Verified Houses & Commercial Spaces in Rayachoti",
     heroSubtitle:
@@ -40,7 +40,7 @@ export const DICTIONARY: Record<Language, Record<string, string>> = {
   },
   te: {
     brandName: "రాయచోటి రెంటల్స్",
-    operatedBy: "బాలా టెక్ ఐటీ సొల్యూషన్ ద్వారా నిర్వహించబడుతుంది",
+    operatedBy: "బాలా టెక్ ఐటీ సొల్యూషన్స్ ద్వారా నిర్వహించబడుతుంది",
     heroBadge: "అన్నమయ్య జిల్లా కేంద్రం • బ్రోకరేజ్ లేదు",
     heroTitle: "రాయచోటిలో వెరిఫైడ్ ఇళ్లు మరియు షాపులు సులభంగా కనుగొనండి",
     heroSubtitle:

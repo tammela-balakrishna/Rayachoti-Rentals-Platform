@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Rayachoti Rentals</title>
+  <rect width="64" height="64" rx="13" fill="#064E3B"/>
+  <path fill="#fff" d="M16 11h16c11 0 18 7 18 16 0 5-3 9-7 12 6 3 9 7 9 12 0 6-9 10-20 12L20 53q-4-3-4-9Z" transform="translate(3 -1) scale(.88)"/>
+  <path fill="#064E3B" d="m17 27 16-11 16 11v5L33 21 17 32Z"/>
+  <path fill="#2563EB" d="M29 29h4v4h-4zm6 0h4v4h-4zm-6 6h4v4h-4zm6 0h4v4h-4z"/>
+  <path fill="#F59E0B" d="M28 49h10l-5 5Z"/>
+</svg>

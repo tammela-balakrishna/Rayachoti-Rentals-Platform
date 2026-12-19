@@ -30,6 +30,10 @@ with sync_playwright() as p:
                 assert response.status==200
                 assert page.locator("h1").count()==1
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                if route in ("login","signup"):
+                    mark=page.locator('section img[src="/brand/rayachoti-rentals-mark.svg"]')
+                    expect(mark).to_be_visible()
+                    assert mark.evaluate("(el)=>el.decode().then(()=>el.naturalWidth > 0)")
                 if route in ("login","signup") and width in (1440,390):
                     page.screenshot(path=str(SCREEN/f"{route}-{width}.png"),full_page=True,animations="disabled")
             check(f"{width}px /{route}",render)

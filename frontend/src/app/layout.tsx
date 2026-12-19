@@ -6,7 +6,7 @@ import { LanguageProvider } from "@/components/LanguageProvider";
 
 export const metadata: Metadata = {
   title: {
-    default: "Rayachoti Rentals | Verified Homes & Shops — Bala Tech IT Solution",
+    default: "Rayachoti Rentals | Verified Homes & Shops — Bala Tech IT Solutions",
     template: "%s | Rayachoti Rentals",
   },
   description:
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     "2BHK for rent in Rayachoti",
     "S.N. Colony Rayachoti rentals",
     "Masapeta house rent",
-    "Bala Tech IT Solution",
+    "Bala Tech IT Solutions",
   ],
 };
 

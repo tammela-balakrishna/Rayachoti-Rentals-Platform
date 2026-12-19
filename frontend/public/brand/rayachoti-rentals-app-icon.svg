@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Rayachoti Rentals app icon</title>
+  <rect width="128" height="128" rx="28" fill="#064E3B"/>
+  <g transform="translate(10 10) scale(.84375)">
+  <!-- B monogram, roof, building windows, and tapered location pin. -->
+  <g transform="translate(6 7) scale(.9)">
+  <path fill="#fff" d="M26 8h38c22 0 37 14 37 33 0 12-6 21-16 27 13 6 21 17 21 29 0 12-14 22-40 33L39 108C30 98 26 91 26 81Z" transform="translate(0 -5)"/>
+  <path fill="#064E3B" d="M26 51 40 41v-9h8v4l24-17 24 17v10L72 29 26 62Z" transform="translate(0 2)"/>
+  <path fill="#064E3B" d="M46 54 66 40 82 51c5 4 8 8 8 13 0 9-7 15-17 15H46Z"/>
+  <g fill="#2563EB">
+    <rect x="60" y="54" width="8" height="8" rx="1.5"/>
+    <rect x="70" y="54" width="8" height="8" rx="1.5"/>
+    <rect x="60" y="64" width="8" height="8" rx="1.5"/>
+    <rect x="70" y="64" width="8" height="8" rx="1.5"/>
+  </g>
+  <path fill="#064E3B" d="M46 85h27c11 0 19 6 19 14s-8 13-19 13H46Z" transform="translate(0 -4)"/>
+  <g fill="#fff">
+    <rect x="60" y="86" width="8" height="8" rx="1.5"/>
+    <rect x="70" y="86" width="8" height="8" rx="1.5"/>
+    <rect x="60" y="96" width="8" height="8" rx="1.5"/>
+    <rect x="70" y="96" width="8" height="8" rx="1.5"/>
+  </g>
+  <path fill="#F59E0B" d="M56 110h21c2 0 3 2 1 3l-10 8a2 2 0 0 1-3 0l-10-8c-2-1-1-3 1-3Z"/>
+  </g>
+  </g>
+</svg>

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
-  Building2,
   LogOut,
   Menu,
   X,
@@ -12,6 +11,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useAppContext } from "./LanguageProvider";
+import { BrandMark } from "./BrandMark";
 
 export function Header() {
   const pathname = usePathname();
@@ -46,11 +46,9 @@ export function Header() {
     <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6 xl:gap-3 xl:py-3">
         <Link href="/" onClick={() => setMenuOpen(false)} className="group flex min-w-0 flex-1 items-center gap-2 xl:flex-none xl:gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-700 to-brand-500 text-white shadow-sm ring-1 ring-brand-700/20 transition group-hover:scale-105">
-            <Building2 className="h-5 w-5" />
-          </div>
+          <BrandMark className="h-11 w-11 transition group-hover:scale-105" />
           <div className="min-w-0">
-            <p className="break-words text-sm sm:text-base font-extrabold tracking-tight text-slate-900">
+            <p className="break-words text-sm sm:text-base font-extrabold tracking-tight text-[#064E3B]">
               {t("brandName")}
             </p>
             <p className="text-[10px] leading-tight font-medium text-slate-500 sm:text-[11px]">
