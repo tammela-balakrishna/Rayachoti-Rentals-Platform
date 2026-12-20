@@ -1,10 +1,10 @@
 """Private voice draft, digest preference/inbox and visit planning APIs."""
 from typing import Literal
-from datetime import timedelta
+from datetime import datetime, timedelta
 import uuid
 from fastapi import APIRouter,Depends,Response,HTTPException
 from pydantic import BaseModel,ConfigDict,Field,field_validator
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.config import settings
@@ -13,6 +13,9 @@ from app.models.base import utc_now
 from app.models.market_automation import DigestPreference,DigestIssue
 from app.models.property import Property,BHKType
 from app.models.saved_property import SavedProperty
+from app.models.rental_requirement import RentalRequirement
+from app.models.property_lifecycle import PropertyInterest
+from app.models.notification import Notification, ListingAlert
 from app.models.property_visit import PropertyVisitBooking,PropertyVisitSlot
 from app.models.user import User,UserRole
 from app.routers.discovery import provider_allowed
@@ -24,6 +27,47 @@ from app.utils.deps import require_roles
 router=APIRouter(prefix="/automation",tags=["Rental productivity"])
 tenant=require_roles(UserRole.TENANT)
 landlord=require_roles(UserRole.LANDLORD)
+
+class TenantOverview(BaseModel):
+    saved_count: int
+    open_requirements: int
+    vacancy_subscriptions: int
+    future_visits: int
+    unread_notifications: int
+    listing_alerts_enabled: bool
+    digest_enabled: bool
+    digest_cadence: Literal["daily", "weekly"] | None = None
+    next_digest_at: datetime | None = None
+
+
+@router.get("/tenant-overview", response_model=TenantOverview)
+async def tenant_overview(response: Response, user: User = Depends(tenant), db: AsyncSession = Depends(get_db)):
+    """One private snapshot of the signed-in tenant's existing tools."""
+    response.headers["Cache-Control"] = "private, no-store"
+    now = utc_now()
+    def count(model, *conditions):
+        return select(func.count()).select_from(model).where(*conditions).scalar_subquery()
+    visits = (select(func.count()).select_from(PropertyVisitBooking)
+              .join(PropertyVisitSlot, PropertyVisitSlot.id == PropertyVisitBooking.slot_id)
+              .join(Property, Property.id == PropertyVisitSlot.property_id)
+              .where(PropertyVisitBooking.tenant_id == user.id,
+                     PropertyVisitBooking.status.in_(("pending", "confirmed")),
+                     PropertyVisitSlot.starts_at > now, *public_conditions(now)).scalar_subquery())
+    row = (await db.execute(select(
+        count(SavedProperty, SavedProperty.tenant_id == user.id).label("saved_count"),
+        count(RentalRequirement, RentalRequirement.tenant_id == user.id,
+              RentalRequirement.closed_at.is_(None), RentalRequirement.expires_at > now).label("open_requirements"),
+        count(PropertyInterest, PropertyInterest.tenant_id == user.id).label("vacancy_subscriptions"),
+        visits.label("future_visits"),
+        count(Notification, Notification.user_id == user.id, Notification.read_at.is_(None)).label("unread_notifications"),
+    ))).mappings().one()
+    alert = await db.get(ListingAlert, user.id)
+    digest = await db.get(DigestPreference, user.id)
+    return TenantOverview(**dict(row), listing_alerts_enabled=bool(alert and alert.enabled),
+                          digest_enabled=bool(digest and digest.enabled),
+                          digest_cadence=digest.cadence if digest and digest.enabled else None,
+                          next_digest_at=digest.next_run_at if digest and digest.enabled else None)
+
 
 class DigestInput(BaseModel):
     model_config=ConfigDict(extra="forbid")
@@ -102,7 +146,7 @@ async def draft(data:VoiceInput,response:Response,user:User=Depends(landlord),db
     result,source=await voice_draft(safe,bool(permitted and settings.GEMINI_API_KEY and await provider_allowed(db,user,"gemini-listing")))
     if permitted: await record_provider_response(db,"voice_listing",source)
     fields=result.model_dump(mode="json",exclude_none=True,exclude_defaults=True)
-    return {"draft":fields,"source":source,"missing":[k for k in ("title","neighborhood_slug","bhk_type","rent_amount","security_deposit") if k not in fields]}
+    return {"draft":fields,"source":source,"missing":[k for k in ("title","neighborhood_slug","bhk_type","rent_amount","security_deposit","furnishing") if k not in fields]}
 
 def route_point(prop,starts_at=None,booking_id=None):
     lat,lon=prop.latitude,prop.longitude

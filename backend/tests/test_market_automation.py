@@ -22,10 +22,20 @@ async def test_voice_draft_and_roles(client,db_session):
     r=await client.post(ROOT+"/voice-draft",headers=owner,json=payload)
     assert r.status_code==200,r.text
     d=r.json();assert d["source"]=="basic" and d["draft"]["rent_amount"]==8500 and d["draft"]["security_deposit"]==17000
-    assert "title" in d["missing"]
+    assert d["draft"]["title"]=="2BHK rental in Masapeta"
+    assert d["draft"]["title_te"] and "furnishing" in d["missing"]
     assert (await client.get("/api/v1/properties")).json()["total"]==0
     r=await client.post(ROOT+"/voice-draft",headers=owner,json={"text":"మాసపేట 2BHK అద్దె ౮౫౦౦ డిపాజిట్ ౧౭౦౦౦"})
     assert r.json()["draft"]["rent_amount"]==8500
+    from app.services.property_service import local_date
+    future=(local_date(utc_now())+timedelta(days=10)).isoformat()
+    r=await client.post(ROOT+"/voice-draft",headers=owner,json={"text":f"2BHK Masapeta rent 8000 deposit 0 available from {future}, car parking available, no cctv"})
+    data=r.json()["draft"]
+    assert data["available_from"]==future and data["security_deposit"]==0
+    assert data["amenities"]=={"car_parking":True,"cctv":False}
+    r=await client.post(ROOT+"/voice-draft",headers=owner,json={"text":"2BHK in Masapeta, parking, available from 1900-01-01"})
+    assert "available_from" not in r.json()["draft"] and "amenities" not in r.json()["draft"]
+    assert "rent_amount" in r.json()["missing"]
 
 @pytest.mark.asyncio
 async def test_digest_dedup_quiet_unsubscribe_and_privacy(client,db_session):
@@ -113,3 +123,46 @@ async def test_digest_cadence_reschedules_without_duplicate_run(client,db_sessio
     res=await client.put(ROOT+"/digest",headers=tenant,json=pref_payload)
     next_due=aware(datetime.fromisoformat(res.json()["next_run_at"]))
     assert abs((next_due-(now+timedelta(days=7,hours=-2))).total_seconds())<1
+
+
+@pytest.mark.asyncio
+async def test_tenant_overview_only_own_records(client,db_session):
+    from app.models.notification import Notification,ListingAlert
+    from app.models.property_lifecycle import PropertyInterest
+    from app.models.rental_requirement import RentalRequirement
+    from app.services.property_service import local_date
+    owner,oid=await signup(client,"9000060551","landlord")
+    tenant,tid=await signup(client,"9000060552","tenant")
+    other,_=await signup(client,"9000060553","tenant")
+    uid=uuid.UUID(tid);now=utc_now()
+    p=(await client.post("/api/v1/properties",headers=owner,json=listing())).json()
+    pid=uuid.UUID(p["id"])
+    db_session.add_all([
+        SavedProperty(tenant_id=uid,property_id=pid),
+        PropertyInterest(tenant_id=uid,property_id=pid),
+        RentalRequirement(tenant_id=uid,bhk_type="1BHK",max_rent=5000,expires_at=now+timedelta(days=7)),
+        RentalRequirement(tenant_id=uid,bhk_type="2BHK",max_rent=9000,expires_at=now-timedelta(days=1)),
+        ListingAlert(user_id=uid,enabled=True),
+        Notification(user_id=uid,event_key="tenant-test",kind="new_listing",path="/"),
+        Notification(user_id=uid,event_key="tenant-read",kind="new_listing",path="/",read_at=now),
+    ])
+    slot=PropertyVisitSlot(property_id=pid,owner_id=uuid.UUID(oid),starts_at=now+timedelta(days=1))
+    db_session.add(slot);await db_session.flush()
+    booking=PropertyVisitBooking(slot_id=slot.id,tenant_id=uid,status="confirmed")
+    db_session.add(booking);await db_session.commit()
+    await client.put(ROOT+"/digest",headers=tenant,json={"enabled":True,"cadence":"weekly"})
+    endpoint=ROOT+"/tenant-overview"
+    assert (await client.get(endpoint)).status_code==401
+    assert (await client.get(endpoint,headers=owner)).status_code==403
+    r=await client.get(endpoint,headers=tenant)
+    assert r.status_code==200,r.text
+    assert "no-store" in r.headers["cache-control"]
+    data=r.json()
+    for k in ("saved_count","open_requirements","vacancy_subscriptions","future_visits","unread_notifications"): assert data[k]==1
+    assert data["listing_alerts_enabled"] and data["digest_cadence"]=="weekly"
+    assert "tenant_id" not in r.text and str(uid) not in r.text
+    data=(await client.get(endpoint,headers=other)).json()
+    assert all(data[k]==0 for k in ("saved_count","open_requirements","vacancy_subscriptions","future_visits","unread_notifications"))
+    assert not data["digest_enabled"]
+    booking.status="cancelled";await db_session.commit()
+    assert (await client.get(endpoint,headers=tenant)).json()["future_visits"]==0

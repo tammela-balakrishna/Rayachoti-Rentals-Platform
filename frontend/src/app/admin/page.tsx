@@ -303,6 +303,10 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-5 sm:space-y-8">
+      <nav aria-label="Rental operations" className="flex flex-wrap gap-2">
+        <Link href="/market-intelligence" className="inline-flex min-h-11 items-center rounded-xl border bg-white px-4 py-2 text-sm font-semibold text-emerald-800">Market intelligence / మార్కెట్ విశ్లేషణ</Link>
+        <Link href="/reports" className="inline-flex min-h-11 items-center rounded-xl border bg-white px-4 py-2 text-sm font-semibold text-emerald-800">Community reports / సమాజ నివేదికలు</Link>
+      </nav>
       {/* Header Banner */}
       <div className="rounded-3xl bg-gradient-to-r from-slate-950 via-brand-900 to-brand-700 p-4 text-white shadow-xl sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">

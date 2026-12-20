@@ -12,7 +12,7 @@ This branch builds on the lifecycle and discovery release. It keeps the existing
 | Tenant demand | /market-intelligence | Real recorded requirements and structured smart searches, public active supply, min/max/median rent, budget/type/weekly/locality breakdowns, small-cell suppression, CSV, approximate geographic demand markers and demand intensity cards; admin response-monitoring (not API billing calls) and report coverage |
 | Voice listing | Owner dashboard → voice draft | Browser Telugu/English transcription or typed input; Gemini optional, structured-only extraction, missing-fields feedback, manual review and publish; never sends an API mutation to publish |
 | Rental digest | /digest via Notifications | Explicit daily/weekly opt-in; filters; IST quiet hours; availability-cycle dedup; in-app issues; existing FCM worker when configured; disable to pause; private issue links |
-| Visit route | /visit-plan via Saved or Visits | Confirmed appointments and shortlist; recently viewed public properties are kept only in the current browser tab and cleared on logout; manual/chronological order; optional bounded Geoapify routing from coarse grid only; walking, motorcycle and car; fallback straight-line estimates |
+| Visit route | /visit-plan via Saved or Visits | Confirmed appointments and shortlist; recently viewed public properties are kept only in the current browser tab and cleared on logout; appointment-aware suggested and manual order; optional bounded Geoapify routing from coarse grid only; walking, motorcycle and car; fallback straight-line estimates |
 | Lifecycle history | Owner dashboard listing timeline | Existing status/rent/inspection events and forward-only days-on-market/period observations. No historical duration invented before new snapshots. |
 
 ## New migrations
@@ -36,3 +36,14 @@ The permanent board can be downloaded directly as A4 PDF (2480 × 3508 embedded 
 The owner/admin demand page includes an approximate geographic marker map alongside the existing locality cards and CSV. Anchors use already-public coarse listing grid cells or an explicit, quota-limited Geoapify lookup for a curated locality. Missing or ambiguous locations remain unmapped; an unavailable tile service displays a coordinate grid instead of invented streets. Demand counts below three stay suppressed; overlapping localities can be inspected separately. Neither the map nor the CSV estimates town-wide demand.
 
 Digest frequency and quiet-time edits recalculate the next run without replaying previously delivered availability cycles. Assigned field staff and administrators can review report audit histories, with event times in IST. No new schema or paid service is required for these refinements.
+
+
+### Unified tenant workspace and completion workflows
+
+- `/my-rentals` groups saved homes, open requirements, upcoming visit requests, vacancy follows, recent views and rental digest settings. The tenant-only `GET /api/v1/automation/tenant-overview` reads counts from the signed-in tenant's records; optional digest scheduling fields reflect the actual saved preference.
+- Voice drafts offer a guided bilingual review of locality, type, rent, deposit, furnishing and availability date. The basic parser works without Gemini and accepts explicitly stated amenities and a labeled ISO availability date. Descriptions are built from extracted facts, not AI-invented promotional claims. Corrections transfer into the owner form; the owner must still enter a private address and publish. New forms have no placeholder sample rent, deposit or amenity selections.
+- Suggested visit order preserves confirmed appointment times, estimates a 30-minute visit and a 10-minute travel buffer, and attempts to fit saved stops into a same-day gap. Unplaced stops stay suggestions, not appointments. Unknown travel times and scheduling conflicts are surfaced; users may still reorder stops manually. Nothing reschedules an existing booking.
+- Upcoming availability confirmation and expected-date reminders have separate idempotency keys. Reaching the expected date does not make a property available; the owner must confirm it.
+- Admin-only `GET /api/v1/intelligence/listing-review` supports `scope=needs_review|all` with bounded offset/limit. The market intelligence page shows actual availability, confirmation dates, field verification and the existing property timeline. Private address/contact data are excluded.
+
+These completion changes require no additional schema migration beyond the four additive revisions above. Browser tests use isolated mocked identities and providers; production delivery, real routing, microphones and live billing are not verified by those tests.

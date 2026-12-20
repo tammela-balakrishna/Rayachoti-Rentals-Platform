@@ -84,3 +84,26 @@ async def test_demand_map_coarse_coordinates_and_lookup(client,db_session,monkey
         return [{"label":"Rayachoti","lat":14.06,"lon":78.75}],"geoapify"
     monkeypatch.setattr(intelligence,"geocode_landmark",generic)
     assert (await client.get(path,headers=owner)).json()["position"] is None
+
+@pytest.mark.asyncio
+async def test_admin_listing_freshness_queue(client,db_session,monkeypatch):
+    from tests.test_owner_acquisition import staff_headers
+    from app.models.property import Property
+    owner,_=await signup(client,"9000060439","landlord")
+    tenant,_=await signup(client,"9000060440","tenant")
+    (admin,_),(agent,_),_=await staff_headers(db_session,monkeypatch)
+    p=(await client.post("/api/v1/properties",headers=owner,json=listing())).json()
+    endpoint="/api/v1/intelligence/listing-review"
+    for h in (owner,tenant,agent):
+        assert (await client.get(endpoint,headers=h)).status_code==403
+    assert (await client.get(endpoint,headers=admin)).json()["items"]==[]
+    prop=await db_session.get(Property,uuid.UUID(p["id"]))
+    prop.availability_expires_at=utc_now()-timedelta(days=1)
+    await db_session.commit()
+    r=await client.get(endpoint,headers=admin)
+    assert r.status_code==200,r.text
+    assert r.json()["items"][0]["state"]=="confirmation_pending"
+    assert "full_address" not in r.text and "Private door" not in r.text and "owner_id" not in r.text
+    all_result=await client.get(endpoint+"?scope=all&limit=1",headers=admin)
+    assert all_result.status_code==200
+    assert all_result.json()["items"][0]["id"]==p["id"]

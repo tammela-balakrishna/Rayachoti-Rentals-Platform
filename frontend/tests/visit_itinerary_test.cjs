@@ -1,0 +1,15 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),ts=require("typescript"),path=require("node:path");
+const source=fs.readFileSync(path.join(__dirname,"../src/lib/visit-itinerary.ts"),"utf8");
+const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const mod={exports:{}};new Function("module","exports",code)(mod,mod.exports);
+const {suggestVisitOrder,itineraryTimes}=mod.exports;
+const stop=(id,lat,time=null)=>({property_id:id,title:id,neighborhood:"Rayachoti",lat,lon:78.75,starts_at:time,booking_id:time?id:null});
+const a=stop("a",14.05,"2027-01-01T09:00:00+05:30"),b=stop("b",14.06,"2027-01-01T12:00:00+05:30"),c=stop("c",14.05),unknown=stop("unknown",null);
+assert.deepEqual(suggestVisitOrder([b,c,a,unknown],4).map(x=>x.title),["a","c","b","unknown"]);
+assert.equal(itineraryTimes([a,c,b],[10,10])[1].suggestedAt,"2027-01-01T04:20:00.000Z");
+const tight=stop("tight",14.06,"2027-01-01T10:00:00+05:30");
+assert.deepEqual(suggestVisitOrder([tight,a,c],4).map(x=>x.title),["a","tight","c"]);
+assert.equal(itineraryTimes([a,c,tight],[10,10])[2].conflict,true);
+assert.equal(itineraryTimes([a,unknown,b],[null,null])[2].unknownTravel,true);
+assert.equal(itineraryTimes([b,a],[10])[1].conflict,true);
+console.log("Visit itinerary: 6 passed");

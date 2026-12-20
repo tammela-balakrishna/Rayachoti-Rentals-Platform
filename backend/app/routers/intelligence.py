@@ -4,7 +4,7 @@ from datetime import datetime
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import select, func
+from sqlalchemy import select, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.models.base import utc_now
@@ -16,7 +16,7 @@ from app.models.market import VacancyReport
 from app.models.notification import Notification
 from app.models.auth_attempt import AuthAttempt
 from app.routers.market import owned_property, private, owner, admin
-from app.services.property_service import discoverable_conditions, public_conditions
+from app.services.property_service import discoverable_conditions, public_conditions, availability_state
 from app.services.market_intelligence import demand_snapshot, AREAS
 from app.services.discovery_service import geocode_landmark, in_area
 from app.routers.discovery import provider_allowed
@@ -176,3 +176,27 @@ async def operations(response:Response,user:User=Depends(admin),db:AsyncSession=
         "push_pending":await db.scalar(select(func.count()).select_from(Notification).where(Notification.push_done.is_(False))),
         "push_closed":await db.scalar(select(func.count()).select_from(Notification).where(Notification.push_done.is_(True))),
         "push_retried":await db.scalar(select(func.count()).select_from(Notification).where(Notification.push_attempts>0))}
+
+
+@router.get("/listing-review")
+async def listing_review(response:Response,scope:Literal["all","needs_review"]="needs_review",
+                         offset:int=Query(0,ge=0,le=100000),limit:int=Query(20,ge=1,le=50),
+                         user:User=Depends(admin),db:AsyncSession=Depends(get_db)):
+    """Private freshness queue; precise addresses, contacts and tenant data excluded."""
+    private(response)
+    now=utc_now()
+    query=select(Property.id,Property.title,Property.neighborhood,Property.rental_status,
+        Property.is_active,Property.availability_upcoming,Property.available_from,
+        Property.availability_confirmed_at,Property.availability_expires_at,
+        Property.plan_expires_at,Property.is_verified,User.is_active.label("owner_active")).join(User,User.id==Property.owner_id)
+    if scope=="needs_review":
+        # Include active listings not actually available now, including upcoming,
+        # disabled-owner and expired confirmation cases; paused listings are in All.
+        query=query.where(Property.is_active.is_(True),
+                          func.coalesce(and_(*public_conditions(now)),False).is_(False))
+    rows=(await db.execute(query.order_by(Property.created_at.desc(),Property.id).offset(offset).limit(limit+1))).all()
+    return {"items":[{"id":r.id,"title":r.title,"neighborhood":r.neighborhood,
+            "state":availability_state(r,now) if r.owner_active else "unavailable",
+            "verified":r.is_verified,"confirmed_at":r.availability_confirmed_at,
+            "expected_date":r.available_from,"confirmation_expires_at":r.availability_expires_at}
+            for r in rows[:limit]],"has_more":len(rows)>limit}

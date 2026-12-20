@@ -61,22 +61,17 @@ export default function LandlordDashboardPage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [expectedDate,setExpectedDate]=useState("");
-  const [rentAmount, setRentAmount] = useState("8500");
-  const [securityDeposit, setSecurityDeposit] = useState("17000");
-  const [bhkType, setBhkType] = useState<BHKType>("2BHK");
-  const [targetTenant, setTargetTenant] = useState<TargetTenant>("Family");
+  const [rentAmount, setRentAmount] = useState("");
+  const [securityDeposit, setSecurityDeposit] = useState("");
+  const [bhkType, setBhkType] = useState<BHKType | "">("");
+  const [targetTenant, setTargetTenant] = useState<TargetTenant | "">("");
   const [furnishing, setFurnishing] =
-    useState<FurnishingType>("Semi-Furnished");
-  const [neighborhood, setNeighborhood] = useState(
-    RAYACHOTI_NEIGHBORHOODS[0].nameEn
-  );
+    useState<FurnishingType | "">("");
+  const [neighborhood, setNeighborhood] = useState("");
   const [landmark, setLandmark] = useState("");
   const [fullAddress, setFullAddress] = useState("");
   const [mapPoint,setMapPoint]=useState<Point|null>(null);
-  const [amenities, setAmenities] = useState<Record<string, boolean>>({
-    water_24x7: true,
-    bike_parking: true,
-  });
+  const [amenities, setAmenities] = useState<Record<string, boolean>>({});
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [uploadingMedia, setUploadingMedia] = useState(false);
 
@@ -160,6 +155,7 @@ export default function LandlordDashboardPage() {
       });
       setTitle("");
       setDescription("");
+      setRentAmount("");setSecurityDeposit("");setBhkType("");setTargetTenant("");setFurnishing("");setNeighborhood("");setAmenities({});
       setExpectedDate("");
       setLandmark("");
       setMapPoint(null);
@@ -429,16 +425,17 @@ export default function LandlordDashboardPage() {
           </h2>
 
           {user.role==="landlord"&&<VoiceListing onApply={d=>{
-            setTitle(d.title||"");setDescription(d.description||"");setRentAmount(d.rent_amount===undefined?"":String(d.rent_amount));setSecurityDeposit(d.security_deposit===undefined?"":String(d.security_deposit));
-            setBhkType((d.bhk_type||"") as BHKType);setNeighborhood(RAYACHOTI_NEIGHBORHOODS.find(a=>a.slug===d.neighborhood_slug)?.nameEn||"");
-            setTargetTenant(d.target_tenant||"Any");setFurnishing((d.furnishing||"") as FurnishingType);setAmenities(d.amenities||{});setExpectedDate(d.available_from&&d.available_from>=indiaDate()?d.available_from:"");
+            if(d.title)setTitle(d.title);if(d.description)setDescription(d.description);if(d.rent_amount!==undefined)setRentAmount(String(d.rent_amount));if(d.security_deposit!==undefined)setSecurityDeposit(String(d.security_deposit));
+            if(d.bhk_type)setBhkType(d.bhk_type);const area=RAYACHOTI_NEIGHBORHOODS.find(a=>a.slug===d.neighborhood_slug);if(area)setNeighborhood(area.nameEn);
+            if(d.target_tenant)setTargetTenant(d.target_tenant);if(d.furnishing)setFurnishing(d.furnishing);if(d.amenities)setAmenities(old=>({...old,...d.amenities}));if(d.available_from&&d.available_from>=indiaDate())setExpectedDate(d.available_from);
             setFeedback(tr("Draft copied. Review, select missing details, and publish manually.","డ్రాఫ్ట్ కాపీ అయింది. వివరాలు తనిఖీ చేసి ప్రచురించండి."));
           }}/>}
           <label className="block text-sm font-semibold text-slate-700">{tr("Expected vacancy date (optional if available now)","ఇప్పుడే అందుబాటులో ఉంటే తేదీ అవసరం లేదు")}<input className="mt-1 block w-full min-w-0 rounded-xl border p-3" type="date" min={indiaDate()} value={expectedDate} onChange={e=>setExpectedDate(e.target.value)}/></label>
           <input
             type="text"
             required
-            value={title}
+            aria-label={tr("Property title","ఆస్తి శీర్షిక")}
+              value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={tr("Title (e.g. Spacious 2BHK near S.N. Colony Park)","శీర్షిక (ఉదా: ఎస్.ఎన్ కాలనీలో 2BHK)")}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
@@ -447,11 +444,12 @@ export default function LandlordDashboardPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <select
               required
+              aria-label={tr("Locality","ప్రాంతం")}
               value={neighborhood}
               onChange={(e) => setNeighborhood(e.target.value)}
               className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             >
-              <option value="" disabled>Choose locality</option>
+              <option value="" disabled>{tr("Choose locality","ప్రాంతం ఎంచుకోండి")}</option>
               {RAYACHOTI_NEIGHBORHOODS.map((n) => (
                 <option key={n.slug} value={n.nameEn}>
                   {lang === "te" ? n.nameTe : n.nameEn}
@@ -460,11 +458,12 @@ export default function LandlordDashboardPage() {
             </select>
             <select
               required
+              aria-label={tr("Rental type","ఆస్తి రకం")}
               value={bhkType}
               onChange={(e) => setBhkType(e.target.value as BHKType)}
               className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             >
-              <option value="" disabled>Choose rental type</option>
+              <option value="" disabled>{tr("Choose rental type","ఆస్తి రకం ఎంచుకోండి")}</option>
               {BHK_OPTIONS.map((b) => (
                 <option key={b} value={b}>
                   {rentalTypeLabel(b, lang)}
@@ -477,7 +476,9 @@ export default function LandlordDashboardPage() {
             <input
               type="number"
               required
-              min={500}
+              min={1}
+              max={500000}
+              aria-label={tr("Monthly rent","నెల అద్దె")}
               value={rentAmount}
               onChange={(e) => setRentAmount(e.target.value)}
               placeholder={tr("Monthly Rent (₹)","నెల అద్దె (₹)")}
@@ -487,19 +488,24 @@ export default function LandlordDashboardPage() {
               type="number"
               required
               min={0}
+              max={2000000}
+              aria-label={tr("Security deposit","డిపాజిట్")}
               value={securityDeposit}
               onChange={(e) => setSecurityDeposit(e.target.value)}
-              placeholder="Deposit (₹)"
+              placeholder={tr("Deposit (₹)","డిపాజిట్ (₹)")}
               className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <select
+              required
+              aria-label={tr("Tenant preference","అద్దెదారు ప్రాధాన్యత")}
               value={targetTenant}
               onChange={(e) => setTargetTenant(e.target.value as TargetTenant)}
               className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             >
+              <option value="" disabled>{tr("Choose tenant preference","అద్దెదారు ప్రాధాన్యత ఎంచుకోండి")}</option>
               {TARGET_TENANT_OPTIONS.map((tt) => (
                 <option key={tt} value={tt}>
                   {tt}
@@ -508,11 +514,12 @@ export default function LandlordDashboardPage() {
             </select>
             <select
               required
+              aria-label={tr("Furnishing","ఫర్నిషింగ్")}
               value={furnishing}
               onChange={(e) => setFurnishing(e.target.value as FurnishingType)}
               className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             >
-              <option value="" disabled>Choose furnishing</option>
+              <option value="" disabled>{tr("Choose furnishing","ఫర్నిషింగ్ ఎంచుకోండి")}</option>
               {FURNISHING_OPTIONS.map((f) => (
                 <option key={f} value={f}>
                   {f}
@@ -523,27 +530,30 @@ export default function LandlordDashboardPage() {
 
           <input
             type="text"
-            value={landmark}
+            aria-label={tr("Nearby landmark","దగ్గరలోని గుర్తు")}
+              value={landmark}
             onChange={(e) => setLandmark(e.target.value)}
-            placeholder="Nearby Landmark (e.g. Opp. Govt Hospital)"
+            placeholder={tr("Nearby Landmark (e.g. Opp. Govt Hospital)","దగ్గరలోని గుర్తు (ఉదా: ప్రభుత్వ ఆసుపత్రి)")}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
           />
 
           <textarea
             required
             rows={2}
-            value={fullAddress}
+            aria-label={tr("Private full address","పూర్తి ప్రైవేట్ చిరునామా")}
+              value={fullAddress}
             onChange={(e) => setFullAddress(e.target.value)}
-            placeholder="Door No, Street, Colony, Rayachoti"
+            placeholder={tr("Door No, Street, Colony, Rayachoti","ఇంటి నంబర్, వీధి, కాలనీ, రాయచోటి")}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
           />
           <RentalLocationPicker point={mapPoint} onChange={setMapPoint}/>
 
           <textarea
             rows={2}
-            value={description}
+            aria-label={tr("Additional details","అదనపు వివరాలు")}
+              value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Additional details (floor, water timings, rules...)"
+            placeholder={tr("Additional details (floor, water timings, rules...)","అదనపు వివరాలు (అంతస్తు, నీటి సమయాలు, నియమాలు...)")}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
           />
 

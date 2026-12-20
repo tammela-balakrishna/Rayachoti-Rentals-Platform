@@ -96,6 +96,8 @@ export function Header() {
               </Link>
             )}
 
+            {user?.role === "tenant" && <Link href="/my-rentals" className={navLinkClass(pathname === "/my-rentals")}>{lang === "te" ? "నా అద్దె ఆస్తులు" : "My rentals"}</Link>}
+
             {(isGuest || user?.role === "tenant") && (
               <Link href="/saved" className={navLinkClass(pathname === "/saved")}>
                 {lang === "te" ? "సేవ్ చేసినవి" : "Saved"}{savedIds.length > 0 ? ` (${savedIds.length})` : ""}
@@ -186,7 +188,7 @@ export function Header() {
                         ? "/admin/verifications"
                         : isOwner
                           ? "/dashboard"
-                          : "/"
+                          : "/my-rentals"
                   }
                   className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-700 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600"
                 >

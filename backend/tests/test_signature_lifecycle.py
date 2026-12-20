@@ -119,3 +119,25 @@ def test_signature_migration_preserves_existing_records():
         with pytest.raises(RuntimeError):
             migration.downgrade()
     engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_upcoming_reminder_not_suppressed_by_earlier_confirmation(client,db_session):
+    owner,oid=await signup(client,"9000060202","landlord")
+    now=datetime.now(timezone.utc)
+    expected=local_date(now)+timedelta(days=10)
+    created=await client.post(ROOT,headers=owner,json=listing(available_from=expected.isoformat()))
+    assert created.status_code==201,created.text
+    prop=await db_session.get(Property,uuid.UUID(created.json()["id"]))
+    prop.availability_expires_at=now+timedelta(hours=1)
+    await db_session.commit()
+    assert await availability_reminders(db_session,now+timedelta(hours=2))==1
+    await db_session.commit()
+    due=now+timedelta(days=10)
+    assert await availability_reminders(db_session,due)==1
+    await db_session.commit()
+    assert await availability_reminders(db_session,due)==0
+    keys=(await db_session.scalars(select(Notification.event_key).where(Notification.user_id==uuid.UUID(oid)))).all()
+    assert any(k.startswith("availability:") for k in keys)
+    assert any(k.startswith("upcoming-due:") for k in keys)
+    assert (await client.get(ROOT)).json()["total"]==0
