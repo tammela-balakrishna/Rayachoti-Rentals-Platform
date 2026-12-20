@@ -40,7 +40,6 @@ export default function CallbackPage() {
     [name, setName] = useState(""),
     [phone, setPhone] = useState(""),
     [role, setRole] = useState<"tenant" | "landlord">("tenant"),
-    [oauth, setOauth] = useState(false),
     [accepted, setAccepted] = useState(false),
     [legalVersion, setLegalVersion] = useState("");
   function finish(user: UserPublic) {
@@ -168,7 +167,6 @@ export default function CallbackPage() {
         setName(fullName);
         setPhone(mobile);
         setRole(verifiedRole);
-        setOauth(isOAuth);
         const response = await fetch(
           getApiBaseUrl() + "/api/v1/legal/version",
           { cache: "no-store" },
@@ -180,7 +178,7 @@ export default function CallbackPage() {
         const consent =
           metadata.legal_accepted === true &&
           metadata.legal_version === version;
-        setAccepted(consent);
+        setAccepted(!isOAuth && consent);
         if (
           !isOAuth &&
           consent &&
@@ -233,7 +231,7 @@ export default function CallbackPage() {
         {
           name: name.trim(),
           phone,
-          role: oauth ? "tenant" : role,
+          role,
           preferred_lang: lang,
           legal_version: legalVersion,
           legal_accepted: accepted,
@@ -266,8 +264,8 @@ export default function CallbackPage() {
           <label className="block text-sm font-semibold">
             {t("Account type", "ఖాతా రకం")}
             <select
-              disabled={oauth || busy}
-              value={oauth ? "tenant" : role}
+              disabled={busy}
+              value={role}
               onChange={(e) =>
                 setRole(
                   e.target.value === "landlord" ? "landlord" : "tenant",
@@ -276,11 +274,9 @@ export default function CallbackPage() {
               className="mt-1 block min-h-11 w-full rounded-xl border border-slate-300 p-2"
             >
               <option value="tenant">{t("Tenant", "అద్దెదారు")}</option>
-              {!oauth && (
-                <option value="landlord">
-                  {t("Property owner", "ఆస్తి యజమాని")}
-                </option>
-              )}
+              <option value="landlord">
+                {t("Property owner", "ఆస్తి యజమాని")}
+              </option>
             </select>
           </label>
           <Field

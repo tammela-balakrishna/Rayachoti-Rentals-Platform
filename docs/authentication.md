@@ -4,7 +4,7 @@ Supabase Auth is the browser's only session provider. FastAPI validates the exac
 bearer token via Supabase /auth/v1/user (signature validation by the issuer),
 then rejects wrong issuer/audience/subject/expiry and loads the application
 profile with the unique auth_user_id. Daily sign-in uses email/password for all roles
-or Google for tenants; email OTP is only for signup confirmation. After
+or Google for tenants and property owners; email OTP is only for signup confirmation. After
 confirmation the browser ends the temporary session and asks for the password.
 FastAPI rejects OTP-only application sessions. Existing OTP-only users should set
 a password using recovery before rollout. The provider's native OTP endpoint remains
@@ -70,9 +70,9 @@ and MFA. Browser metadata is onboarding input only, never authority for staff ro
    enable Confirm email, set minimum password length >=8, enable TOTP MFA.
    Configure the Site URL and allowlist exact app origins + /auth/callback
    and /reset-password (including http://localhost:3000 for local tests).
-   In Google Cloud OAuth Testing, add tenant test addresses; configure the
+   In Google Cloud OAuth Testing, add tenant and property-owner test addresses; configure the
    Supabase callback URL shown by the dashboard as the authorized redirect URI.
-   Do not expose the client secret. Google OAuth is tenant-only at the backend.
+   Do not expose the client secret. Google OAuth is allowed for tenants and landlords, never staff. New Google users choose Tenant or Property owner in the verified profile form and explicitly accept the current legal policies; an existing linked user retains the application ID and stored role. Unlinked account conflicts still require the controlled migration process. No additional database migration is needed for this change.
 5. Supabase Auth SMTP: configure the already authorized Gmail SMTP inbox
    using an app password with 2-step verification. Never commit SMTP secrets.
    Set email OTP length to 8 to match the frontend default, or set
@@ -91,7 +91,7 @@ and MFA. Browser metadata is onboarding input only, never authority for staff ro
    globally sign out and sign in again. MFA is not bypassed by reset.
    Lost authenticator recovery must be performed by an authorized Supabase
    operator after identity verification; do not allow self-service MFA bypass.
-7. Test tenant Google and email/password; landlord password; signup email verification;
+7. Test tenant and landlord Google and email/password; signup email verification;
    OTP-only API access denial;
    staff password; admin password + TOTP; role redirects and access denials,
    expiry, refresh, logout, account link collision, legal consent and recovery.

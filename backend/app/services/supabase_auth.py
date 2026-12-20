@@ -112,8 +112,9 @@ def enforce_session_policy(role, claims: dict) -> None:
         raise HTTPException(403, "Unsupported authentication method.")
     methods = {item.get("method") for item in amr if isinstance(item, dict)
                and isinstance(item.get("method"), str)}
-    # Email OTP is for confirmation only. Require password or tenant OAuth for application access.
-    allowed = {"password", "oauth", "totp"} if role == UserRole.TENANT else {"password", "totp"}
+    # Public accounts may use Google OAuth or password. Staff must use password.
+    # Email OTP is for confirmation only; administrators still require TOTP (aal2).
+    allowed = {"password", "oauth", "totp"} if role in (UserRole.TENANT, UserRole.LANDLORD) else {"password", "totp"}
     if not methods or not methods <= allowed or not methods.intersection(allowed - {"totp"}):
         raise HTTPException(403, "This account requires an approved sign-in method.")
     if role == UserRole.ADMIN and (claims.get("aal") != "aal2" or "totp" not in methods):

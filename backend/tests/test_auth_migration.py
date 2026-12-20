@@ -49,19 +49,53 @@ async def test_link_preserves_identity_and_disables_legacy(client,db_session,mon
     assert (await client.get("/api/v1/auth/me",headers=bearer("mock"))).json()["id"]==str(old_id)
 
 @pytest.mark.asyncio
-async def test_oauth_restricted_and_duplicate_onboarding(client,db_session,monkeypatch):
-    identity=uuid.uuid4()
-    async def verified_user(token):return identity,"tenant@example.test"
-    async def verified_claims(token):return identity,{"amr":[{"method":"oauth"}],"aal":"aal1"}
-    monkeypatch.setattr("app.services.supabase_onboarding.verify_supabase_user",verified_user)
-    monkeypatch.setattr("app.services.supabase_onboarding.verified_session_claims",verified_claims)
-    payload={"name":"Test Name","phone":"9876543210","role":"landlord","legal_version":"2026-12-17.1","legal_accepted":True}
-    assert (await client.post("/api/v1/auth/supabase/onboard",headers=bearer("mock"),json=payload)).status_code==403
-    payload["role"]="admin"
-    assert (await client.post("/api/v1/auth/supabase/onboard",headers=bearer("mock"),json=payload)).status_code==422
-    payload["role"]="tenant"
-    first=await client.post("/api/v1/auth/supabase/onboard",headers=bearer("mock"),json=payload);assert first.status_code==201,first.text
-    again=await client.post("/api/v1/auth/supabase/onboard",headers=bearer("mock"),json=payload);assert again.json()["id"]==first.json()["id"]
+@pytest.mark.parametrize("role", ["tenant", "landlord"])
+async def test_public_oauth_onboarding_preserves_role(client, db_session, monkeypatch, role):
+    identity = uuid.uuid4()
+    async def verified_user(token):
+        return identity, "oauth@example.test"
+    async def verified_claims(token):
+        return identity, {"amr": [{"method": "oauth"}], "aal": "aal1"}
+    monkeypatch.setattr("app.services.supabase_onboarding.verify_supabase_user", verified_user)
+    monkeypatch.setattr("app.services.supabase_onboarding.verified_session_claims", verified_claims)
+    monkeypatch.setattr("app.utils.deps.verified_session_claims", verified_claims)
+
+    payload = {"name": "Test Name", "phone": "9876543210", "role": role,
+               "legal_version": "2026-12-17.1", "legal_accepted": True}
+    for staff_role in ("admin", "field_agent"):
+        rejected = await client.post("/api/v1/auth/supabase/onboard",
+                                     headers=bearer("mock"), json={**payload, "role": staff_role})
+        assert rejected.status_code == 422
+    first = await client.post("/api/v1/auth/supabase/onboard", headers=bearer("mock"), json=payload)
+    assert first.status_code == 201, first.text
+    assert first.json()["role"] == role
+    other_role = "landlord" if role == "tenant" else "tenant"
+    again = await client.post("/api/v1/auth/supabase/onboard", headers=bearer("mock"),
+                              json={**payload, "role": other_role})
+    assert again.status_code == 201
+    assert again.json()["id"] == first.json()["id"]
+    assert again.json()["role"] == role
+    me = await client.get("/api/v1/auth/me", headers=bearer("mock"))
+    assert me.status_code == 200
+    assert me.json()["id"] == first.json()["id"]
+    assert me.json()["role"] == role
+    assert (await client.get("/api/v1/admin/overview", headers=bearer("mock"))).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_existing_linked_landlord_can_sign_in_with_oauth(client, db_session, monkeypatch):
+    owner = User(name="Owner", phone="+919876543210", email="owner@example.test",
+                 role=UserRole.LANDLORD, password_hash="!supabase-only", auth_user_id=uuid.uuid4())
+    db_session.add(owner)
+    await db_session.commit()
+    async def verified_claims(token):
+        return owner.auth_user_id, {"amr": [{"method": "oauth"}], "aal": "aal1"}
+    monkeypatch.setattr("app.utils.deps.verified_session_claims", verified_claims)
+    result = await client.get("/api/v1/auth/me", headers=bearer("mock"))
+    assert result.status_code == 200, result.text
+    assert result.json()["id"] == str(owner.id)
+    assert result.json()["role"] == "landlord"
+
 
 @pytest.mark.asyncio
 async def test_shared_rate_limit(db_session):

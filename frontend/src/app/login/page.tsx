@@ -149,8 +149,8 @@ export default function LoginPage() {
       </Action>
       <p className="text-center text-xs text-slate-500">
         {t(
-          "Google sign-in is for tenants only.",
-          "Google లాగిన్ అద్దెదారులకు మాత్రమే.",
+          "Google sign-in is available for tenants and property owners.",
+          "Google లాగిన్ అద్దెదారులకు మరియు ఆస్తి యజమానులకు అందుబాటులో ఉంది.",
         )}
       </p>
       <p className="border-t pt-4 text-center text-sm text-slate-600">
