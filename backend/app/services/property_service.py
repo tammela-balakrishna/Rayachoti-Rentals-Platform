@@ -389,12 +389,12 @@ async def update_property(
         setattr(prop, field, value)
 
     if before_rent != prop.rent_amount:
-        record_lifecycle(db, prop, actor, "rent_changed")
+        record_lifecycle(db, prop, actor, "rent_changed", prop.owner.is_active)
     if before_active != prop.is_active:
         if prop.is_active and availability_state(prop, now) == "available_now":
             prop.availability_cycle += 1
             await notify_listing(db, prop)
-        record_lifecycle(db, prop, actor, "activated" if prop.is_active else "deactivated")
+        record_lifecycle(db, prop, actor, "activated" if prop.is_active else "deactivated", prop.owner.is_active)
     if updates.get("is_active") is False:
         await close_future_visits(db, now, property_id=prop.id)
     await db.commit()

@@ -15,6 +15,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { VoiceListing } from "@/components/VoiceListing";
 import { PropertyHistory } from "@/components/PropertyLifecycle";
 import { AvailabilityLabel, RentalAvailabilityControl, indiaDate } from "@/components/VisitScheduling";
 import { RentalLocationPicker, type Point } from "@/components/LocalRentalMap";
@@ -412,9 +413,9 @@ export default function LandlordDashboardPage() {
         </div>
       )}
 
-      <nav aria-label="Owner tools" className="grid grid-cols-2 gap-2 lg:hidden">
+      <nav aria-label="Owner tools" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <a href="#my-listings" className="flex min-h-11 items-center justify-center rounded-xl border border-brand-700 bg-white px-2 text-center text-sm font-bold text-brand-700">{tr("My listings","నా లిస్టింగ్స్")}</a>
-        <Link href="/reports" className="flex min-h-11 items-center justify-center rounded-xl border px-2 text-center text-sm font-bold text-emerald-800">{tr("Community reports","సమాజ నివేదికలు")}</Link><a href="#post-property" className="flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-2 text-center text-sm font-bold text-white">{tr("Post property","ఇల్లు పోస్ట్ చేయండి")}</a>
+        <Link href="/market-intelligence" className="flex min-h-11 items-center justify-center rounded-xl border px-2 text-center text-sm font-bold text-emerald-800">{tr("Demand analytics","డిమాండ్ విశ్లేషణ")}</Link><Link href="/reports" className="flex min-h-11 items-center justify-center rounded-xl border px-2 text-center text-sm font-bold text-emerald-800">{tr("Community reports","సమాజ నివేదికలు")}</Link><a href="#post-property" className="flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-2 text-center text-sm font-bold text-white">{tr("Post property","ఇల్లు పోస్ట్ చేయండి")}</a>
       </nav>
       <div className="grid min-w-0 gap-5 lg:grid-cols-5 lg:gap-8">
         <form
@@ -427,6 +428,12 @@ export default function LandlordDashboardPage() {
             {tr("Post a New Property","కొత్త ఇల్లు పోస్ట్ చేయండి")}
           </h2>
 
+          {user.role==="landlord"&&<VoiceListing onApply={d=>{
+            setTitle(d.title||"");setDescription(d.description||"");setRentAmount(d.rent_amount===undefined?"":String(d.rent_amount));setSecurityDeposit(d.security_deposit===undefined?"":String(d.security_deposit));
+            setBhkType((d.bhk_type||"") as BHKType);setNeighborhood(RAYACHOTI_NEIGHBORHOODS.find(a=>a.slug===d.neighborhood_slug)?.nameEn||"");
+            setTargetTenant(d.target_tenant||"Any");setFurnishing((d.furnishing||"") as FurnishingType);setAmenities(d.amenities||{});setExpectedDate(d.available_from&&d.available_from>=indiaDate()?d.available_from:"");
+            setFeedback(tr("Draft copied. Review, select missing details, and publish manually.","డ్రాఫ్ట్ కాపీ అయింది. వివరాలు తనిఖీ చేసి ప్రచురించండి."));
+          }}/>}
           <label className="block text-sm font-semibold text-slate-700">{tr("Expected vacancy date (optional if available now)","ఇప్పుడే అందుబాటులో ఉంటే తేదీ అవసరం లేదు")}<input className="mt-1 block w-full min-w-0 rounded-xl border p-3" type="date" min={indiaDate()} value={expectedDate} onChange={e=>setExpectedDate(e.target.value)}/></label>
           <input
             type="text"
@@ -439,10 +446,12 @@ export default function LandlordDashboardPage() {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <select
+              required
               value={neighborhood}
               onChange={(e) => setNeighborhood(e.target.value)}
               className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             >
+              <option value="" disabled>Choose locality</option>
               {RAYACHOTI_NEIGHBORHOODS.map((n) => (
                 <option key={n.slug} value={n.nameEn}>
                   {lang === "te" ? n.nameTe : n.nameEn}
@@ -450,10 +459,12 @@ export default function LandlordDashboardPage() {
               ))}
             </select>
             <select
+              required
               value={bhkType}
               onChange={(e) => setBhkType(e.target.value as BHKType)}
               className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             >
+              <option value="" disabled>Choose rental type</option>
               {BHK_OPTIONS.map((b) => (
                 <option key={b} value={b}>
                   {rentalTypeLabel(b, lang)}
@@ -496,10 +507,12 @@ export default function LandlordDashboardPage() {
               ))}
             </select>
             <select
+              required
               value={furnishing}
               onChange={(e) => setFurnishing(e.target.value as FurnishingType)}
               className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
             >
+              <option value="" disabled>Choose furnishing</option>
               {FURNISHING_OPTIONS.map((f) => (
                 <option key={f} value={f}>
                   {f}

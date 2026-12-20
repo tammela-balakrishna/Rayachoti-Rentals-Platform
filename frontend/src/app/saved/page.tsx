@@ -54,6 +54,7 @@ export default function SavedPage() {
       {savedReady && <p className="mt-2 text-sm font-semibold text-emerald-800">{savedIds.length} / 100 {tr("saved","సేవ్ చేశారు")}</p>}</div>
       <button type="button" disabled={saving} onClick={()=>{setResult(null);refreshSaved();}} className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm font-semibold text-slate-700"><RefreshCw className="h-4 w-4" aria-hidden="true"/>{tr("Refresh","రిఫ్రెష్")}</button>
     </div>
+    <Link className={link} href="/visit-plan">{tr("Plan property visits","ఆస్తుల సందర్శన ప్రణాళిక")}</Link>
     {failed ? <div role="alert" className="rounded-xl bg-red-50 p-4 text-red-900">{tr("Could not load saved properties. Refresh to retry.","సేవ్ చేసిన ఆస్తులు లోడ్ కాలేదు. మళ్లీ ప్రయత్నించండి.")}</div> :
       !items ? <p role="status" className="rounded-2xl bg-white p-5 text-slate-600">{tr("Loading saved properties…","ఆస్తులు లోడ్ అవుతున్నాయి…")}</p> :
       items.length===0 ? <div className="rounded-3xl border border-dashed bg-white p-6 text-center sm:p-10"><Heart className="mx-auto h-10 w-10 text-emerald-700" aria-hidden="true"/><h2 className="mt-3 text-lg font-bold">{tr("Your shortlist is empty","మీ జాబితా ఖాళీగా ఉంది")}</h2><p className="my-3 text-sm text-slate-600">{tr("Save properties while browsing to find them here.","ఆస్తులను వెతికేటప్పుడు సేవ్ చేస్తే అవి ఇక్కడ కనిపిస్తాయి.")}</p><Link className={link} href="/">{tr("Browse rentals","అద్దె ఆస్తులు చూడండి")}</Link></div> :

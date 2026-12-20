@@ -264,8 +264,13 @@ async def update_user_by_admin(
     if "name" in updates and updates["name"] is not None:
         updates["name"] = updates["name"].strip()
 
+    was_active=user.is_active
     for field, value in updates.items():
         setattr(user, field, value)
+    if was_active!=user.is_active:
+        owned=(await db.scalars(select(Property).where(Property.owner_id==user.id).with_for_update())).all()
+        for prop in owned:
+            record_lifecycle(db,prop,current_user,"owner_restored" if user.is_active else "owner_suspended",user.is_active)
 
     await db.commit()
     await db.refresh(user)
@@ -318,6 +323,9 @@ async def delete_user_by_admin(
         raise HTTPException(status_code=404, detail="User not found.")
 
     user.is_active = False
+    owned=(await db.scalars(select(Property).where(Property.owner_id==user.id).with_for_update())).all()
+    for prop in owned:
+        record_lifecycle(db,prop,current_user,"owner_suspended",False)
     await db.commit()
     return {"status": "suspended", "user_id": str(user_id)}
 
@@ -427,7 +435,7 @@ async def update_verification(
         prop.is_verified = False
         verification.completed_at = datetime.now(timezone.utc)
 
-    record_lifecycle(db, prop, current_user, "inspection_updated")
+    record_lifecycle(db, prop, current_user, "inspection_updated", bool(await db.scalar(select(User.is_active).where(User.id==prop.owner_id))))
     await db.commit()
     refreshed = (await db.execute(stmt)).scalar_one()
     return _serialize_verification(refreshed)

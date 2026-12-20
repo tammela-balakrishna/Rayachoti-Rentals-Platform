@@ -122,6 +122,7 @@ class ReportInput(Strict):
 class ReportAction(Strict):
     action: Literal["assign", "review", "contacted", "approve", "reject", "follow_up"]
     agent_id: uuid.UUID | None = None
+    owner_id: uuid.UUID | None = None
     note: str | None = Field(None, max_length=500)
     follow_up_at: datetime | None = None
 
@@ -169,7 +170,7 @@ def report_out(r, actor, abuse_count=0):
     return {"id": r.id, "status": r.status, "neighborhood_slug": r.neighborhood_slug,
             "landmark": r.landmark, "bhk_type": r.bhk_type, "created_at": aware(r.created_at),
             "assigned_agent_id": r.assigned_agent_id if privileged else None,
-            "owner_consented": bool(r.owner_consented_at), "can_attach": r.owner_id == actor.id and r.status == "approved",
+            "owner_consented": bool(r.owner_consented_at), "can_consent": r.owner_id == actor.id and r.status=="owner_contacted" and not r.owner_consented_at, "owner_nominated": bool(r.owner_id), "can_attach": r.owner_id == actor.id and r.status == "approved",
             "property_id": r.property_id if r.owner_id == actor.id or privileged else None,
             "follow_up_at": aware(r.follow_up_at) if privileged else None,
             "note": r.review_note if privileged else None, "abuse_count": abuse_count if privileged else 0}
@@ -260,7 +261,11 @@ async def moderate(rid: uuid.UUID, payload: ReportAction, response: Response, us
         if r.status=="submitted": r.status="under_review"
     elif action=="review" and r.status=="submitted":
         r.status="under_review"
-    elif action=="contacted" and r.status=="under_review":
+    elif action=="contacted" and r.status in ("under_review","owner_contacted") and not r.owner_consented_at:
+        candidate=await db.get(User,payload.owner_id) if payload.owner_id else None
+        if not candidate or candidate.role!=UserRole.LANDLORD or not candidate.is_active:
+            raise HTTPException(422,"Select the actual contacted landlord account.")
+        r.owner_id=candidate.id
         r.status="owner_contacted"
     elif action=="approve" and r.status=="owner_contacted" and r.owner_id and r.owner_consented_at:
         consent_owner=await db.get(User,r.owner_id)
@@ -286,11 +291,10 @@ async def consent(rid: uuid.UUID, payload: ConsentInput, response: Response, use
     private(response)
     await rate_limit(db,"vacancy-consent",str(user.id),10)
     r=await locked_report(db,rid)
-    if r.status not in ("owner_contacted","approved") or (r.owner_id and r.owner_id!=user.id):
+    if r.status not in ("owner_contacted","approved") or r.owner_id!=user.id:
         raise HTTPException(404,"Report not available for owner consent.")
-    # The private report UUID is handed to the claimed owner by staff; admin verifies before approval.
-    if r.owner_id is None:
-        r.owner_id=user.id
+    # Only the landlord nominated by authorized staff may consent.
+    if r.owner_consented_at is None:
         r.owner_consented_at=utc_now()
         audit(db,r,user,"owner_consent")
     await db.commit()

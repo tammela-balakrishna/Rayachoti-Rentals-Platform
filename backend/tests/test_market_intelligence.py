@@ -1,0 +1,51 @@
+import uuid
+from datetime import timedelta
+import pytest
+from app.models.base import utc_now
+from app.models.rental_requirement import RentalRequirement
+from tests.test_listing_lifecycle import signup,listing
+
+@pytest.mark.asyncio
+async def test_passport_and_demand_privacy(client,db_session):
+    owner,_=await signup(client,"9000060411","landlord")
+    other,_=await signup(client,"9000060412","landlord")
+    tenant,tenant_data=await signup(client,"9000060413","tenant")
+    p=(await client.post("/api/v1/properties",headers=owner,json=listing())).json()
+    url="/api/v1/intelligence/passport/"+p["id"]
+    assert (await client.put(url,headers=tenant,json={"car_parking":True})).status_code==403
+    assert (await client.put(url,headers=other,json={"car_parking":True})).status_code==404
+    r=await client.put(url,headers=owner,json={"water_source":"both","car_parking":True})
+    assert r.status_code==200,r.text
+    assert (await client.get(url)).json()["facts"]["car_parking"] is True
+    assert (await client.get(url)).json()["verified_fields"]==[]
+    assert (await client.put(url,headers=owner,json={"verified":True})).status_code==422
+    assert (await client.get("/api/v1/intelligence/demand",headers=tenant)).status_code==403
+    for i in range(3):
+        r=await client.post("/api/v1/discovery/interpret",headers=tenant,json={"query":"2BHK in Masapeta"})
+        assert r.status_code==200,r.text
+    data=(await client.get("/api/v1/intelligence/demand",headers=owner)).json()
+    assert data["privacy_minimum"]==3
+    assert next(a for a in data["localities"] if a["slug"]=="masapeta")["search_requests"]==3
+    assert "tenant_id" not in str(data)
+    await client.patch("/api/v1/properties/"+p["id"]+"/rental-availability",headers=owner,json={"status":"rented"})
+    assert (await client.get(url)).status_code==404
+
+@pytest.mark.asyncio
+async def test_verified_passport_fact_provenance(client,db_session,monkeypatch):
+    from app.models.property import Property
+    from app.models.field_visit import FieldVerification,FieldVerificationStatus
+    from tests.test_owner_acquisition import staff_headers
+    owner,oid=await signup(client,"9000060421","landlord")
+    (admin,_),(agent,_),_=await staff_headers(db_session,monkeypatch)
+    p=(await client.post("/api/v1/properties",headers=owner,json=listing())).json()
+    pid=uuid.UUID(p["id"]);url="/api/v1/intelligence/passport/"+p["id"]
+    assert (await client.put(url,headers=owner,json={"car_parking":True,"water_source":"both"})).status_code==200
+    inspection=FieldVerification(property_id=pid,requested_by_id=uuid.UUID(oid),status=FieldVerificationStatus.VERIFIED,completed_at=utc_now())
+    db_session.add(inspection);prop=await db_session.get(Property,pid);prop.is_verified=True;await db_session.commit()
+    data={"inspection_id":str(inspection.id),"fields":["car_parking","water_source"]}
+    assert (await client.post(url+"/verify",headers=agent,json=data)).status_code==403
+    r=await client.post(url+"/verify",headers=admin,json=data)
+    assert r.status_code==200,r.text
+    assert set(r.json()["verified_fields"])=={"car_parking","water_source"}
+    r=await client.put(url,headers=owner,json={"car_parking":False,"water_source":"both"})
+    assert r.json()["verified_fields"]==["water_source"]

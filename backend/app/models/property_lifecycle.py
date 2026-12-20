@@ -1,7 +1,7 @@
 """Private append-only listing lifecycle snapshots and tenant vacancy subscriptions."""
 from datetime import date, datetime
 import uuid
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 from app.models.base import CreatedAtMixin
@@ -21,6 +21,8 @@ class PropertyLifecycleEvent(CreatedAtMixin, Base):
     available_from: Mapped[date | None] = mapped_column(Date)
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     verified: Mapped[bool] = mapped_column(Boolean)
+    market_observed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text('false'))
+    market_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class PropertyInterest(CreatedAtMixin, Base):

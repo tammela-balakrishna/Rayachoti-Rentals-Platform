@@ -18,8 +18,8 @@ export function isLocal(p:Point){return Number.isFinite(p.lat)&&Number.isFinite(
 export function approximate(p:Point){return {lat:Math.round(p.lat*100)/100,lon:Math.round(p.lon*100)/100};}
 export type MapRental={id:string;slug:string;title:string;rent_amount:number;neighborhood:string;bhk_type:string;lat:number;lon:number;availability_state?:"available_now"|"upcoming";available_from?:string|null;availability_confirmed_at?:string|null};
 
-export function LocalRentalMap({point,onPick,pins=[],radius=0,onGroup}:{
-  point:Point|null;onPick:(p:Point)=>void;pins?:MapRental[];radius?:number;onGroup?:(ids:string[])=>void
+export function LocalRentalMap({point,onPick,pins=[],radius=0,onGroup,readOnly=false}:{
+  point:Point|null;onPick:(p:Point)=>void;pins?:MapRental[];radius?:number;onGroup?:(ids:string[])=>void;readOnly?:boolean
 }){
   const {lang}=useAppContext();const tr=(a:string,b:string)=>lang==="te"?b:a;
   const [failed,setFailed]=useState(false);const actual=!!KEY&&!failed;
@@ -28,6 +28,7 @@ export function LocalRentalMap({point,onPick,pins=[],radius=0,onGroup}:{
   const radiusPct=radius>0?radius/(Math.cos(rad(TOWN.lat))*40075/WORLD*SIZE)*100:0;
   return <div className="space-y-2 min-w-0">
     <div className="relative aspect-square w-full overflow-hidden rounded-2xl border bg-emerald-50" onClick={e=>{
+      if(readOnly)return;
       const box=e.currentTarget.getBoundingClientRect();const p=unproject(originX+(e.clientX-box.left)/box.width*SIZE,originY+(e.clientY-box.top)/box.height*SIZE);
       if(isLocal(p))onPick(p);
     }}>
@@ -36,7 +37,7 @@ export function LocalRentalMap({point,onPick,pins=[],radius=0,onGroup}:{
       </div>:<div aria-hidden="true" className="absolute inset-0" style={{backgroundImage:"linear-gradient(to right,#a7d5c2 1px,transparent 1px),linear-gradient(to bottom,#a7d5c2 1px,transparent 1px)",backgroundSize:"10% 10%"}}><span className="absolute left-1/2 top-[45%] -translate-x-1/2 rounded bg-white/90 px-2 py-1 text-xs font-bold text-emerald-900">Rayachoti</span></div>}
       {point&&radiusPct>0&&<span aria-hidden="true" style={{...position(point),width:radiusPct*2+"%",height:radiusPct*2+"%"}} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-emerald-700 bg-emerald-400/20"/>}
       {point&&<span aria-label={tr("Selected search center","ఎంచుకున్న కేంద్రం")} style={position(point)} className="pointer-events-none absolute -translate-x-1/2 -translate-y-full text-blue-700"><MapPin className="h-7 w-7 fill-white"/></span>}
-      {[...groups.entries()].map(([k,ps])=><button key={k} type="button" aria-label={tr("Show rentals in approximate area","సుమారు ప్రాంతంలోని అద్దెలు చూడండి")+" ("+ps.length+")"} style={position(ps[0])} onClick={e=>{e.stopPropagation();onGroup?.(ps.map(p=>p.id));}} className="absolute z-10 flex h-11 min-w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-emerald-800 px-2 text-xs font-extrabold text-white shadow focus-visible:ring-4 focus-visible:ring-amber-500">{ps.length}</button>)}
+      {[...groups.entries()].map(([k,ps])=><button key={k} type="button" aria-label={tr("Show rentals in approximate area","సుమారు ప్రాంతంలోని అద్దెలు చూడండి")+" ("+ps.length+")"} style={position(ps[0])} disabled={readOnly} onClick={e=>{e.stopPropagation();onGroup?.(ps.map(p=>p.id));}} className="absolute z-10 flex h-11 min-w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-emerald-800 px-2 text-xs font-extrabold text-white shadow focus-visible:ring-4 focus-visible:ring-amber-500">{ps.length}</button>)}
       <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-white/90 px-2 py-1 text-[10px] font-medium">{actual?"Geoapify · OpenStreetMap":tr("Coordinate grid · approximate only","కోఆర్డినేట్ గ్రిడ్ · సుమారు మాత్రమే")}</div>
     </div>
     {actual?<p className="text-[11px] text-slate-600">Map data © <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · <a className="underline" href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a></p>:<p className="text-xs text-slate-600">{tr("Street map unavailable. Use a landmark result or the coordinates below; this grid is not a street map.","వీధి మ్యాప్ అందుబాటులో లేదు. గుర్తు లేదా దిగువ కోఆర్డినేట్లు ఉపయోగించండి.")}</p>}

@@ -40,3 +40,6 @@ from app.models.notification import ListingAlert, Notification, PushDevice
 from app.models.property_lifecycle import PropertyLifecycleEvent, PropertyInterest
 
 from app.models.market import PropertyQRDay, VacancyReport, VacancyAudit, VacancyAbuse
+
+from app.models.market_intelligence import PropertyPassport, SearchTrend
+from app.models.market_automation import DigestPreference, DigestIssue, DigestSeen

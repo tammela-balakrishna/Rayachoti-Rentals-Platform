@@ -15,6 +15,7 @@ type Pref={enabled:boolean;neighborhood_slug:string|null;bhk_type:string|null;ma
 const ROOT="/api/v1/notifications";
 const EMPTY:Pref={enabled:false,neighborhood_slug:null,bhk_type:null,max_rent:null};
 const texts:Record<string,[string,string]>={
+  rental_digest:["Your rental digest is ready","మీ అద్దె ఆస్తుల సారాంశం సిద్ధం"],
   availability_reminder:["Confirm your rental availability","మీ అద్దె అందుబాటును నిర్ధారించండి"],
   property_available:["A property you are interested in is available now","మీకు ఆసక్తి ఉన్న ఆస్తి ఇప్పుడు అందుబాటులో ఉంది"],
   new_listing:["New rental matches your alert","మీ అలర్ట్‌కు సరిపోయే కొత్త అద్దె ఆస్తి"],
@@ -27,7 +28,7 @@ const texts:Record<string,[string,string]>={
   visit_completed:["Visit completed","సందర్శన పూర్తయింది"],
   visit_no_show:["Visit attendance updated","సందర్శన హాజరు మార్చబడింది"]
 };
-function validPath(p:string){return ["/requirements","/visits","/dashboard"].includes(p)||/^\/properties\/[a-zA-Z0-9-]+$/.test(p)?p:"/notifications";}
+function validPath(p:string){return ["/requirements","/visits","/dashboard","/digest"].includes(p)||/^\/properties\/[a-zA-Z0-9-]+$/.test(p)?p:"/notifications";}
 export default function NotificationsPage(){
   const {user,loading}=useAuth();const {lang}=useAppContext();const tr=(a:string,b:string)=>lang==="te"?b:a;
   if(loading)return <p role="status">{tr("Loading…","లోడ్ అవుతోంది…")}</p>;
@@ -59,6 +60,7 @@ function InboxView({tenant}:{tenant:boolean}){
   return <section className="space-y-5">
     <header className="flex flex-wrap justify-between gap-3"><div><h1 className="text-2xl font-extrabold text-emerald-950 sm:text-3xl">{tr("Notifications","నోటిఫికేషన్లు")}</h1><p className="text-sm text-slate-600">{inbox?.unread??0} {tr("unread updates","చదవని నోటిఫికేషన్లు")}</p></div><button className={visitOutline} onClick={()=>void refresh()}>{tr("Refresh","రిఫ్రెష్")}</button></header>
     {error&&<p role="alert" className="break-words rounded-xl bg-red-50 p-3 text-sm text-red-900">{error}</p>}{message&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm">{message}</p>}
+    {tenant&&<Link href="/digest" className={visitButton}>{tr("Daily / weekly rental digest","రోజువారీ / వారపు అద్దె సారాంశం")}</Link>}
     <div className="grid gap-4 lg:grid-cols-2">
     {tenant&&<form className="space-y-3 rounded-2xl border bg-white p-4 sm:p-6" onSubmit={e=>{e.preventDefault();void perform(()=>clientApiFetch(ROOT+"/preferences",{method:"PUT",body:JSON.stringify({...pref,max_rent:budget?Number(budget):null})}),tr("Alert preferences saved.","అలర్ట్ ఎంపికలు సేవ్ అయ్యాయి."));}}>
       <h2 className="text-lg font-bold">{tr("New listing alerts","కొత్త ఆస్తుల అలర్ట్లు")}</h2>

@@ -60,6 +60,11 @@ Resources:
           RAZORPAY_WEBHOOK_SECRET: !Ref RazorpayWebhookSecret
           ALLOW_MOCK_PAYMENTS: 'false'
       Events:
+        RentalMaintenance:
+          Type: Schedule
+          Properties:
+            Schedule: rate(15 minutes)
+            Enabled: true
         Proxy:
           Type: HttpApi
           Properties:

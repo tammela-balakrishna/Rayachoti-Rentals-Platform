@@ -49,7 +49,7 @@ async def test_permanent_qr_relist_and_privacy(client,db_session):
 async def test_community_private_workflow(client,db_session,monkeypatch):
     reporter,_=await signup(client,"9000060311","tenant")
     other,_=await signup(client,"9000060312","tenant")
-    owner,_=await signup(client,"9000060313","landlord")
+    owner,owner_id=await signup(client,"9000060313","landlord")
     (admin,_),(agent,agent_id),(outsider,_)=await staff_headers(db_session,monkeypatch)
     data={"neighborhood_slug":"masapeta","landmark":"Near the public school","bhk_type":"1BHK"}
     r=await client.post(ROOT+"/reports",headers=reporter,json=data)
@@ -61,9 +61,11 @@ async def test_community_private_workflow(client,db_session,monkeypatch):
     assert (await client.patch(path,headers=admin,json={"action":"approve"})).status_code==409
     assert (await client.patch(path,headers=admin,json={"action":"assign","agent_id":str(agent_id)})).status_code==200
     assert (await client.patch(path,headers=outsider,json={"action":"contacted"})).status_code==404
-    assert (await client.patch(path,headers=agent,json={"action":"contacted"})).status_code==200
+    assert (await client.patch(path,headers=agent,json={"action":"contacted","owner_id":owner_id})).status_code==200
     assert (await client.patch(path,headers=admin,json={"action":"approve"})).status_code==409
     assert (await client.post(path+"/consent",headers=other,json={"accepted":True})).status_code==403
+    wrong_owner,_=await signup(client,"9000060314","landlord")
+    assert (await client.post(path+"/consent",headers=wrong_owner,json={"accepted":True})).status_code==404
     assert (await client.post(path+"/consent",headers=owner,json={"accepted":True})).status_code==200
     assert (await client.patch(path,headers=agent,json={"action":"approve"})).status_code==403
     assert (await client.patch(path,headers=admin,json={"action":"approve"})).status_code==200

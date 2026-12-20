@@ -266,7 +266,8 @@ async def property_history(property_id: uuid.UUID, response: Response,
     rows = (await db.scalars(select(PropertyLifecycleEvent).where(
         PropertyLifecycleEvent.property_id == property_id
     ).order_by(PropertyLifecycleEvent.created_at.desc(), PropertyLifecycleEvent.id.desc()).offset(offset).limit(limit+1))).all()
-    return {"created_at": prop.created_at, "items": [{
+    from app.services.property_lifecycle import observed_market_days
+    return {**(await observed_market_days(db, property_id)), "created_at": prop.created_at, "items": [{
         "id": row.id, "event_type": row.event_type, "created_at": row.created_at, "rental_status": row.rental_status,
         "upcoming": row.upcoming, "active": row.active, "rent_amount": row.rent_amount,
         "available_from": row.available_from, "confirmed_at": row.confirmed_at, "verified": row.verified,

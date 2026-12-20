@@ -46,6 +46,7 @@ function VisitManager({owner}:{owner:boolean}){
   return <section className="space-y-5">
     <div className="flex flex-wrap justify-between gap-3"><div><h1 className="text-2xl font-extrabold text-emerald-950 sm:text-3xl">{owner?tr("Manage property visits","ఆస్తి సందర్శనలు నిర్వహించండి"):tr("My property visits","నా ఆస్తి సందర్శనలు")}</h1><p className="mt-1 text-sm text-slate-600">{tr("All times are Indian Standard Time (IST).","అన్ని సమయాలు భారత కాలమానం (IST).")}</p></div><button className={visitOutline} disabled={loading||busy} onClick={()=>void load()}>{tr("Refresh","రిఫ్రెష్")}</button></div>
     {error&&<p role="alert" className="break-words rounded-xl bg-red-50 p-3 text-sm text-red-900">{error}</p>}{notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm">{notice}</p>}
+    {!owner&&<Link className={visitButton} href="/visit-plan">{tr("Plan multiple visits","బహుళ సందర్శనల ప్రణాళిక")}</Link>}
     {owner&&<div className="grid gap-4 lg:grid-cols-2">
       <form className="space-y-3 rounded-2xl border bg-white p-4 sm:p-6" onSubmit={e=>{e.preventDefault();void mutate(BASE+"/properties/"+pid+"/slots","POST",{starts_at:date+"T"+time+":00+05:30"});}}>
         <h2 className="text-lg font-bold">{tr("Offer a viewing time","సందర్శన సమయం ఇవ్వండి")}</h2>

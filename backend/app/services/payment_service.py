@@ -135,6 +135,9 @@ async def _activate_plan_idempotently(
     prop.plan_tier = PlanTier(payment.plan_purchased.value)
     prop.plan_expires_at = base_time + timedelta(days=payment.plan_duration_days)
     # Payment extends advertising, not owner confirmation or manual publication.
+    from app.services.property_lifecycle import record_lifecycle
+    from app.models.user import User
+    record_lifecycle(db,prop,None,"plan_updated",bool(await db.scalar(select(User.is_active).where(User.id==prop.owner_id))))
 
     if payment.plan_purchased == PlanPurchaseTier.ASSISTED:
         open_verification = (

@@ -6,9 +6,11 @@ from app.services.push_service import dispatch_push
 from app.services.property_lifecycle import dispatch_availability_reminders
 
 
+from app.services.market_automation import dispatch_digests
+
 async def scheduled():
     reminders = await dispatch_availability_reminders()
-    return {"reminders": reminders, "push": await dispatch_push()}
+    return {"reminders": reminders, "digests": await dispatch_digests(), "push": await dispatch_push()}
 
 http_handler = Mangum(app, lifespan="off")
 

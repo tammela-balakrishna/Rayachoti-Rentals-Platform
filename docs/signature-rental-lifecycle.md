@@ -63,11 +63,8 @@ npm run build
 
 After staging tests and explicit production approval, back up the database, confirm the migration target and retained Supabase CA file, apply migration, then deploy the backend image to the approved AWS Lambda function (existing ECR and deployment identity). Store the previous image digest before updating. Verify /live, /health, /api/v1/properties, /api/v1/discovery/nearby, auth and CORS; then deploy the approved frontend to Vercel. Use the existing secret-managed runtime environment, never copy secrets to Git. Avoid overlapping production deployments. A previous backend image may not enforce new upcoming semantics; once new lifecycle writes exist, use a forward fix or temporarily disable exposure of affected listings rather than blindly rolling back. Never run destructive migration downgrades. Do not run automated tests against production data.
 
-## Remaining phases
+## Follow-on implementation
 
-2. Permanent QR and printable boards; community reporting and owner-consent field-agent workflow.
-3. Property Passport and anonymized demand analytics.
-4. Telugu voice listing, daily digest, smart visit route.
-5. Cross-feature release and production verification.
+See [signature market features](signature-market-features.md) for QR, community reporting, passport, demand analytics, voice listing, digest, routing and observed market days. Production verification is a separate approved release.
 
 The local search sorting fixture now explicitly confirms its isolated sample records. Backend test cases cover upcoming versus available search, coarse map filters, owner and tenant authorization, opt-in/opt-out, notification deduplication across vacancy cycles, reminder retry/deduplication, and migration preservation. Frontend CI includes mocked responsive flows at 320, 390, 768 and 1440 px. No live provider or production account has been used.

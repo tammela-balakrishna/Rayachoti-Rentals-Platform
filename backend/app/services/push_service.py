@@ -91,6 +91,14 @@ async def dispatch_push():
                             interest = await db.get(PropertyInterest, (n.user_id, property_id))
                         except ValueError:
                             pass
+                    if n.kind == "rental_digest":
+                        from app.models.market_automation import DigestPreference
+                        from app.services.market_automation import is_quiet
+                        digest = await db.get(DigestPreference,n.user_id)
+                        # Keep the in-app issue. Skip push outside the user's chosen window.
+                        if not digest or not digest.enabled or is_quiet(digest,now):
+                            n.push_done=True
+                            continue
                     if n.read_at or (n.kind == "new_listing" and (not pref or not pref.enabled)) or (n.kind == "property_available" and not interest):
                         n.push_done=True
                         continue
