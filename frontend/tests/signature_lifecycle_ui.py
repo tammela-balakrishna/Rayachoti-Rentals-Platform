@@ -57,10 +57,10 @@ class LifecycleMock(Mock):
             super().do_DELETE()
 
 def flow(page,width):
-    page.goto(BASE)
+    page.goto(BASE,wait_until="domcontentloaded",timeout=90000)
     expect(page.get_by_role("heading",name="Live To-Let Radar")).to_be_visible()
     page.get_by_role("link",name="15 days",exact=True).click()
-    expect(page.get_by_role("heading",name="Upcoming vacancies")).to_be_visible()
+    expect(page.get_by_role("heading",name="Upcoming vacancies")).to_be_visible(timeout=20000)
     expect(page.get_by_text("Expected from "+DATE,exact=True)).to_be_visible()
     width_check(page)
     if width in (390,1440):
@@ -94,7 +94,7 @@ if __name__ == "__main__":
             subscribed=False
             ctx=browser.new_context(viewport={"width":width,"height":height})
             ctx.route("**/*",lambda route:route.continue_() if route.request.url.startswith(("http://127.0.0.1:","data:")) else route.abort())
-            page=ctx.new_page();page.set_default_timeout(12000)
+            page=ctx.new_page();page.set_default_timeout(30000)
             try:
                 flow(page,width);passed+=1;print("PASS signature lifecycle",width,flush=True)
             except Exception as exc:

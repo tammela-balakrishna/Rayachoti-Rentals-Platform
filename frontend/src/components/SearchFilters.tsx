@@ -80,7 +80,7 @@ export function SearchFilters({ fixedNeighborhood }: { fixedNeighborhood?: strin
   const count = [minRent,maxRent,maxMoveIn,furnishing,targetTenant,neighborhood && !fixedNeighborhood,sort !== "recommended"].filter(Boolean).length + amenities.length;
   return (
     <form onSubmit={handleSubmit} className="relative z-20 rounded-3xl border border-slate-200/90 bg-white p-3 shadow-dock sm:p-5">
-      <div className="no-scrollbar mb-3 flex items-center gap-1.5 overflow-x-auto sm:flex-wrap" aria-label={tr("Rental types","అద్దె రకాలు")}>
+      <div role="region" className="no-scrollbar mb-3 flex items-center gap-1.5 overflow-x-auto sm:flex-wrap" aria-label={tr("Rental types","అద్దె రకాలు")}>
         {["", ...BHK_OPTIONS].map(type => (
           <button key={type || "all"} type="button" aria-pressed={bhkType === type}
             onClick={() => {const next = type === bhkType ? "" : type; if(pushFilters({bhk:next})) setBhkType(next);}}

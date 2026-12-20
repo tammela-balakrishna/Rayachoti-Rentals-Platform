@@ -103,7 +103,7 @@ export function HomeBanner({ totalListings, verifiedListings }: { totalListings:
             ? "ప్రముఖ రాయచోటి ప్రాంతాలు"
             : "Popular Rayachoti Colonies & Corridors"}
         </p>
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+        <div role="region" aria-label={lang === "te" ? "ప్రముఖ ప్రాంతాలు" : "Popular localities"} className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
           {RAYACHOTI_NEIGHBORHOODS.map((area) => (
             <Link
               key={area.slug}
