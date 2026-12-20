@@ -79,6 +79,17 @@ export default function LandlordDashboardPage() {
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [uploadingMedia, setUploadingMedia] = useState(false);
 
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    if(params.has("report")){
+      const locality=RAYACHOTI_NEIGHBORHOODS.find(a=>a.slug===params.get("neighborhood"));
+      const type=params.get("kind") as BHKType;
+      if(locality)setNeighborhood(locality.nameEn);
+      if(BHK_OPTIONS.includes(type))setBhkType(type);
+      setLandmark((params.get("landmark")||"").slice(0,160));
+      setTitle("");setRentAmount("");setSecurityDeposit("");
+    }
+  },[]);
   const loadListings = useCallback(async () => {
     if (!user || (user.role !== "landlord" && user.role !== "admin")) return;
     setLoading(true);
@@ -403,7 +414,7 @@ export default function LandlordDashboardPage() {
 
       <nav aria-label="Owner tools" className="grid grid-cols-2 gap-2 lg:hidden">
         <a href="#my-listings" className="flex min-h-11 items-center justify-center rounded-xl border border-brand-700 bg-white px-2 text-center text-sm font-bold text-brand-700">{tr("My listings","నా లిస్టింగ్స్")}</a>
-        <a href="#post-property" className="flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-2 text-center text-sm font-bold text-white">{tr("Post property","ఇల్లు పోస్ట్ చేయండి")}</a>
+        <Link href="/reports" className="flex min-h-11 items-center justify-center rounded-xl border px-2 text-center text-sm font-bold text-emerald-800">{tr("Community reports","సమాజ నివేదికలు")}</Link><a href="#post-property" className="flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-2 text-center text-sm font-bold text-white">{tr("Post property","ఇల్లు పోస్ట్ చేయండి")}</a>
       </nav>
       <div className="grid min-w-0 gap-5 lg:grid-cols-5 lg:gap-8">
         <form
@@ -692,7 +703,7 @@ export default function LandlordDashboardPage() {
                 </div>
 
                 <div className="mt-3"><AvailabilityLabel property={item}/></div>
-                <RentalAvailabilityControl key={item.id+":"+item.updated_at} property={item} onUpdated={()=>void loadListings()}/>
+                <Link className="inline-flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold text-emerald-800" href={"/property-tools/"+item.id}>{tr("Property QR & tools","QR మరియు ఆస్తి సాధనాలు")}</Link><RentalAvailabilityControl key={item.id+":"+item.updated_at} property={item} onUpdated={()=>void loadListings()}/>
                 <PropertyHistory key={"history:"+item.id+":"+item.updated_at} id={item.id}/>
                 {user?.role==="landlord"&&<Link href="/visits" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white">{tr("Manage visits","సందర్శనలు నిర్వహించండి")}</Link>}
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3.5">

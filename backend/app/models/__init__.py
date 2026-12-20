@@ -38,3 +38,5 @@ from app.models.saved_property import SavedProperty
 from app.models.property_visit import PropertyVisitSlot, PropertyVisitBooking
 from app.models.notification import ListingAlert, Notification, PushDevice
 from app.models.property_lifecycle import PropertyLifecycleEvent, PropertyInterest
+
+from app.models.market import PropertyQRDay, VacancyReport, VacancyAudit, VacancyAbuse

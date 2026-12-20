@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, ShieldCheck, XCircle } from "lucide-react";
 import { useAppContext } from "@/components/LanguageProvider";
@@ -67,7 +68,7 @@ export default function AdminVerificationsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6"><Link href="/reports" className="inline-flex rounded-xl border px-4 py-2 font-semibold text-emerald-800">Community vacancy reports / ఖాళీ ఆస్తులు</Link>
       <div className="rounded-3xl bg-gradient-to-r from-emerald-900 to-brand-900 p-4 text-white shadow-lg sm:p-8">
         <p className="text-xs font-bold uppercase tracking-wider text-emerald-300">
           Bala Tech Operations

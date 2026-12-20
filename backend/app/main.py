@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.database import engine, verify_db_connection
-from app.routers import admin, auth, media, payments, properties, legal, rental_requirements, saved_properties, property_visits, notifications, discovery, assistant
+from app.routers import admin, auth, media, payments, properties, legal, rental_requirements, saved_properties, property_visits, notifications, discovery, assistant, market
 from app.services.s3_service import LOCAL_UPLOAD_ROOT
 
 logger = logging.getLogger("rayachoti_rentals")
@@ -76,6 +76,7 @@ app.include_router(property_visits.router, prefix=settings.API_V1_PREFIX)
 app.include_router(notifications.router, prefix=settings.API_V1_PREFIX)
 app.include_router(discovery.router, prefix=settings.API_V1_PREFIX)
 app.include_router(assistant.router, prefix=settings.API_V1_PREFIX)
+app.include_router(market.router, prefix=settings.API_V1_PREFIX)
 app.include_router(payments.router, prefix=settings.API_V1_PREFIX)
 app.include_router(media.router, prefix=settings.API_V1_PREFIX)
 app.include_router(admin.router, prefix=settings.API_V1_PREFIX)
