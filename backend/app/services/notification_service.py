@@ -32,4 +32,12 @@ async def notify_listing(db, prop):
         or_(ListingAlert.bhk_type.is_(None), ListingAlert.bhk_type == prop.bhk_type.value),
         or_(ListingAlert.max_rent.is_(None), ListingAlert.max_rent >= prop.rent_amount),
     ))).all()
-    await notify(db, ids, f"listing:{prop.id}", "new_listing", f"/properties/{prop.slug}")
+    cycle = prop.availability_cycle or 1
+    event_key = f"listing:{prop.id}" if cycle == 1 else f"listing:{prop.id}:{cycle}"
+    from app.models.property_lifecycle import PropertyInterest
+    interested = (await db.scalars(select(PropertyInterest.tenant_id).join(User, User.id == PropertyInterest.tenant_id).where(
+        PropertyInterest.property_id == prop.id, User.is_active.is_(True), User.role == UserRole.TENANT
+    ))).all()
+    # A subscribed tenant receives one notification even if their general alert also matches.
+    await notify(db, interested, event_key, "property_available", f"/properties/{prop.id}")
+    await notify(db, set(ids) - set(interested), event_key, "new_listing", f"/properties/{prop.slug}")

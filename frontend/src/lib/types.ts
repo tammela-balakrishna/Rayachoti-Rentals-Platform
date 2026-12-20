@@ -51,6 +51,7 @@ export interface PropertySummary {
   plan_expires_at: string | null;
   rental_status?: "available" | "rented" | "temporarily_unavailable";
   available_from?: string | null;
+  availability_state?: "available_now" | "upcoming" | "confirmation_pending" | "rented" | "unavailable";
   availability_confirmed_at?: string | null;
   availability_expires_at?: string | null;
   view_count: number;

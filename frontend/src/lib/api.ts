@@ -15,7 +15,7 @@ export function getApiBaseUrl(): string {
   return typeof window === "undefined" ? SERVER_API_URL : PUBLIC_API_URL;
 }
 
-const SEARCH_KEYS = ["neighborhood", "bhk_type", "target_tenant", "furnishing", "min_rent", "max_rent", "max_move_in", "amenity", "verified_only", "q", "sort_by", "page"] as const;
+const SEARCH_KEYS = ["neighborhood", "bhk_type", "target_tenant", "furnishing", "min_rent", "max_rent", "max_move_in", "amenity", "verified_only", "q", "sort_by", "upcoming_days", "page"] as const;
 export type SearchValues = Record<string, string | string[] | undefined>;
 
 export function searchFilterKey(values: SearchValues) {

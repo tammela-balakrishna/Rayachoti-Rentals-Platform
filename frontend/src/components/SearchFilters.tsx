@@ -23,6 +23,7 @@ export function SearchFilters({ fixedNeighborhood }: { fixedNeighborhood?: strin
   const [minRent, setMinRent] = useState(searchParams.get("min_rent") || "");
   const [maxMoveIn, setMaxMoveIn] = useState(searchParams.get("max_move_in") || "");
   const [furnishing, setFurnishing] = useState(searchParams.get("furnishing") || "");
+  const [upcoming, setUpcoming] = useState(searchParams.get("upcoming_days") || "");
   const [sort, setSort] = useState(searchParams.get("sort_by") || "recommended");
   const [amenities, setAmenities] = useState<string[]>(searchParams.getAll("amenity").flatMap(x => x.split(",")).filter(x => AMENITY_KEYS.some(a => a.key === x)));
   const [verifiedOnly, setVerifiedOnly] = useState(searchParams.get("verified_only") === "true");
@@ -49,6 +50,7 @@ export function SearchFilters({ fixedNeighborhood }: { fixedNeighborhood?: strin
     if (minRent) params.set("min_rent", minRent);
     if (maxMoveIn) params.set("max_move_in", maxMoveIn);
     if (furnishing) params.set("furnishing", furnishing);
+    if (upcoming) params.set("upcoming_days", upcoming);
     if (sort !== "recommended") params.set("sort_by", sort);
     if (amenities.length) params.set("amenity", [...new Set(amenities)].join(","));
     if (nextVerified) params.set("verified_only", "true");
@@ -63,7 +65,7 @@ export function SearchFilters({ fixedNeighborhood }: { fixedNeighborhood?: strin
   function reset() {
     setQ(""); if (!fixedNeighborhood) setNeighborhood("");
     setBhkType(""); setTargetTenant(""); setMaxRent(""); setMinRent(""); setMaxMoveIn("");
-    setFurnishing(""); setSort("recommended"); setAmenities([]); setVerifiedOnly(false);
+    setFurnishing(""); setSort("recommended"); setUpcoming(""); setAmenities([]); setVerifiedOnly(false);
     setError(""); setFiltersOpen(false);
     router.push(fixedNeighborhood ? window.location.pathname : "/");
   }
@@ -71,6 +73,7 @@ export function SearchFilters({ fixedNeighborhood }: { fixedNeighborhood?: strin
     ["recommended",tr("Recommended","సిఫార్సు")],
     ["rent_asc",tr("Rent: low to high","అద్దె: తక్కువ నుండి ఎక్కువ")],
     ["rent_desc",tr("Rent: high to low","అద్దె: ఎక్కువ నుండి తక్కువ")],
+    ["confirmed_recently",tr("Recently owner-confirmed","ఇటీవల యజమాని నిర్ధారించినవి")],
     ["newest",tr("Newest first","కొత్తవి ముందుగా")],
     ["move_in_asc",tr("Rent + deposit: low to high","అద్దె + డిపాజిట్: తక్కువ నుండి ఎక్కువ")],
   ];
@@ -101,6 +104,12 @@ export function SearchFilters({ fixedNeighborhood }: { fixedNeighborhood?: strin
           <SlidersHorizontal className="h-4 w-4"/> {tr("Filters","ఫిల్టర్లు")}{count>0 && <span className="rounded-full bg-emerald-100 px-2 text-xs text-emerald-800">{count}</span>}
         </button>
       </div>
+      <label className="mt-3 block text-xs font-semibold text-slate-700">{tr("Availability","అందుబాటు")}
+        <select aria-label={tr("Availability","అందుబాటు")} className={inputClass+" mt-1"} value={upcoming} onChange={e=>setUpcoming(e.target.value)}>
+          <option value="">{tr("Available now","ఇప్పుడు అందుబాటులో")}</option>
+          {[7,15,30,60].map(days=><option key={days} value={days}>{tr("Expected within ","రాబోయే ")+days+tr(" days"," రోజుల్లో")}</option>)}
+        </select>
+      </label>
       <div id="advanced-filters" className={`${filtersOpen ? "grid" : "hidden"} mt-3 gap-3 sm:grid-cols-2 lg:grid-cols-3`}>
         <label className="min-w-0 text-xs font-semibold text-slate-700">{t("maxRentPlaceholder")}<input className={inputClass+" mt-1"} type="number" min={0} step={1} value={maxRent} onChange={e=>setMaxRent(e.target.value)} /></label>
         <label className="min-w-0 text-xs font-semibold text-slate-700">{tr("Minimum rent (₹)","కనిష్ట అద్దె (₹)")}<input className={inputClass+" mt-1"} type="number" min={0} step={1} value={minRent} onChange={e=>setMinRent(e.target.value)}/></label>

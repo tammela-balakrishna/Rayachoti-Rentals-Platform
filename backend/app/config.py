@@ -91,6 +91,8 @@ class Settings(BaseSettings):
     # Server-authoritative owner plan pricing (INR in paise) & quotas
     FREE_PLAN_MAX_ACTIVE_LISTINGS: int = 1
     FREE_PLAN_DURATION_DAYS: int = 30
+    AVAILABILITY_CONFIRMATION_DAYS: int = Field(14, ge=1, le=60)
+    AVAILABILITY_REMINDER_DAYS: int = Field(2, ge=0, le=14)
     BOOST_PLAN_PRICE_PAISE: int = 29900
     BOOST_PLAN_DURATION_DAYS: int = 30
     ASSISTED_PLAN_PRICE_PAISE: int = 99900

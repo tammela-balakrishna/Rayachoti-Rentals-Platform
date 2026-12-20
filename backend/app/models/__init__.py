@@ -37,3 +37,4 @@ from app.models.rental_requirement import RentalRequirement, RentalRequirementOf
 from app.models.saved_property import SavedProperty
 from app.models.property_visit import PropertyVisitSlot, PropertyVisitBooking
 from app.models.notification import ListingAlert, Notification, PushDevice
+from app.models.property_lifecycle import PropertyLifecycleEvent, PropertyInterest

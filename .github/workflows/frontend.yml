@@ -1,7 +1,7 @@
 name: Frontend build
 on:
   push:
-    branches: [main, feature/aws-lambda-cloudinary-migration, feature/local-rental-discovery]
+    branches: [main, feature/aws-lambda-cloudinary-migration, feature/local-rental-discovery, feature/rental-market-intelligence]
     paths: ['frontend/**', '.github/workflows/frontend.yml']
   workflow_dispatch:
 jobs:
@@ -39,7 +39,7 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3098/login >/dev/null && break; sleep 1; done
           failed=0
-          for test in tests/auth_ui.py tests/auth_roles.py tests/responsive_ui.py tests/requirements_ui.py tests/saved_comparison_ui.py tests/visits_ui.py tests/alerts_discovery_ui.py tests/rag_ui.py; do
+          for test in tests/auth_ui.py tests/auth_roles.py tests/responsive_ui.py tests/requirements_ui.py tests/saved_comparison_ui.py tests/visits_ui.py tests/alerts_discovery_ui.py tests/rag_ui.py tests/signature_lifecycle_ui.py; do
             python "$test" || failed=1
           done
           exit "$failed"

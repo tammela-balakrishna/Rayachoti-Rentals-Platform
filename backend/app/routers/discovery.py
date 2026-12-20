@@ -57,8 +57,11 @@ async def landmarks(response:Response,q:str=Query(min_length=2,max_length=100),u
 @router.get("/nearby")
 async def nearby(response:Response,lat:float=Query(ge=-90,le=90),lon:float=Query(ge=-180,le=180),
                  radius_km:float=Query(2,ge=0.5,le=5),max_rent:int|None=Query(None,ge=1,le=500000),
-                 bhk_type:BHKType|None=Query(None),db:AsyncSession=Depends(get_db)):
+                 bhk_type:BHKType|None=Query(None),upcoming_days:int|None=Query(None,ge=7,le=60),
+                 neighborhood:str|None=Query(None,max_length=80),db:AsyncSession=Depends(get_db)):
     response.headers["Cache-Control"]="no-store"
     if not in_area(lat,lon):
         raise HTTPException(422,"Choose a location in the Rayachoti service area.")
-    return await nearby_properties(db,lat,lon,radius_km,max_rent,bhk_type)
+    if upcoming_days is not None and upcoming_days not in (7,15,30,60):
+        raise HTTPException(422,"Choose an upcoming window of 7, 15, 30 or 60 days.")
+    return await nearby_properties(db,lat,lon,radius_km,max_rent,bhk_type,upcoming_days,neighborhood)

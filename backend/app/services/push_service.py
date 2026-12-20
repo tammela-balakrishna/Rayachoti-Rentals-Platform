@@ -15,6 +15,8 @@ from app.database import AsyncSessionLocal
 from app.models.base import utc_now
 from app.models.notification import Notification, PushDevice, ListingAlert
 from app.models.user import User
+from app.models.property_lifecycle import PropertyInterest
+import uuid
 
 log = logging.getLogger(__name__)
 TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -82,7 +84,14 @@ async def dispatch_push():
                 deliveries = []
                 for n in rows:
                     pref = await db.get(ListingAlert,n.user_id) if n.kind == "new_listing" else None
-                    if n.read_at or (n.kind == "new_listing" and (not pref or not pref.enabled)):
+                    interest = None
+                    if n.kind == "property_available":
+                        try:
+                            property_id = uuid.UUID(n.path.rsplit("/", 1)[-1])
+                            interest = await db.get(PropertyInterest, (n.user_id, property_id))
+                        except ValueError:
+                            pass
+                    if n.read_at or (n.kind == "new_listing" and (not pref or not pref.enabled)) or (n.kind == "property_available" and not interest):
                         n.push_done=True
                         continue
                     devices = (await db.scalars(select(PushDevice.token).where(PushDevice.user_id == n.user_id,

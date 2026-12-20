@@ -3,6 +3,12 @@ from mangum import Mangum
 
 from app.main import app
 from app.services.push_service import dispatch_push
+from app.services.property_lifecycle import dispatch_availability_reminders
+
+
+async def scheduled():
+    reminders = await dispatch_availability_reminders()
+    return {"reminders": reminders, "push": await dispatch_push()}
 
 http_handler = Mangum(app, lifespan="off")
 
@@ -15,5 +21,5 @@ def handler(event, context):
         except RuntimeError:
             loop = asyncio.new_event_loop()
             asyncio.set_event_loop(loop)
-        return loop.run_until_complete(dispatch_push())
+        return loop.run_until_complete(scheduled())
     return http_handler(event, context)

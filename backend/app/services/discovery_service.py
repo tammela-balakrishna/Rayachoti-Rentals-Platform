@@ -9,7 +9,7 @@ from app.config import settings
 from app.constants import RAYACHOTI_NEIGHBORHOODS, SEARCH_AMENITIES
 from app.models.property import Property, BHKType, TargetTenant, FurnishingType
 from app.models.base import utc_now
-from app.services.property_service import public_conditions, locality_aliases
+from app.services.property_service import public_conditions, locality_aliases, base_public_conditions, upcoming_condition
 
 # Rayachoti service rectangle. Public pins use a ~1 km grid, never exact coordinates.
 SOUTH, NORTH, WEST, EAST = 13.99, 14.13, 78.67, 78.84
@@ -146,21 +146,26 @@ async def geocode_landmark(query):
         return [],"unavailable"
 
 
-async def nearby_properties(db,lat,lon,radius,max_rent=None,bhk_type=None):
+async def nearby_properties(db,lat,lon,radius,max_rent=None,bhk_type=None,upcoming_days=None,neighborhood=None):
     """Search only rounded grid cells; observing arbitrary radii cannot reconstruct exact coordinates."""
     lat_cell=func.round(cast(Property.latitude, Numeric),2)
     lon_cell=func.round(cast(Property.longitude, Numeric),2)
     dx=(lon_cell-lon)*LON_KM
     dy=(lat_cell-lat)*LAT_KM
     dist=dx*dx+dy*dy
-    filters=[*public_conditions(utc_now()),Property.latitude.between(SOUTH,NORTH),
+    now=utc_now()
+    conditions=[*base_public_conditions(now),upcoming_condition(now,upcoming_days)] if upcoming_days else public_conditions(now)
+    filters=[*conditions,Property.latitude.between(SOUTH,NORTH),
              Property.longitude.between(WEST,EAST),dist<=radius*radius]
     if max_rent is not None:
         filters.append(Property.rent_amount<=max_rent)
     if bhk_type is not None:
         filters.append(Property.bhk_type==bhk_type)
+    if neighborhood:
+        filters.append(func.lower(Property.neighborhood).in_(locality_aliases(neighborhood)))
     rows=(await db.execute(select(Property.id,Property.slug,Property.title,Property.rent_amount,
-        Property.neighborhood,Property.bhk_type,lat_cell,lon_cell).where(*filters).order_by(dist,Property.id).limit(101))).all()
+        Property.neighborhood,Property.bhk_type,lat_cell,lon_cell,Property.available_from,Property.availability_confirmed_at).where(*filters).order_by(dist,Property.id).limit(101))).all()
     return {"items":[{"id":i,"slug":slug,"title":title,"rent_amount":rent,"neighborhood":neighborhood,
-                      "bhk_type":kind,"lat":float(la),"lon":float(lo)} for i,slug,title,rent,neighborhood,kind,la,lo in rows[:100]],
+                      "bhk_type":kind,"lat":float(la),"lon":float(lo),"available_from":date,"availability_confirmed_at":confirmed,
+                      "availability_state":"upcoming" if upcoming_days else "available_now"} for i,slug,title,rent,neighborhood,kind,la,lo,date,confirmed in rows[:100]],
             "truncated":len(rows)>100}

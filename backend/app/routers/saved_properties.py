@@ -14,7 +14,7 @@ from app.models.property import Property
 from app.models.saved_property import SavedProperty
 from app.models.user import User, UserRole
 from app.schemas.property import PropertySummary
-from app.services.property_service import aware, public_conditions, serialize_public_property
+from app.services.property_service import aware, discoverable_conditions, serialize_public_property
 from app.utils.deps import require_roles
 
 router = APIRouter(tags=["Saved properties and comparison"])
@@ -47,7 +47,7 @@ async def public_properties(db, ids):
     if not ids:
         return {}
     props = (await db.execute(select(Property).options(selectinload(Property.owner)).where(
-        Property.id.in_(ids), *public_conditions(utc_now())
+        Property.id.in_(ids), *discoverable_conditions(utc_now())
     ))).scalars().all()
     # Only public card data and the first eligible image are needed here.
     return {p.id: serialize_public_property(p).model_copy(update={"images": p.images[:1]}) for p in props}
@@ -83,7 +83,7 @@ async def save_property(property_id: uuid.UUID, response: Response, user: User =
     existing = await db.get(SavedProperty, (user.id, property_id))
     if existing is None:
         prop = (await db.execute(select(Property.id).where(
-            Property.id == property_id, *public_conditions(utc_now())
+            Property.id == property_id, *discoverable_conditions(utc_now())
         ).with_for_update())).scalar_one_or_none()
         if prop is None:
             raise HTTPException(404, "Property is no longer available.")

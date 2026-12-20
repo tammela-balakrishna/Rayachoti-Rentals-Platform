@@ -1,6 +1,11 @@
 """Property CRUD, optimized Rayachoti multi-filter search, and contact reveal routes."""
 
 import uuid
+from fastapi import Response
+from sqlalchemy import select, func
+from app.models.base import utc_now
+from app.models.property import Property
+from app.models.property_lifecycle import PropertyInterest, PropertyLifecycleEvent
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -110,6 +115,7 @@ async def search_properties(
     plan_tier: PlanTier | None = Query(default=None),
     q: str | None = Query(default=None, max_length=120),
     sort_by: PropertySortBy = Query(default="recommended"),
+    upcoming_days: int | None = Query(default=None, ge=7, le=60),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=12, ge=1, le=50),
     db: AsyncSession = Depends(get_db),
@@ -120,6 +126,8 @@ async def search_properties(
             detail="min_rent cannot be greater than max_rent.",
         )
 
+    if upcoming_days is not None and upcoming_days not in (7, 15, 30, 60):
+        raise HTTPException(422, "Choose an upcoming window of 7, 15, 30 or 60 days.")
     amenities = _parse_multi_str(amenity) or []
     if any(key not in SEARCH_AMENITIES for key in amenities):
         raise HTTPException(422, detail="Unknown amenity filter.")
@@ -138,6 +146,7 @@ async def search_properties(
         plan_tier=plan_tier,
         q=q,
         sort_by=sort_by,
+        upcoming_days=upcoming_days,
         page=page,
         page_size=page_size,
     )
@@ -245,3 +254,72 @@ async def rental_availability(property_id: uuid.UUID, payload: RentalAvailabilit
 ):
     prop = await property_service.confirm_availability(property_id, current_user, db, availability=payload)
     return PropertyDetailResponse.model_validate(prop)
+
+@router.get("/{property_id}/history")
+async def property_history(property_id: uuid.UUID, response: Response,
+    offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=100),
+    actor: User = Depends(require_roles(UserRole.LANDLORD, UserRole.ADMIN)), db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "private, no-store"
+    prop = await db.get(Property, property_id)
+    if not prop or (prop.owner_id != actor.id and actor.role != UserRole.ADMIN):
+        raise HTTPException(404, "Property listing not found.")
+    rows = (await db.scalars(select(PropertyLifecycleEvent).where(
+        PropertyLifecycleEvent.property_id == property_id
+    ).order_by(PropertyLifecycleEvent.created_at.desc(), PropertyLifecycleEvent.id.desc()).offset(offset).limit(limit+1))).all()
+    return {"created_at": prop.created_at, "items": [{
+        "id": row.id, "event_type": row.event_type, "created_at": row.created_at, "rental_status": row.rental_status,
+        "upcoming": row.upcoming, "active": row.active, "rent_amount": row.rent_amount,
+        "available_from": row.available_from, "confirmed_at": row.confirmed_at, "verified": row.verified,
+    } for row in rows[:limit]], "has_more": len(rows)>limit}
+
+
+@router.get("/{property_id}/interest")
+async def get_interest(property_id: uuid.UUID, response: Response,
+    tenant: User = Depends(require_roles(UserRole.TENANT)), db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"subscribed": bool(await db.get(PropertyInterest, (tenant.id, property_id)))}
+
+
+@router.put("/{property_id}/interest")
+async def subscribe_interest(property_id: uuid.UUID, response: Response,
+    tenant: User = Depends(require_roles(UserRole.TENANT)), db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "private, no-store"
+    # Lock the property first, matching the availability transition lock order.
+    await db.execute(select(Property.id).where(Property.id == property_id).with_for_update())
+    await db.execute(select(User.id).where(User.id == tenant.id).with_for_update())
+    entry = await db.get(PropertyInterest, (tenant.id, property_id))
+    if not entry:
+        now = utc_now()
+        prop = await db.scalar(select(Property).where(Property.id == property_id,
+            *property_service.base_public_conditions(now), property_service.upcoming_condition(now)))
+        if not prop:
+            raise HTTPException(404, "Upcoming property not found.")
+        if (await db.scalar(select(func.count()).select_from(PropertyInterest).where(PropertyInterest.tenant_id == tenant.id))) >= 100:
+            raise HTTPException(409, "Remove an existing property interest first.")
+        db.add(PropertyInterest(tenant_id=tenant.id, property_id=property_id))
+    await db.commit()
+    return {"subscribed": True}
+
+
+@router.delete("/{property_id}/interest")
+async def unsubscribe_interest(property_id: uuid.UUID, response: Response,
+    tenant: User = Depends(require_roles(UserRole.TENANT)), db: AsyncSession = Depends(get_db)):
+    response.headers["Cache-Control"] = "private, no-store"
+    await db.execute(select(User.id).where(User.id == tenant.id).with_for_update())
+    entry = await db.get(PropertyInterest, (tenant.id, property_id))
+    if entry:
+        await db.delete(entry)
+    await db.commit()
+    return {"subscribed": False}
+
+
+@router.get("/me/interests")
+async def list_interests(response: Response,
+    tenant: User = Depends(require_roles(UserRole.TENANT)), db: AsyncSession = Depends(get_db)):
+    """Always permit unsubscribing, including after an upcoming listing goes offline."""
+    response.headers["Cache-Control"] = "private, no-store"
+    ids = (await db.scalars(select(PropertyInterest.property_id).where(
+        PropertyInterest.tenant_id == tenant.id).order_by(PropertyInterest.created_at.desc()).limit(100))).all()
+    visible = dict((await db.execute(select(Property.id, Property.title).where(
+        Property.id.in_(ids), *property_service.discoverable_conditions(utc_now())))).all())
+    return [{"id": pid, "title": visible.get(pid)} for pid in ids]

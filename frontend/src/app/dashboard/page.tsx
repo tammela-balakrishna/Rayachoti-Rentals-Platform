@@ -15,7 +15,8 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { AvailabilityLabel, RentalAvailabilityControl } from "@/components/VisitScheduling";
+import { PropertyHistory } from "@/components/PropertyLifecycle";
+import { AvailabilityLabel, RentalAvailabilityControl, indiaDate } from "@/components/VisitScheduling";
 import { RentalLocationPicker, type Point } from "@/components/LocalRentalMap";
 import { EditPropertyModal } from "@/components/EditPropertyModal";
 import { useAppContext } from "@/components/LanguageProvider";
@@ -58,6 +59,7 @@ export default function LandlordDashboardPage() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [expectedDate,setExpectedDate]=useState("");
   const [rentAmount, setRentAmount] = useState("8500");
   const [securityDeposit, setSecurityDeposit] = useState("17000");
   const [bhkType, setBhkType] = useState<BHKType>("2BHK");
@@ -130,6 +132,7 @@ export default function LandlordDashboardPage() {
         body: JSON.stringify({
           title,
           description: description || null,
+          available_from: expectedDate || null,
           rent_amount: Number(rentAmount),
           security_deposit: Number(securityDeposit),
           bhk_type: bhkType,
@@ -145,6 +148,7 @@ export default function LandlordDashboardPage() {
       });
       setTitle("");
       setDescription("");
+      setExpectedDate("");
       setLandmark("");
       setMapPoint(null);
       setFullAddress("");
@@ -412,6 +416,7 @@ export default function LandlordDashboardPage() {
             {tr("Post a New Property","కొత్త ఇల్లు పోస్ట్ చేయండి")}
           </h2>
 
+          <label className="block text-sm font-semibold text-slate-700">{tr("Expected vacancy date (optional if available now)","ఇప్పుడే అందుబాటులో ఉంటే తేదీ అవసరం లేదు")}<input className="mt-1 block w-full min-w-0 rounded-xl border p-3" type="date" min={indiaDate()} value={expectedDate} onChange={e=>setExpectedDate(e.target.value)}/></label>
           <input
             type="text"
             required
@@ -688,6 +693,7 @@ export default function LandlordDashboardPage() {
 
                 <div className="mt-3"><AvailabilityLabel property={item}/></div>
                 <RentalAvailabilityControl key={item.id+":"+item.updated_at} property={item} onUpdated={()=>void loadListings()}/>
+                <PropertyHistory key={"history:"+item.id+":"+item.updated_at} id={item.id}/>
                 {user?.role==="landlord"&&<Link href="/visits" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white">{tr("Manage visits","సందర్శనలు నిర్వహించండి")}</Link>}
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3.5">
                   <button
@@ -716,7 +722,7 @@ export default function LandlordDashboardPage() {
                     )}
                   </button>
 
-                  <button type="button" className="rounded-xl border px-3 py-2 text-xs font-bold" disabled={Boolean(item.rental_status && item.rental_status !== "available")} onClick={() => confirmAvailable(item, planExpired && item.plan_tier !== "Free")}>{planExpired ? tr("Renew as Free","ఉచితంగా పునరుద్ధరించండి") : tr("Confirm available","అందుబాటులో ఉంది")}</button>
+                  <button type="button" className="rounded-xl border px-3 py-2 text-xs font-bold" disabled={Boolean(item.rental_status && item.rental_status !== "available")||item.availability_state==="upcoming"||Boolean(item.availability_state==="confirmation_pending"&&item.available_from)} onClick={() => confirmAvailable(item, planExpired && item.plan_tier !== "Free")}>{planExpired ? tr("Renew as Free","ఉచితంగా పునరుద్ధరించండి") : tr("Confirm available","అందుబాటులో ఉంది")}</button>
                   {(item.plan_tier === "Free" || planExpired) && (
                     <button
                       type="button"

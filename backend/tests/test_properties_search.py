@@ -97,6 +97,10 @@ async def test_multi_filter_search_and_plan_priority(
             is_verified=False,
         ),
     ]
+    # Explicit confirmation is required for public discovery.
+    for listing in listings:
+        listing.availability_confirmed_at = now
+        listing.availability_expires_at = now + timedelta(days=7)
     db_session.add_all(listings)
     await db_session.commit()
 

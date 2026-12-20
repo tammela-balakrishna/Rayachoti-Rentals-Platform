@@ -15,7 +15,7 @@ from app.models.property import Property
 from app.models.property_visit import PropertyVisitSlot as Slot, PropertyVisitBooking as Booking
 from app.models.user import User, UserRole
 from app.routers.legal import require_current_consent
-from app.services.property_service import aware, public_conditions
+from app.services.property_service import aware, discoverable_conditions
 from app.services.visit_lifecycle import close_future_visits
 from app.services.notification_service import notify
 from app.utils.deps import require_roles
@@ -51,7 +51,7 @@ def slot_out(slot, *, reserved=False):
 
 
 async def visible(db, prop_id, now):
-    return (await db.scalar(select(Property.id).where(Property.id == prop_id, *public_conditions(now)))) is not None
+    return (await db.scalar(select(Property.id).where(Property.id == prop_id, *discoverable_conditions(now)))) is not None
 
 
 def within_window(prop, start):
@@ -203,7 +203,7 @@ async def my_bookings(response: Response, offset: int = Query(0, ge=0, le=10000)
     rows = (await db.execute(stmt.order_by(Booking.created_at.desc(), Booking.id).offset(offset).limit(21))).all()
     now = utc_now()
     ids = [p.id for _, _, p, _ in rows]
-    publics = set((await db.scalars(select(Property.id).where(Property.id.in_(ids), *public_conditions(now)))).all())
+    publics = set((await db.scalars(select(Property.id).where(Property.id.in_(ids), *discoverable_conditions(now)))).all())
     return {"items": [booking_out(b, s, p, owner=owner, public=p.id in publics and within_window(p, aware(s.starts_at)), name=n)
                        for b,s,p,n in rows[:20]], "has_more": len(rows)>20}
 

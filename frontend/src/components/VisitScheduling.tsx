@@ -22,19 +22,28 @@ export function AvailabilityLabel({ property }: { property: PropertySummary }) {
   const { lang } = useAppContext();
   const tr = (en:string,te:string) => lang==="te"?te:en;
   const future = property.available_from && property.available_from > indiaDate();
-  const date = future ? new Intl.DateTimeFormat(lang==="te"?"te-IN":"en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(property.available_from!)) : "";
-  const label = property.rental_status==="rented" ? tr("Rented","అద్దెకు ఇచ్చారు") :
-    property.rental_status==="temporarily_unavailable" || !property.is_active ? tr("Unavailable","అందుబాటులో లేదు") :
-    (property.availability_expires_at && Date.parse(property.availability_expires_at)<=Date.now()) || (property.plan_expires_at && Date.parse(property.plan_expires_at)<=Date.now()) ? tr("Confirmation expired","నిర్ధారణ గడువు ముగిసింది") :
-    future ? tr("Move-in from ","అందుబాటులోకి వచ్చే తేదీ: ")+date :
-    property.availability_confirmed_at ? tr("Owner confirmed availability","యజమాని అందుబాటును నిర్ధారించారు") : tr("Ask owner about availability","అందుబాటు గురించి యజమానిని అడగండి");
-  return <span className="inline-block break-words rounded-lg bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-900">{label}</span>;
+  const stale = !property.availability_confirmed_at || !property.availability_expires_at ||
+    Date.parse(property.availability_expires_at)<=Date.now() ||
+    Boolean(property.plan_expires_at && Date.parse(property.plan_expires_at)<=Date.now());
+  const state = property.rental_status==="rented" ? "rented" :
+    property.rental_status==="temporarily_unavailable" || !property.is_active ? "unavailable" :
+    stale ? "confirmation_pending" :
+    property.availability_state==="upcoming" && !future ? "confirmation_pending" :
+    property.availability_state || (future?"upcoming":"available_now");
+  const label = state==="rented" ? tr("Rented","అద్దెకు ఇచ్చారు") :
+    state==="unavailable" ? tr("Unavailable","అందుబాటులో లేదు") :
+    state==="confirmation_pending" ? tr("Confirmation pending","నిర్ధారణ పెండింగ్") :
+    state==="upcoming" ? tr("Expected from ","అంచనా తేదీ: ")+(property.available_from || "") :
+    tr("Available now","ఇప్పుడు అందుబాటులో");
+  return <div className="space-y-1"><span className={"inline-block break-words rounded-lg px-2 py-1 text-xs font-semibold "+(state==="available_now"?"bg-emerald-50 text-emerald-900":state==="upcoming"?"bg-blue-50 text-blue-900":"bg-amber-50 text-amber-900")}>{label}</span>
+    {property.availability_confirmed_at && (state==="available_now"||state==="upcoming") && <p className="text-xs text-slate-600">{tr("Owner updated: ","యజమాని నవీకరణ: ")}{visitTime(property.availability_confirmed_at,lang)}</p>}
+  </div>;
 }
 
 export function RentalAvailabilityControl({ property, onUpdated }: { property: PropertySummary; onUpdated: () => void }) {
   const { lang } = useAppContext();
   const tr = (en:string,te:string) => lang==="te"?te:en;
-  const [status,setStatus] = useState(property.rental_status || "available");
+  const [status,setStatus] = useState<"available"|"upcoming"|"rented"|"temporarily_unavailable">(property.availability_state==="upcoming" || (property.availability_state==="confirmation_pending" && !!property.available_from)?"upcoming":property.rental_status || "available");
   const [date,setDate] = useState(property.available_from && property.available_from >= indiaDate() ? property.available_from : "");
   const [renew,setRenew] = useState(false);
   const [busy,setBusy] = useState(false);
@@ -44,11 +53,11 @@ export function RentalAvailabilityControl({ property, onUpdated }: { property: P
     <summary className="cursor-pointer font-semibold text-emerald-900">{tr("Update rental availability","అద్దె అందుబాటు మార్చండి")}</summary>
     <form className="mt-3 space-y-3" onSubmit={async e=>{
       e.preventDefault(); setBusy(true);setMessage("");
-      try { await clientApiFetch("/api/v1/properties/"+property.id+"/rental-availability",{method:"PATCH",body:JSON.stringify({status,available_from:status==="available"?date||null:null,renew_free:renew})});setMessage(tr("Availability updated.","అందుబాటు మార్చబడింది."));onUpdated(); }
+      try { await clientApiFetch("/api/v1/properties/"+property.id+"/rental-availability",{method:"PATCH",body:JSON.stringify({status,available_from:status==="upcoming"?date||null:null,renew_free:renew})});setMessage(tr("Availability updated.","అందుబాటు మార్చబడింది."));onUpdated(); }
       catch(err){setMessage(err instanceof Error?err.message:tr("Update failed.","మార్పు విఫలమైంది."));} finally {setBusy(false);}
     }}>
-      <label className="block space-y-1 text-sm font-semibold">{tr("Rental status","అద్దె స్థితి")}<select className={visitInput} value={status} onChange={e=>setStatus(e.target.value as typeof status)}><option value="available">{tr("Available","అందుబాటులో ఉంది")}</option><option value="rented">{tr("Rented","అద్దెకు ఇచ్చారు")}</option><option value="temporarily_unavailable">{tr("Temporarily unavailable","తాత్కాలికంగా అందుబాటులో లేదు")}</option></select></label>
-      {status==="available"? <><label className="block space-y-1 text-sm font-semibold">{tr("Move-in date (optional)","అద్దెకు వచ్చే తేదీ (ఐచ్ఛికం)")}<input className={visitInput} type="date" min={indiaDate()} value={date} onChange={e=>setDate(e.target.value)}/></label>
+      <label className="block space-y-1 text-sm font-semibold">{tr("Rental status","అద్దె స్థితి")}<select className={visitInput} value={status} onChange={e=>setStatus(e.target.value as typeof status)}><option value="available">{tr("Available now","ఇప్పుడు అందుబాటులో ఉంది")}</option><option value="upcoming">{tr("Upcoming vacancy","త్వరలో ఖాళీ అవుతుంది")}</option><option value="rented">{tr("Rented","అద్దెకు ఇచ్చారు")}</option><option value="temporarily_unavailable">{tr("Temporarily unavailable","తాత్కాలికంగా అందుబాటులో లేదు")}</option></select></label>
+      {status==="available"||status==="upcoming"? <>{status==="upcoming"&&<label className="block space-y-1 text-sm font-semibold">{tr("Expected vacancy date","ఖాళీ అయ్యే అంచనా తేదీ")}<input className={visitInput} type="date" required min={new Date(Date.now()+19800000+86400000).toISOString().slice(0,10)} value={date} onChange={e=>setDate(e.target.value)}/></label>}
       {expiredPaid&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={renew} onChange={e=>setRenew(e.target.checked)}/>{tr("Renew expired paid listing as Free","గడువు ముగిసిన ప్లాన్‌ను ఉచితంగా పునరుద్ధరించండి")}</label>}</>:<p className="text-sm text-amber-900">{tr("This hides the listing and cancels upcoming visits.","ఇది ప్రకటనను దాచుతుంది మరియు రాబోయే సందర్శనలను రద్దు చేస్తుంది.")}</p>}
       <button className={visitButton} disabled={busy}>{busy?tr("Saving…","సేవ్ అవుతోంది…"):tr("Save availability","అందుబాటు సేవ్ చేయండి")}</button>
       {message&&<p role="status" className="break-words text-sm">{message}</p>}

@@ -1,3 +1,4 @@
+import { UpcomingInterest } from "@/components/PropertyLifecycle";
 import { AvailabilityLabel, VisitSchedulingCard } from "@/components/VisitScheduling";
 import { PropertyActions } from "@/components/PropertyActions";
 import { PropertyViewTracker } from "@/components/PropertyViewTracker";
@@ -88,6 +89,7 @@ export default async function PropertyDetailPage({
       </div>
 
       <AvailabilityLabel property={property}/>
+      {property.availability_state==="upcoming" && <UpcomingInterest id={property.id}/>}
       <PropertyActions id={property.id} slug={property.slug}/>
       <a href="#visit-scheduling" className="inline-flex min-h-11 items-center rounded-xl border border-emerald-200 bg-white px-4 text-sm font-semibold text-emerald-800"><LocalText en="View visit times" te="సందర్శన సమయాలు చూడండి"/></a>
       <div className="grid items-start gap-6 lg:grid-cols-3">

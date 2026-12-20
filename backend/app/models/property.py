@@ -91,6 +91,7 @@ class Property(TimestampMixin, Base):
             "rent_amount",
         ),
         Index("ix_properties_owner_active", "owner_id", "is_active"),
+        Index("ix_properties_availability_radar", "availability_upcoming", "is_active", "availability_expires_at", "available_from"),
         CheckConstraint("rent_amount > 0", name="ck_properties_rent_positive"),
         CheckConstraint("security_deposit >= 0", name="ck_properties_deposit_non_negative"),
     )
@@ -172,6 +173,14 @@ class Property(TimestampMixin, Base):
     available_from: Mapped[date | None] = mapped_column(Date, nullable=True)
     availability_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     availability_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    availability_upcoming: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"), nullable=False)
+    availability_cycle: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"), nullable=False)
+
+    @property
+    def availability_state(self) -> str:
+        from app.services.property_service import availability_state
+        return availability_state(self)
+
     view_count: Mapped[int] = mapped_column(
         Integer,
         default=0,

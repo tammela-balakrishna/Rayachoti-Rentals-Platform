@@ -15,6 +15,8 @@ type Pref={enabled:boolean;neighborhood_slug:string|null;bhk_type:string|null;ma
 const ROOT="/api/v1/notifications";
 const EMPTY:Pref={enabled:false,neighborhood_slug:null,bhk_type:null,max_rent:null};
 const texts:Record<string,[string,string]>={
+  availability_reminder:["Confirm your rental availability","మీ అద్దె అందుబాటును నిర్ధారించండి"],
+  property_available:["A property you are interested in is available now","మీకు ఆసక్తి ఉన్న ఆస్తి ఇప్పుడు అందుబాటులో ఉంది"],
   new_listing:["New rental matches your alert","మీ అలర్ట్‌కు సరిపోయే కొత్త అద్దె ఆస్తి"],
   rental_request:["A tenant is looking for a rental matching your listing","మీ ఆస్తికి సరిపోయే అద్దె అవసరం వచ్చింది"],
   rental_offer:["An owner sent an offer for your rental request","మీ అద్దె అభ్యర్థనకు యజమాని ఆఫర్ పంపారు"],
@@ -25,7 +27,7 @@ const texts:Record<string,[string,string]>={
   visit_completed:["Visit completed","సందర్శన పూర్తయింది"],
   visit_no_show:["Visit attendance updated","సందర్శన హాజరు మార్చబడింది"]
 };
-function validPath(p:string){return ["/requirements","/visits"].includes(p)||/^\/properties\/[a-zA-Z0-9-]+$/.test(p)?p:"/notifications";}
+function validPath(p:string){return ["/requirements","/visits","/dashboard"].includes(p)||/^\/properties\/[a-zA-Z0-9-]+$/.test(p)?p:"/notifications";}
 export default function NotificationsPage(){
   const {user,loading}=useAuth();const {lang}=useAppContext();const tr=(a:string,b:string)=>lang==="te"?b:a;
   if(loading)return <p role="status">{tr("Loading…","లోడ్ అవుతోంది…")}</p>;
@@ -36,6 +38,7 @@ export default function NotificationsPage(){
 function InboxView({tenant}:{tenant:boolean}){
   const {lang}=useAppContext();const tr=(a:string,b:string)=>lang==="te"?b:a;
   const [inbox,setInbox]=useState<Inbox|null>(null);const [pref,setPref]=useState<Pref>(EMPTY);const [prefReady,setPrefReady]=useState(false);
+  const [interests,setInterests]=useState<{id:string;title:string|null}[]|null>(null);
   const [budget,setBudget]=useState("");const [offset,setOffset]=useState(0);
   const [push,setPush]=useState(false);const [pushServer,setPushServer]=useState(false);
   const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [message,setMessage]=useState("");
@@ -46,6 +49,7 @@ function InboxView({tenant}:{tenant:boolean}){
   useEffect(()=>{const c=new AbortController();void refresh(c.signal);return()=>c.abort();},[refresh]);
   useEffect(()=>{
     const c=new AbortController();setPush(!!currentPushDevice());
+    if(tenant)clientApiFetch<{id:string;title:string|null}[]>("/api/v1/properties/me/interests",{signal:c.signal,cache:"no-store"}).then(setInterests).catch(()=>{if(!c.signal.aborted)setError("Could not load property alerts.");});
     if(tenant)clientApiFetch<Pref>(ROOT+"/preferences",{signal:c.signal,cache:"no-store"}).then(p=>{if(!c.signal.aborted){setPref(p);setBudget(p.max_rent?String(p.max_rent):"");setPrefReady(true);}}).catch(()=>{if(!c.signal.aborted)setError("Could not load alert preferences.");});
     clientApiFetch<{configured:boolean}>(ROOT+"/push-status",{signal:c.signal,cache:"no-store"}).then(p=>{if(!c.signal.aborted)setPushServer(p.configured===true);}).catch(()=>{});
     return()=>c.abort();
@@ -68,6 +72,7 @@ function InboxView({tenant}:{tenant:boolean}){
       {!pushConfigured||!pushServer?<p className="text-sm text-slate-600">{tr("Push is not configured yet. In-app notifications remain available.","పుష్ ఇంకా సెటప్ కాలేదు. ఇన్‌బాక్స్ అందుబాటులో ఉంది.")}</p>:<button disabled={busy} className={visitButton} onClick={()=>void perform(async()=>{if(push){await disablePush();setPush(false);}else{await enablePush();setPush(true);}},tr("Browser preference updated.","బ్రౌజర్ ఎంపిక మార్చబడింది."))}>{push?tr("Disable this browser","ఈ బ్రౌజర్‌ను నిలిపివేయండి"):tr("Enable browser notifications","బ్రౌజర్ నోటిఫికేషన్లు ప్రారంభించండి")}</button>}
       <button type="button" className={visitOutline} disabled={busy} onClick={()=>void perform(async()=>{await clientApiFetch(ROOT+"/devices/all",{method:"DELETE"});await clearPushForLogout();setPush(false);},tr("All device registrations removed.","అన్ని పరికరాల రిజిస్ట్రేషన్లు తొలగించబడ్డాయి."))}>{tr("Remove all push devices","అన్ని పుష్ పరికరాలు తొలగించండి")}</button>
     </section></div>
+    {tenant&&interests&&interests.length>0&&<section className="space-y-3 rounded-2xl border bg-white p-4"><h2 className="font-bold">{tr("Upcoming property alerts","రాబోయే ఆస్తుల అలర్ట్లు")}</h2>{interests.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">{p.title?<Link className="font-semibold underline" href={"/properties/"+p.id}>{p.title}</Link>:<p>{tr("Listing currently unavailable","ఆస్తి ప్రస్తుతం అందుబాటులో లేదు")}</p>}<button disabled={busy} className={visitOutline} onClick={()=>void perform(async()=>{await clientApiFetch("/api/v1/properties/"+p.id+"/interest",{method:"DELETE"});setInterests(old=>old?.filter(x=>x.id!==p.id)??null);},tr("Alert removed.","అలర్ట్ తొలగించబడింది."))}>{tr("Remove alert","అలర్ట్ తొలగించండి")}</button></div>)}</section>}
     <div className="flex flex-wrap justify-between gap-2"><h2 className="text-lg font-bold">{tr("Your updates","మీ అప్‌డేట్లు")}</h2><button className={visitOutline} disabled={busy||!inbox?.unread} onClick={()=>void perform(()=>clientApiFetch(ROOT+"/read-all",{method:"POST"}),tr("All marked as read.","అన్నీ చదివినట్లు గుర్తించబడ్డాయి."))}>{tr("Mark all read","అన్నీ చదివినవి")}</button></div>
     {!inbox?<p role="status">{tr("Loading updates…","అప్‌డేట్లు లోడ్ అవుతున్నాయి…")}</p>:inbox.items.length===0?<p className="rounded-2xl border bg-white p-5">{tr("No updates yet.","ఇంకా అప్‌డేట్లు లేవు.")}</p>:<div className="space-y-2">{inbox.items.map(n=><article key={n.id} className={"flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 "+(n.read_at?"bg-white":"border-emerald-200 bg-emerald-50")}><div className="min-w-0"><h3 className="break-words font-semibold">{texts[n.kind]?.[lang==="te"?1:0]||tr("Rental update","అద్దె అప్‌డేట్")}</h3><p className="text-xs text-slate-600">{new Date(n.created_at).toLocaleString(lang==="te"?"te-IN":"en-IN",{timeZone:"Asia/Kolkata"})}</p></div><div className="flex flex-wrap gap-2">{!n.read_at&&<button className={visitOutline} disabled={busy} onClick={()=>void perform(()=>clientApiFetch(ROOT+"/"+n.id+"/read",{method:"POST"}),tr("Marked as read.","చదివినట్లు గుర్తించబడింది."))}>{tr("Mark read","చదివినది")}</button>}<Link className={visitButton} href={validPath(n.path)}>{tr("View","చూడండి")}</Link></div></article>)}</div>}
     <div className="flex gap-2">{offset>0&&<button className={visitOutline} onClick={()=>setOffset(n=>n-20)}>{tr("Previous","మునుపటి")}</button>}{inbox?.has_more&&<button className={visitOutline} onClick={()=>setOffset(n=>n+20)}>{tr("Next","తదుపరి")}</button>}</div>

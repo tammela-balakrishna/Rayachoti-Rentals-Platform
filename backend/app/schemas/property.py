@@ -48,6 +48,7 @@ class PropertyCreate(BaseModel):
     images: list[str] = Field(default_factory=list, max_length=20)
     video_url: str | None = Field(default=None, max_length=500)
     amenities: dict[str, bool] = Field(default_factory=dict)
+    available_from: date | None = None
 
 
 class PropertyUpdate(BaseModel):
@@ -104,6 +105,7 @@ class PropertySummary(BaseModel):
     view_count: int
     rental_status: Literal["available", "rented", "temporarily_unavailable"] = "available"
     available_from: date | None = None
+    availability_state: Literal["available_now", "upcoming", "confirmation_pending", "rented", "unavailable"] = "confirmation_pending"
     availability_confirmed_at: datetime | None = None
     availability_expires_at: datetime | None = None
     created_at: datetime
@@ -159,16 +161,18 @@ class ContactRevealResponse(BaseModel):
     inquiry_id: uuid.UUID
 
 
-PropertySortBy = Literal["recommended", "rent_asc", "rent_desc", "newest", "move_in_asc"]
+PropertySortBy = Literal["recommended", "rent_asc", "rent_desc", "newest", "move_in_asc", "confirmed_recently"]
 
 
 class RentalAvailabilityUpdate(BaseModel):
-    status: Literal["available", "rented", "temporarily_unavailable"]
+    status: Literal["available", "upcoming", "rented", "temporarily_unavailable"]
     available_from: date | None = None
     renew_free: bool = False
 
     @model_validator(mode="after")
     def validate_date(self):
-        if self.status != "available" and self.available_from is not None:
-            raise ValueError("Move-in date is only supported for available rentals.")
+        if self.status not in ("available", "upcoming") and self.available_from is not None:
+            raise ValueError("Move-in date is only supported for available or upcoming rentals.")
+        if self.status == "upcoming" and self.available_from is None:
+            raise ValueError("Expected availability date is required.")
         return self

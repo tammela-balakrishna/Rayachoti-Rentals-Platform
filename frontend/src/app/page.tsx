@@ -16,10 +16,12 @@ export default async function HomePage({
 }) {
   const sp = await searchParams;
   const { data, apiOffline, invalidFilters } = await fetchPropertiesSSR(sp);
+  const upcoming=Boolean(sp.upcoming_days);
+  const totals=upcoming ? (await fetchPropertiesSSR({})).data : data;
 
   return (
     <div>
-      <HomeBanner totalListings={data.total} verifiedListings={data.verified_total} />
+      <HomeBanner totalListings={totals.total} verifiedListings={totals.verified_total} />
 
       <div className="mt-3 sm:-mt-8 sm:px-4">
         <Suspense
@@ -45,14 +47,24 @@ export default async function HomePage({
         </div>
       )}
 
+      <nav aria-label="Rental availability" className="mt-5 flex flex-wrap gap-2">
+        {[0,7,15,30,60].map(days=>{
+          const query=new URLSearchParams();
+          for(const [key,value] of Object.entries(sp)) if(key!=="page"&&key!=="upcoming_days") for(const item of Array.isArray(value)?value:value?[value]:[]) query.append(key,item);
+          if(days) query.set("upcoming_days",String(days));
+          const active=days?String(sp.upcoming_days)===String(days):!upcoming;
+          return <Link key={days} href={query.size?"/?"+query.toString()+"#listings-grid":"/#listings-grid"} aria-current={active?"page":undefined} className={"min-h-11 inline-flex items-center rounded-xl border px-3 text-sm font-semibold "+(active?"bg-emerald-800 text-white":"bg-white text-emerald-800")}>{days?<LocalText en={days+" days"} te={days+" రోజులు"}/>:<LocalText en="Available now" te="ఇప్పుడు అందుబాటులో"/>}</Link>;
+        })}
+        <Link href={"/discover"+(upcoming?"?upcoming_days="+encodeURIComponent(String(sp.upcoming_days)):"")} className="inline-flex min-h-11 items-center rounded-xl border bg-white px-3 text-sm font-semibold text-emerald-800"><LocalText en="Map view" te="మ్యాప్ వీక్షణ"/></Link>
+      </nav>
       <section id="listings-grid" className="mt-7 scroll-mt-24 sm:mt-12">
         <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-              <LocalText en="Available Rentals in Rayachoti" te="రాయచోటిలో అందుబాటులో ఉన్న అద్దె ఇళ్లు" />
+              <LocalText en={upcoming?"Upcoming vacancies":"Live To-Let Radar"} te={upcoming?"త్వరలో అందుబాటులోకి వచ్చే ఇళ్లు":"లైవ్ టు-లెట్ రాడార్"} />
             </h2>
             <p className="text-xs text-slate-500">
-              <LocalText en="Direct owner listings — field verification available" te="నేరుగా యజమానుల లిస్టింగ్స్ — ఫీల్డ్ ధృవీకరణ అందుబాటులో ఉంది" />
+              <LocalText en={upcoming?"Expected dates only — owner must confirm when vacant":"Owner-confirmed availability · Field inspection shown separately"} te={upcoming?"అంచనా తేదీలు మాత్రమే — ఖాళీ అయినప్పుడు యజమాని నిర్ధారించాలి":"యజమాని నిర్ధారించిన అందుబాటు · ఫీల్డ్ తనిఖీ వేరు"} />
             </p>
           </div>
           <span className="rounded-full bg-stone-200/70 px-3 py-1 text-xs font-bold text-slate-700">

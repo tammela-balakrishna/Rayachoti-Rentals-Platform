@@ -14,6 +14,7 @@ from sqlalchemy.orm import selectinload
 from app.config import settings
 from app.services.visit_lifecycle import close_future_visits
 from app.services.notification_service import notify_listing
+from app.services.property_lifecycle import record_lifecycle
 from app.constants import RAYACHOTI_NEIGHBORHOODS
 from app.models.inquiry import PropertyInquiry
 from app.models.property import (
@@ -38,22 +39,49 @@ from app.schemas.property import (
 )
 
 # Confirmation deadlines are evaluated at read time; no scheduler is required.
-AVAILABILITY_DAYS = 14
-
 def aware(value):
     return value.replace(tzinfo=timezone.utc) if value and value.tzinfo is None else value
 
 def expired(value, now):
     return value is not None and aware(value) <= now
 
-def public_conditions(now):
+def local_date(now):
+    return (now + timedelta(hours=5, minutes=30)).date()
+
+def availability_state(prop, now=None):
+    now = now or datetime.now(timezone.utc)
+    if prop.rental_status == "rented":
+        return "rented"
+    if not prop.is_active or prop.rental_status != "available":
+        return "unavailable"
+    if not prop.availability_confirmed_at or not prop.availability_expires_at or expired(prop.availability_expires_at, now) or expired(prop.plan_expires_at, now):
+        return "confirmation_pending"
+    if prop.availability_upcoming or (prop.available_from and prop.available_from > local_date(now)):
+        return "upcoming" if prop.available_from and prop.available_from > local_date(now) else "confirmation_pending"
+    return "available_now"
+
+def base_public_conditions(now):
     return [
         Property.is_active.is_(True),
         Property.rental_status == "available",
         Property.owner.has(User.is_active.is_(True)),
         or_(Property.plan_expires_at.is_(None), Property.plan_expires_at > now),
-        or_(Property.availability_expires_at.is_(None), Property.availability_expires_at > now),
+        Property.availability_confirmed_at.is_not(None),
+        Property.availability_expires_at > now,
     ]
+
+def now_condition(now):
+    return and_(Property.availability_upcoming.is_(False), or_(Property.available_from.is_(None), Property.available_from <= local_date(now)))
+
+def upcoming_condition(now, days=None):
+    condition = and_(Property.availability_upcoming.is_(True), Property.available_from > local_date(now))
+    return and_(condition, Property.available_from <= local_date(now) + timedelta(days=days)) if days else condition
+
+def public_conditions(now):
+    return [*base_public_conditions(now), now_condition(now)]
+
+def discoverable_conditions(now):
+    return [*base_public_conditions(now), or_(now_condition(now), upcoming_condition(now))]
 
 PHOTO_LIMITS = {PlanTier.FREE: 5, PlanTier.BOOST: 12, PlanTier.ASSISTED: 20}
 
@@ -72,7 +100,7 @@ def validate_media(tier, images, video):
 async def check_free_quota(db, owner_id, exclude_id=None):
     # Serialize publishing against the owning account in PostgreSQL.
     await db.execute(select(User.id).where(User.id == owner_id).with_for_update())
-    filters = [Property.owner_id == owner_id, Property.plan_tier == PlanTier.FREE, *public_conditions(datetime.now(timezone.utc))]
+    filters = [Property.owner_id == owner_id, Property.plan_tier == PlanTier.FREE, *discoverable_conditions(datetime.now(timezone.utc))]
     if exclude_id:
         filters.append(Property.id != exclude_id)
     count = (await db.execute(select(func.count(Property.id)).where(*filters))).scalar_one()
@@ -118,6 +146,9 @@ async def create_property(
         await check_free_quota(db, owner.id)
     now = datetime.now(timezone.utc)
 
+    if payload.available_from and not local_date(now) <= payload.available_from <= local_date(now) + timedelta(days=180):
+        raise HTTPException(422, "Choose a move-in date within the next 180 days.")
+
     prop = Property(
         owner_id=owner.id,
         slug=build_property_slug(payload.title, payload.neighborhood),
@@ -140,12 +171,16 @@ async def create_property(
         is_verified=False,
         is_active=True,
         plan_expires_at=now + timedelta(days=settings.FREE_PLAN_DURATION_DAYS),
+        available_from=payload.available_from,
+        availability_upcoming=bool(payload.available_from and payload.available_from > local_date(now)),
         availability_confirmed_at=now,
-        availability_expires_at=now + timedelta(days=AVAILABILITY_DAYS),
+        availability_expires_at=now + timedelta(days=settings.AVAILABILITY_CONFIRMATION_DAYS),
     )
     db.add(prop)
     await db.flush()
-    await notify_listing(db, prop)
+    record_lifecycle(db, prop, owner, "created")
+    if not prop.availability_upcoming:
+        await notify_listing(db, prop)
     await db.commit()
 
     stmt = (
@@ -184,12 +219,13 @@ async def search_properties(
     plan_tier: PlanTier | None = None,
     q: str | None = None,
     sort_by: PropertySortBy = "recommended",
+    upcoming_days: int | None = None,
     page: int = 1,
     page_size: int = 12,
 ) -> PropertyListResponse:
     """Execute optimized async multi-filter search with paid-plan priority ranking."""
     now = datetime.now(timezone.utc)
-    conditions = public_conditions(now)
+    conditions = [*base_public_conditions(now), upcoming_condition(now, upcoming_days)] if upcoming_days else public_conditions(now)
 
     if neighborhoods:
         normalized = {alias for n in neighborhoods if n.strip() for alias in locality_aliases(n)}
@@ -261,6 +297,7 @@ async def search_properties(
         "rent_asc": (Property.rent_amount.asc(), priority_expr.asc()),
         "rent_desc": (Property.rent_amount.desc(), priority_expr.asc()),
         "newest": (Property.created_at.desc(),),
+        "confirmed_recently": (Property.availability_confirmed_at.desc(),),
         "move_in_asc": ((Property.rent_amount + Property.security_deposit).asc(), priority_expr.asc()),
     }[sort_by]
 
@@ -290,7 +327,7 @@ async def get_property_by_slug_or_id(
     slug_or_id: str, db: AsyncSession, *, increment_views: bool = True
 ) -> Property:
     """Fetch an active property by UUID or SEO slug and optionally increment views."""
-    stmt = select(Property).options(selectinload(Property.owner)).where(*public_conditions(datetime.now(timezone.utc)))
+    stmt = select(Property).options(selectinload(Property.owner)).where(*discoverable_conditions(datetime.now(timezone.utc)))
     try:
         prop_uuid = uuid.UUID(slug_or_id)
         stmt = stmt.where(Property.id == prop_uuid)
@@ -309,7 +346,9 @@ async def get_property_by_slug_or_id(
         await db.execute(update(Property).where(Property.id == prop.id).values(view_count=Property.view_count + 1))
         await db.commit()
         await db.refresh(prop)
-        prop = (await db.execute(stmt)).scalar_one()
+        await db.refresh(prop, attribute_names=["owner"])
+        if not prop.owner.is_active or availability_state(prop) not in ("available_now", "upcoming"):
+            raise HTTPException(404, "Property listing not found.")
 
     return prop
 
@@ -341,13 +380,21 @@ async def update_property(
     if updates.get("is_active") is True and not prop.is_active:
         if prop.rental_status != "available":
             raise HTTPException(409, "Mark the rental available first.")
-        if expired(prop.plan_expires_at, now) or expired(prop.availability_expires_at, now):
+        if not prop.availability_confirmed_at or not prop.availability_expires_at or expired(prop.plan_expires_at, now) or expired(prop.availability_expires_at, now) or (prop.availability_upcoming and (not prop.available_from or prop.available_from <= local_date(now))):
             raise HTTPException(409, "Confirm availability or renew the expired plan first.")
         if prop.plan_tier == PlanTier.FREE and actor.role != UserRole.ADMIN:
             await check_free_quota(db, prop.owner_id, prop.id)
+    before_rent, before_active = prop.rent_amount, prop.is_active
     for field, value in updates.items():
         setattr(prop, field, value)
 
+    if before_rent != prop.rent_amount:
+        record_lifecycle(db, prop, actor, "rent_changed")
+    if before_active != prop.is_active:
+        if prop.is_active and availability_state(prop, now) == "available_now":
+            prop.availability_cycle += 1
+            await notify_listing(db, prop)
+        record_lifecycle(db, prop, actor, "activated" if prop.is_active else "deactivated")
     if updates.get("is_active") is False:
         await close_future_visits(db, now, property_id=prop.id)
     await db.commit()
@@ -363,20 +410,28 @@ async def confirm_availability(property_id, actor, db, renew_free=False, availab
     if not prop.owner.is_active:
         raise HTTPException(403, "Owner account suspended.")
     now = datetime.now(timezone.utc)
+    previous = availability_state(prop, now)
     if availability is not None:
-        today = (now + timedelta(hours=5, minutes=30)).date()
+        today = local_date(now)
         if availability.available_from and not today <= availability.available_from <= today + timedelta(days=180):
             raise HTTPException(422, "Choose a move-in date within the next 180 days.")
-        prop.rental_status = availability.status
+        upcoming = availability.status == "upcoming" or bool(availability.available_from and availability.available_from > today)
+        if upcoming and (not availability.available_from or availability.available_from <= today):
+            raise HTTPException(422, "Upcoming vacancies must have a future date.")
+        prop.rental_status = "available" if upcoming else availability.status
         prop.available_from = availability.available_from
-        if availability.status != "available":
+        prop.availability_upcoming = upcoming
+        if prop.rental_status != "available":
             prop.is_active = False
             await close_future_visits(db, now, property_id=prop.id)
+            record_lifecycle(db, prop, actor, "availability_changed")
             await db.commit()
             return prop
         renew_free = availability.renew_free
     elif prop.rental_status != "available":
         raise HTTPException(409, "Mark the rental available first.")
+    elif prop.availability_upcoming:
+        raise HTTPException(409, "Explicitly choose Available Now or a future date in Update rental availability.")
     if expired(prop.plan_expires_at, now):
         if prop.plan_tier != PlanTier.FREE and not renew_free:
             raise HTTPException(409, "Paid plan expired. Renew the paid plan or explicitly renew as Free.")
@@ -392,9 +447,13 @@ async def confirm_availability(property_id, actor, db, renew_free=False, availab
         # Deliberate confirmation also renews the Free advertising window.
         prop.plan_expires_at = now + timedelta(days=settings.FREE_PLAN_DURATION_DAYS)
     prop.availability_confirmed_at = now
-    prop.availability_expires_at = now + timedelta(days=AVAILABILITY_DAYS)
+    prop.availability_expires_at = now + timedelta(days=settings.AVAILABILITY_CONFIRMATION_DAYS)
     prop.is_active = True
-    await notify_listing(db, prop)
+    if not prop.availability_upcoming:
+        if previous != "available_now":
+            prop.availability_cycle += 1
+        await notify_listing(db, prop)
+    record_lifecycle(db, prop, actor, "availability_confirmed")
     await db.commit()
     return prop
 
@@ -435,7 +494,7 @@ async def reveal_property_contact(
     stmt = (
         select(Property)
         .options(selectinload(Property.owner))
-        .where(Property.id == property_id, *public_conditions(datetime.now(timezone.utc)))
+        .where(Property.id == property_id, *discoverable_conditions(datetime.now(timezone.utc)))
     )
     prop = (await db.execute(stmt)).scalar_one_or_none()
     if prop is None:

@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app.database import get_db
+from app.services.property_lifecycle import record_lifecycle
 from app.models.field_visit import FieldVerification, FieldVerificationStatus
 from app.models.inquiry import PropertyInquiry
 from app.models.property import Property
@@ -426,6 +427,7 @@ async def update_verification(
         prop.is_verified = False
         verification.completed_at = datetime.now(timezone.utc)
 
+    record_lifecycle(db, prop, current_user, "inspection_updated")
     await db.commit()
     refreshed = (await db.execute(stmt)).scalar_one()
     return _serialize_verification(refreshed)

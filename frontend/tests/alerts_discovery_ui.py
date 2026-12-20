@@ -34,6 +34,8 @@ class Mock(DiscoveryMock):
             self.reply(200,{"items":notices,"has_more":False,"unread":sum(not n["read_at"] for n in notices)})
         elif path==ROOT+"/unread-count":
             self.reply(200,{"unread":sum(not n["read_at"] for n in notices)})
+        elif path=="/api/v1/properties/me/interests":
+            self.reply(200,[])
         elif path==ROOT+"/preferences":
             self.reply(200,PREF)
         elif path==ROOT+"/push-status":

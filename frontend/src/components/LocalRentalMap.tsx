@@ -16,7 +16,7 @@ const originX=tileX*TILE,originY=tileY*TILE;
 function position(p:Point){const a=project(p);return {left:(a.x-originX)/SIZE*100+"%",top:(a.y-originY)/SIZE*100+"%"};}
 export function isLocal(p:Point){return Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&p.lat>=13.99&&p.lat<=14.13&&p.lon>=78.67&&p.lon<=78.84;}
 export function approximate(p:Point){return {lat:Math.round(p.lat*100)/100,lon:Math.round(p.lon*100)/100};}
-export type MapRental={id:string;slug:string;title:string;rent_amount:number;neighborhood:string;bhk_type:string;lat:number;lon:number};
+export type MapRental={id:string;slug:string;title:string;rent_amount:number;neighborhood:string;bhk_type:string;lat:number;lon:number;availability_state?:"available_now"|"upcoming";available_from?:string|null;availability_confirmed_at?:string|null};
 
 export function LocalRentalMap({point,onPick,pins=[],radius=0,onGroup}:{
   point:Point|null;onPick:(p:Point)=>void;pins?:MapRental[];radius?:number;onGroup?:(ids:string[])=>void
