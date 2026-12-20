@@ -73,3 +73,12 @@ async def demand_snapshot(db,days):
         "budget_bands":[{"band":b,"demand":suppress(budget[b])} for b in ("under_5000","5000_9999","10000_19999","20000_plus")],
         "categories":[{"category":k,"demand":suppress(category[k])} for k in ("residential","commercial")],
         "weekly":[{"week":w,"demand":suppress(n)} for w,n in sorted(weekly.items())]}
+
+async def record_provider_response(db,feature,source):
+    """Bounded labels only, no raw prompts, personal data or provider credentials."""
+    from app.models.market_intelligence import ProviderUsage
+    table=ProviderUsage.__table__
+    insert=sqlite_insert if db.get_bind().dialect.name=="sqlite" else pg_insert
+    await db.execute(insert(table).values(day=local_date(utc_now()),feature=feature,source=source,responses=1)
+        .on_conflict_do_update(index_elements=[table.c.day,table.c.feature,table.c.source],set_={"responses":table.c.responses+1}))
+    await db.commit()

@@ -43,3 +43,4 @@ from app.models.market import PropertyQRDay, VacancyReport, VacancyAudit, Vacanc
 
 from app.models.market_intelligence import PropertyPassport, SearchTrend
 from app.models.market_automation import DigestPreference, DigestIssue, DigestSeen
+from app.models.market_intelligence import ProviderUsage

@@ -71,7 +71,7 @@ export default async function PropertyDetailPage({
 
   return (
     <div className="space-y-6">
-      <PropertyViewTracker id={property.id} />
+      <PropertyViewTracker id={property.id} title={property.title} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}

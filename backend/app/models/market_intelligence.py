@@ -23,3 +23,11 @@ class SearchTrend(Base):
     neighborhood_slug: Mapped[str] = mapped_column(String(80), primary_key=True)
     bhk_type: Mapped[str] = mapped_column(String(32), primary_key=True)
     searches: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+class ProviderUsage(Base):
+    """Counts successful generated responses and fallback responses, not API billing calls."""
+    __tablename__="rental_provider_usage"
+    day:Mapped[date]=mapped_column(Date,primary_key=True)
+    feature:Mapped[str]=mapped_column(String(32),primary_key=True)
+    source:Mapped[str]=mapped_column(String(24),primary_key=True)
+    responses:Mapped[int]=mapped_column(Integer,default=0,server_default="0")

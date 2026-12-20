@@ -9,7 +9,7 @@ from app.models.user import User, UserRole
 from app.services.auth_rate_limit import rate_limit
 from app.services.discovery_service import fallback_intent, gemini_intent, geocode_landmark, in_area, nearby_properties
 from app.utils.deps import require_roles
-from app.services.market_intelligence import track_search
+from app.services.market_intelligence import track_search, record_provider_response
 
 router=APIRouter(prefix="/discovery",tags=["Local discovery"])
 participant=require_roles(UserRole.TENANT,UserRole.LANDLORD)
@@ -43,6 +43,7 @@ async def interpret(payload:QueryInput,response:Response,user:User=Depends(parti
         result,source=fallback_intent(query),"basic"
     if user.role == UserRole.TENANT and await provider_allowed(db,user,"market-search-count"):
         await track_search(db,result)
+        await record_provider_response(db,"search",source)
     return {"filters":result.model_dump(exclude_none=True,exclude_defaults=True),"source":source}
 
 

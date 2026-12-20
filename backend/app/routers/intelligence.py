@@ -11,7 +11,7 @@ from app.models.base import utc_now
 from app.models.property import Property
 from app.models.user import User, UserRole
 from app.models.field_visit import FieldVerification, FieldVerificationStatus
-from app.models.market_intelligence import PropertyPassport
+from app.models.market_intelligence import PropertyPassport, ProviderUsage
 from app.models.market import VacancyReport
 from app.models.notification import Notification
 from app.models.auth_attempt import AuthAttempt
@@ -145,7 +145,11 @@ async def operations(response:Response,user:User=Depends(admin),db:AsyncSession=
     reports=dict((await db.execute(select(VacancyReport.status,func.count()).group_by(VacancyReport.status))).all())
     agent_rows=(await db.execute(select(VacancyReport.assigned_agent_id,VacancyReport.status,func.count()).where(
         VacancyReport.assigned_agent_id.is_not(None)).group_by(VacancyReport.assigned_agent_id,VacancyReport.status))).all()
-    return {"active_flagged":active,"available_now":available,"not_available_now":active-available,
+    from datetime import timedelta
+    from app.services.property_service import local_date
+    usage=(await db.execute(select(ProviderUsage.feature,ProviderUsage.source,func.sum(ProviderUsage.responses)).where(ProviderUsage.day>=local_date(utc_now())-timedelta(days=29)).group_by(ProviderUsage.feature,ProviderUsage.source))).all()
+    coverage=(await db.execute(select(VacancyReport.neighborhood_slug,func.count()).group_by(VacancyReport.neighborhood_slug))).all()
+    return {"provider_responses_30d":[{"feature":r[0],"source":r[1],"count":r[2]} for r in usage],"survey_coverage":[{"locality":r[0],"reports":r[1]} for r in coverage],"active_flagged":active,"available_now":available,"not_available_now":active-available,
         "report_status":reports,"agent_queue":[{"agent_id":r[0],"status":r[1],"count":r[2]} for r in agent_rows],
         "push_pending":await db.scalar(select(func.count()).select_from(Notification).where(Notification.push_done.is_(False))),
         "push_closed":await db.scalar(select(func.count()).select_from(Notification).where(Notification.push_done.is_(True))),

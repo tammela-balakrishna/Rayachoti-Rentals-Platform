@@ -36,4 +36,7 @@ async def chat(payload:ChatInput,response:Response,user:User=Depends(participant
         except HTTPException as exc:
             if exc.status_code!=429:
                 raise
-    return await answer_chat(db,payload,use_ai)
+    result=await answer_chat(db,payload,use_ai)
+    from app.services.market_intelligence import record_provider_response
+    await record_provider_response(db,"assistant",result["source"])
+    return result

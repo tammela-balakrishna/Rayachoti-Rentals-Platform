@@ -88,7 +88,10 @@ async def draft(data:VoiceInput,response:Response,user:User=Depends(landlord),db
     import re
     safe=re.sub(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b","[redacted]",data.text)
     safe=re.sub(r"(?<!\d)(?:\+91[ -]?)?[6-9]\d{9}(?!\d)","[redacted]",safe)
-    result,source=await voice_draft(safe,bool(settings.GEMINI_API_KEY and await provider_allowed(db,user,"gemini-listing")))
+    from app.services.market_intelligence import record_provider_response
+    permitted=await provider_allowed(db,user,"voice-draft-count")
+    result,source=await voice_draft(safe,bool(permitted and settings.GEMINI_API_KEY and await provider_allowed(db,user,"gemini-listing")))
+    if permitted: await record_provider_response(db,"voice_listing",source)
     fields=result.model_dump(mode="json",exclude_none=True,exclude_defaults=True)
     return {"draft":fields,"source":source,"missing":[k for k in ("title","neighborhood_slug","bhk_type","rent_amount","security_deposit") if k not in fields]}
 

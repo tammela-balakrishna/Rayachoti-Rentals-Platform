@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { useAppContext } from "@/components/LanguageProvider";
 import { useDiscovery } from "@/components/PropertyDiscoveryProvider";
+import { RecentlyViewed } from "@/components/RecentlyViewed";
 import { PropertyCard } from "@/components/PropertyCard";
 import { SavePropertyButton } from "@/components/PropertyActions";
 import { clientApiFetch } from "@/lib/api";
@@ -54,6 +55,7 @@ export default function SavedPage() {
       {savedReady && <p className="mt-2 text-sm font-semibold text-emerald-800">{savedIds.length} / 100 {tr("saved","సేవ్ చేశారు")}</p>}</div>
       <button type="button" disabled={saving} onClick={()=>{setResult(null);refreshSaved();}} className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm font-semibold text-slate-700"><RefreshCw className="h-4 w-4" aria-hidden="true"/>{tr("Refresh","రిఫ్రెష్")}</button>
     </div>
+    <RecentlyViewed/>
     <Link className={link} href="/visit-plan">{tr("Plan property visits","ఆస్తుల సందర్శన ప్రణాళిక")}</Link>
     {failed ? <div role="alert" className="rounded-xl bg-red-50 p-4 text-red-900">{tr("Could not load saved properties. Refresh to retry.","సేవ్ చేసిన ఆస్తులు లోడ్ కాలేదు. మళ్లీ ప్రయత్నించండి.")}</div> :
       !items ? <p role="status" className="rounded-2xl bg-white p-5 text-slate-600">{tr("Loading saved properties…","ఆస్తులు లోడ్ అవుతున్నాయి…")}</p> :
