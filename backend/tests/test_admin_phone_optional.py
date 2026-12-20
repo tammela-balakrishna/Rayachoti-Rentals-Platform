@@ -20,14 +20,10 @@ def claims(mfa=False, email="admin@example.com"):
 
 
 def mock_auth(monkeypatch, identity, state):
-    async def verified_user(token):
-        return identity, state["_verified_email"]
-
     async def verified_claims(token):
         return identity, state
 
     monkeypatch.setattr("app.utils.deps.verified_session_claims", verified_claims)
-    monkeypatch.setattr("app.services.supabase_onboarding.verify_supabase_user", verified_user)
     monkeypatch.setattr("app.services.supabase_onboarding.verified_session_claims", verified_claims)
 
 

@@ -31,9 +31,7 @@ async def test_link_preserves_identity_and_disables_legacy(client,db_session,mon
     user=User(name="Owner",phone="+919876543210",email="owner@example.test",role=UserRole.LANDLORD,password_hash=hash_password("oldpassword"))
     db_session.add(user);await db_session.commit()
     old_id=user.id;legacy=create_access_token(old_id,"landlord");identity=uuid.uuid4()
-    async def verified_user(token):return identity,"owner@example.test"
     async def verified_claims(token):return identity,{"amr":[{"method":"password"}],"aal":"aal1","_verified_email":"owner@example.test"}
-    monkeypatch.setattr("app.services.supabase_onboarding.verify_supabase_user",verified_user)
     monkeypatch.setattr("app.services.supabase_onboarding.verified_session_claims",verified_claims)
     monkeypatch.setattr("app.utils.deps.verified_session_claims",verified_claims)
     payload={"phone":"9876543210","password":"wrong"}
@@ -52,11 +50,8 @@ async def test_link_preserves_identity_and_disables_legacy(client,db_session,mon
 @pytest.mark.parametrize("role", ["tenant", "landlord"])
 async def test_public_oauth_onboarding_preserves_role(client, db_session, monkeypatch, role):
     identity = uuid.uuid4()
-    async def verified_user(token):
-        return identity, "oauth@example.test"
     async def verified_claims(token):
-        return identity, {"amr": [{"method": "oauth"}], "aal": "aal1"}
-    monkeypatch.setattr("app.services.supabase_onboarding.verify_supabase_user", verified_user)
+        return identity, {"amr": [{"method": "oauth"}], "aal": "aal1", "_verified_email": "oauth@example.test"}
     monkeypatch.setattr("app.services.supabase_onboarding.verified_session_claims", verified_claims)
     monkeypatch.setattr("app.utils.deps.verified_session_claims", verified_claims)
 
@@ -133,3 +128,29 @@ async def test_email_confirmation_is_not_application_login(client, db_session, m
     response=await client.get("/api/v1/auth/me",headers=bearer("mock"))
     assert response.status_code==200
     assert response.json()["id"]==str(user.id)
+
+
+@pytest.mark.asyncio
+async def test_onboarding_verifies_provider_once_and_uses_confirmed_email(client, monkeypatch):
+    identity = uuid.uuid4()
+    calls = []
+    monkeypatch.setattr(settings, "SUPABASE_URL", "https://example.supabase.co")
+
+    async def verified_user(token):
+        calls.append(token)
+        return identity, "confirmed@example.test"
+
+    monkeypatch.setattr(supabase_auth, "verify_supabase_user", verified_user)
+    token = jwt.encode({
+        "sub": str(identity), "iss": settings.SUPABASE_URL + "/auth/v1",
+        "aud": "authenticated", "role": "authenticated",
+        "exp": int((datetime.now(timezone.utc) + timedelta(minutes=10)).timestamp()),
+        "amr": [{"method": "oauth"}], "aal": "aal1", "email": "untrusted@example.test",
+    }, "x"*32, algorithm="HS256")
+    result = await client.post("/api/v1/auth/supabase/onboard", headers=bearer(token), json={
+        "name": "New Owner", "phone": "9876543210", "role": "landlord",
+        "legal_version": "2026-12-17.1", "legal_accepted": True,
+    })
+    assert result.status_code == 201, result.text
+    assert calls == [token]
+    assert result.json()["email"] == "confirmed@example.test"

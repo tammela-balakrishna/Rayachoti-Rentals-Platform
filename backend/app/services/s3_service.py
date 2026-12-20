@@ -5,8 +5,6 @@ import mimetypes
 from pathlib import Path
 import uuid
 
-import boto3
-from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError
 from fastapi import HTTPException, status
 
 from app.config import settings
@@ -80,29 +78,34 @@ async def generate_presigned_upload_url(
     content_type = payload.content_type.lower().strip()
 
     def _sign_url() -> str:
+        # The live platform uses Cloudinary. Only load the legacy AWS SDK when
+        # an S3 presign request actually needs it, and keep the work off the event loop.
+        import boto3
+        from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError
+
         client_kwargs: dict = {"region_name": settings.AWS_REGION}
         if settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY:
             client_kwargs["aws_access_key_id"] = settings.AWS_ACCESS_KEY_ID
             client_kwargs["aws_secret_access_key"] = settings.AWS_SECRET_ACCESS_KEY
-        s3_client = boto3.client("s3", **client_kwargs)
-        return s3_client.generate_presigned_url(
-            ClientMethod="put_object",
-            Params={
-                "Bucket": settings.S3_BUCKET_NAME,
-                "Key": object_key,
-                "ContentType": content_type,
-                "ContentLength": payload.file_size_bytes,
-            },
-            ExpiresIn=settings.PRESIGNED_URL_EXPIRY_SECONDS,
-        )
+        try:
+            s3_client = boto3.client("s3", **client_kwargs)
+            return s3_client.generate_presigned_url(
+                ClientMethod="put_object",
+                Params={
+                    "Bucket": settings.S3_BUCKET_NAME,
+                    "Key": object_key,
+                    "ContentType": content_type,
+                    "ContentLength": payload.file_size_bytes,
+                },
+                ExpiresIn=settings.PRESIGNED_URL_EXPIRY_SECONDS,
+            )
+        except (NoCredentialsError, ClientError, BotoCoreError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="AWS S3 credentials are not configured or unavailable.",
+            ) from exc
 
-    try:
-        upload_url = await asyncio.to_thread(_sign_url)
-    except (NoCredentialsError, ClientError, BotoCoreError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="AWS S3 credentials are not configured or unavailable.",
-        ) from exc
+    upload_url = await asyncio.to_thread(_sign_url)
 
     public_url = f"{settings.s3_public_base_url}/{object_key}"
     return PresignedUrlResponse(

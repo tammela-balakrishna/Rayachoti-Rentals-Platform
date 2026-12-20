@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.user import User, UserRole
 from app.models.legal import LegalConsent
 from app.schemas.user import SupabaseOnboardingRequest, SupabaseLinkRequest
-from app.services.supabase_auth import verify_supabase_user, verified_session_claims, enforce_session_policy
+from app.services.supabase_auth import verified_session_claims, enforce_session_policy
 from app.utils.security import verify_password
 from app.services.auth_rate_limit import rate_limit
 
@@ -24,8 +24,10 @@ async def commit_profile(db, user):
 
 
 async def onboard_tenant(token: str, payload: SupabaseOnboardingRequest, db: AsyncSession):
-    identity, email = await verify_supabase_user(token)
-    _, claims = await verified_session_claims(token)
+    # verified_session_claims already validates this exact token remotely and
+    # supplies the confirmed email from that same response.
+    identity, claims = await verified_session_claims(token)
+    email = claims["_verified_email"]
     existing = (await db.execute(select(User).where(User.auth_user_id == identity))).scalar_one_or_none()
     if existing:
         if not existing.is_active:

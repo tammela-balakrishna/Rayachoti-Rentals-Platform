@@ -9,7 +9,7 @@ import uuid
 from fastapi import HTTPException, status
 from sqlalchemy import String, and_, case, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.config import settings
 from app.services.visit_lifecycle import close_future_visits
@@ -282,10 +282,13 @@ async def search_properties(
             and_(*keyword_conditions),
         ))
 
-    total_stmt = select(func.count(Property.id)).where(*conditions)
-    total = (await db.execute(total_stmt)).scalar_one()
-
-    verified_total = (await db.execute(select(func.count(Property.id)).where(*conditions, Property.is_verified.is_(True)))).scalar_one()
+    # Compute both counts in a single scan/round trip over the same filtered rows.
+    total, verified_total = (await db.execute(
+        select(
+            func.count(Property.id),
+            func.count(Property.id).filter(Property.is_verified.is_(True)),
+        ).where(*conditions)
+    )).one()
     priority_expr = _priority_rank_expr(now)
 
     order_clauses = {
@@ -304,13 +307,17 @@ async def search_properties(
     offset = (page - 1) * page_size
     data_stmt = (
         select(Property)
-        .options(selectinload(Property.owner))
+        # A listing has exactly one owner. Join just the public owner fields
+        # rather than issuing a second query and loading private account data.
+        .options(joinedload(Property.owner).load_only(
+            User.id, User.name, User.is_phone_verified
+        ))
         .where(*conditions)
         .order_by(*order_clauses, Property.id.asc())
         .offset(offset)
         .limit(page_size)
     )
-    items = list((await db.execute(data_stmt)).scalars().all())
+    items = list((await db.execute(data_stmt)).scalars().all()) if offset < total else []
     total_pages = math.ceil(total / page_size) if total > 0 else 0
 
     return PropertyListResponse(
