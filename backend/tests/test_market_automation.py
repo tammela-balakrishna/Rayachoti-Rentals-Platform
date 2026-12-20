@@ -92,3 +92,24 @@ async def test_visit_plan_privacy_and_observed_market_days(client,db_session):
     await db_session.commit()
     result=await observed_market_days(db_session,pid)
     assert result["observed_days"]==1.0
+
+@pytest.mark.asyncio
+async def test_digest_cadence_reschedules_without_duplicate_run(client,db_session):
+    from app.services.property_service import aware
+    tenant,tid=await signup(client,"9000060541","tenant")
+    pref_payload={"enabled":True,"cadence":"weekly","quiet_start":0,"quiet_end":0}
+    resp=await client.put(ROOT+"/digest",headers=tenant,json=pref_payload)
+    assert resp.status_code==200,resp.text
+    from datetime import datetime
+    now=utc_now()
+    pref=await db_session.get(DigestPreference,uuid.UUID(tid))
+    pref.last_run_at=now-timedelta(hours=2)
+    pref.next_run_at=pref.last_run_at+timedelta(days=7)
+    await db_session.commit()
+    response=await client.put(ROOT+"/digest",headers=tenant,json={**pref_payload,"cadence":"daily"})
+    assert response.status_code==200,response.text
+    due=aware(datetime.fromisoformat(response.json()["next_run_at"]))
+    assert abs((due-(now+timedelta(hours=22))).total_seconds())<1
+    res=await client.put(ROOT+"/digest",headers=tenant,json=pref_payload)
+    next_due=aware(datetime.fromisoformat(res.json()["next_run_at"]))
+    assert abs((next_due-(now+timedelta(days=7,hours=-2))).total_seconds())<1

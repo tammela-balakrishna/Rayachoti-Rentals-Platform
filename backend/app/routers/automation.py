@@ -1,5 +1,6 @@
 """Private voice draft, digest preference/inbox and visit planning APIs."""
 from typing import Literal
+from datetime import timedelta
 import uuid
 from fastapi import APIRouter,Depends,Response,HTTPException
 from pydantic import BaseModel,ConfigDict,Field,field_validator
@@ -15,7 +16,7 @@ from app.models.saved_property import SavedProperty
 from app.models.property_visit import PropertyVisitBooking,PropertyVisitSlot
 from app.models.user import User,UserRole
 from app.routers.discovery import provider_allowed
-from app.services.property_service import public_conditions
+from app.services.property_service import public_conditions, aware
 from app.services.discovery_service import in_area
 from app.services.market_automation import next_allowed
 from app.services.voice_listing import voice_draft
@@ -61,9 +62,17 @@ async def put_digest(data:DigestInput,response:Response,user:User=Depends(tenant
     pref=await db.get(DigestPreference,user.id,with_for_update=True)
     if not pref:
         pref=DigestPreference(user_id=user.id);db.add(pref)
+    was_enabled=pref.enabled
+    old_cadence=pref.cadence
     for k,v in data.model_dump(mode="json").items(): setattr(pref,k,v)
     if not data.enabled: pref.next_run_at=None
-    elif pref.next_run_at is None: pref.next_run_at=next_allowed(pref,utc_now())
+    else:
+        now=utc_now()
+        if not was_enabled or pref.next_run_at is None or old_cadence!=pref.cadence:
+            due=aware(pref.last_run_at)+timedelta(days=7 if pref.cadence=="weekly" else 1) if pref.last_run_at else now
+        else:
+            due=aware(pref.next_run_at)
+        pref.next_run_at=next_allowed(pref,max(now,due))
     await db.commit()
     return preference(pref)
 

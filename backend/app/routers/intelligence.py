@@ -17,7 +17,10 @@ from app.models.notification import Notification
 from app.models.auth_attempt import AuthAttempt
 from app.routers.market import owned_property, private, owner, admin
 from app.services.property_service import discoverable_conditions, public_conditions
-from app.services.market_intelligence import demand_snapshot
+from app.services.market_intelligence import demand_snapshot, AREAS
+from app.services.discovery_service import geocode_landmark, in_area
+from app.routers.discovery import provider_allowed
+from app.config import settings
 from app.utils.deps import require_roles
 
 router=APIRouter(prefix="/intelligence",tags=["Property passport and analytics"])
@@ -135,6 +138,25 @@ async def demand(response:Response,days:int=Query(30,ge=30,le=90),user:User=Depe
     private(response)
     if days not in (30,90): raise HTTPException(422,"Choose 30 or 90 days.")
     return await demand_snapshot(db,days)
+
+
+@router.get("/locality-position/{slug}")
+async def locality_position(slug: str,response:Response,user:User=Depends(owner),db:AsyncSession=Depends(get_db)):
+    """Resolve only a curated public locality, with the existing provider quota."""
+    private(response)
+    if slug not in AREAS: raise HTTPException(404,"Unknown locality.")
+    if not settings.GEOAPIFY_API_KEY or not await provider_allowed(db,user,"demand-geocode"):
+        return {"position":None,"source":"unavailable"}
+    area=AREAS[slug]
+    places,source=await geocode_landmark(area.name_en,require_formatted=True)
+    import re
+    def normalize(value): return re.sub(r"[^a-z0-9]", "",value.lower())
+    wanted=normalize(area.name_en)
+    for place in places:
+        # Reject generic city results and never manufacture coordinates.
+        if wanted in normalize(place["label"]) and in_area(place["lat"],place["lon"]):
+            return {"position":{"lat":round(place["lat"],2),"lon":round(place["lon"],2),"source":"geoapify"},"source":"geoapify"}
+    return {"position":None,"source":"unavailable"}
 
 
 @router.get("/operations")

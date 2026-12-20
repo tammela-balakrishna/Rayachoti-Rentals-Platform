@@ -13,6 +13,7 @@ from app.models.market_intelligence import SearchTrend
 from app.models.market import VacancyReport
 from app.services.property_service import public_conditions, local_date, locality_aliases
 from app.models.base import utc_now
+from app.services.discovery_service import in_area
 
 AREAS={a.slug:a for a in RAYACHOTI_NEIGHBORHOODS}
 COMMERCIAL={BHKType.SHOP.value,BHKType.OFFICE.value,BHKType.GODOWN.value,BHKType.COMMERCIAL.value}
@@ -41,7 +42,7 @@ async def demand_snapshot(db,days):
         (~select(Offer.id).where(Offer.requirement_id==Req.id).exists()).label("no_offer"))
         .join(User,User.id==Req.tenant_id).where(User.is_active.is_(True),User.role==UserRole.TENANT,Req.created_at>=start)
         .order_by(Req.created_at.desc(),Req.id).limit(MAX_SAMPLE+1))).all()
-    supply=(await db.execute(select(Property.neighborhood,Property.bhk_type,Property.rent_amount)
+    supply=(await db.execute(select(Property.neighborhood,Property.bhk_type,Property.rent_amount,Property.latitude,Property.longitude)
         .where(*public_conditions(now)).order_by(Property.id).limit(MAX_SAMPLE+1))).all()
     truncated=len(reqs)>MAX_SAMPLE or len(supply)>MAX_SAMPLE
     reqs=reqs[:MAX_SAMPLE];supply=supply[:MAX_SAMPLE]
@@ -55,10 +56,18 @@ async def demand_snapshot(db,days):
         day=local_date(r.created_at)
         weekly[(day-timedelta(days=day.weekday())).isoformat()]+=1
         if r.open:open_by_area[a]+=1
-    rents=defaultdict(list);sup_types=Counter()
-    for area,kind,rent in supply:
+    rents=defaultdict(list);sup_types=Counter();positions=defaultdict(list)
+    for area,kind,rent,lat,lon in supply:
         slug=next((a for a in AREAS if area.strip().casefold() in locality_aliases(a)),"other")
         rents[slug].append(rent);sup_types[kind.value if hasattr(kind,"value") else str(kind)]+=1
+        if slug in AREAS and lat is not None and lon is not None and in_area(lat,lon):
+            positions[slug].append((round(lat,2),round(lon,2)))
+    def map_position(slug):
+        cells=positions[slug]
+        if not cells: return None
+        # Use the most common already-public coarse cell, never a precise address.
+        lat,lon=Counter(cells).most_common(1)[0][0]
+        return {"lat":lat,"lon":lon,"source":"public_listing_grid"}
     trends=(await db.execute(select(SearchTrend.neighborhood_slug,func.sum(SearchTrend.searches))
         .where(SearchTrend.day>=local_date(start)).group_by(SearchTrend.neighborhood_slug))).all()
     trend=dict(trends)
@@ -66,7 +75,7 @@ async def demand_snapshot(db,days):
         "sample_truncated":truncated,"privacy_minimum":MIN_CELL,"sources":["Recorded rental requirements in the chosen period","Currently public available-now listings","Authenticated smart-search requests (not unique people)"],
         "open_without_offer":suppress(sum(1 for r in reqs if r.open and r.no_offer)),
         "localities":[{"slug":slug,"demand":suppress(locality[slug]),"open":suppress(open_by_area[slug]),
-            "supply":len(rents[slug]),"rent_min":min(rents[slug]) if rents[slug] else None,
+            "supply":len(rents[slug]),"map_position":map_position(slug),"rent_min":min(rents[slug]) if rents[slug] else None,
             "rent_max":max(rents[slug]) if rents[slug] else None,"rent_median":median(rents[slug]) if rents[slug] else None,
             "search_requests":suppress(int(trend.get(slug,0)))} for slug in [*AREAS,"any","other"]],
         "types":[{"type":kind.value,"demand":suppress(types[kind.value]),"supply":sup_types[kind.value]} for kind in BHKType],

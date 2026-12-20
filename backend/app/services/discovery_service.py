@@ -126,7 +126,7 @@ async def gemini_intent(query):
         return fallback_intent(query), "basic"
 
 
-async def geocode_landmark(query):
+async def geocode_landmark(query, *, require_formatted=False):
     if not settings.GEOAPIFY_API_KEY:
         return [], "unconfigured"
     try:
@@ -139,7 +139,7 @@ async def geocode_landmark(query):
             places=[]
             for p in r.json().get("results",[])[:5]:
                 lat,lon=float(p["lat"]),float(p["lon"])
-                if in_area(lat,lon):
+                if in_area(lat,lon) and (not require_formatted or p.get("formatted")):
                     places.append({"label":str(p.get("formatted") or query)[:180],"lat":lat,"lon":lon})
             return places,"geoapify"
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, OverflowError, ImportError):

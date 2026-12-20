@@ -49,3 +49,38 @@ async def test_verified_passport_fact_provenance(client,db_session,monkeypatch):
     assert set(r.json()["verified_fields"])=={"car_parking","water_source"}
     r=await client.put(url,headers=owner,json={"car_parking":False,"water_source":"both"})
     assert r.json()["verified_fields"]==["water_source"]
+
+@pytest.mark.asyncio
+async def test_demand_map_coarse_coordinates_and_lookup(client,db_session,monkeypatch):
+    from app.config import settings
+    from app.models.property import Property
+    from app.routers import intelligence
+    owner,_=await signup(client,"9000060431","landlord")
+    tenant,_=await signup(client,"9000060432","tenant")
+    data=listing()
+    data.update(latitude=14.05787,longitude=78.75621)
+    p=(await client.post("/api/v1/properties",headers=owner,json=data)).json()
+    def cell(data):
+        return next(a for a in data["localities"] if a["slug"]=="masapeta")["map_position"]
+    resp=await client.get("/api/v1/intelligence/demand",headers=owner)
+    assert resp.status_code==200,resp.text
+    assert cell(resp.json())=={"lat":14.06,"lon":78.76,"source":"public_listing_grid"}
+    assert "14.05787" not in resp.text and "Private door" not in resp.text
+    await client.patch("/api/v1/properties/"+p["id"]+"/rental-availability",headers=owner,json={"status":"rented"})
+    assert cell((await client.get("/api/v1/intelligence/demand",headers=owner)).json()) is None
+    path="/api/v1/intelligence/locality-position/masapeta"
+    assert (await client.get(path,headers=tenant)).status_code==403
+    assert (await client.get("/api/v1/intelligence/locality-position/unknown",headers=owner)).status_code==404
+    assert (await client.get(path,headers=owner)).json()["position"] is None
+    monkeypatch.setattr(settings,"GEOAPIFY_API_KEY","fake-test-key")
+    async def geocode(query,*,require_formatted):
+        assert query=="Masapeta" and require_formatted
+        return [{"label":"Rayachoti, Andhra Pradesh","lat":14.06,"lon":78.75},
+                {"label":"Masapeta, Rayachoti","lat":14.0522,"lon":78.7511}],"geoapify"
+    monkeypatch.setattr(intelligence,"geocode_landmark",geocode)
+    r=await client.get(path,headers=owner)
+    assert r.json()=={"position":{"lat":14.05,"lon":78.75,"source":"geoapify"},"source":"geoapify"}
+    async def generic(*args,**kwargs):
+        return [{"label":"Rayachoti","lat":14.06,"lon":78.75}],"geoapify"
+    monkeypatch.setattr(intelligence,"geocode_landmark",generic)
+    assert (await client.get(path,headers=owner)).json()["position"] is None
