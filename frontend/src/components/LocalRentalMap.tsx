@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
 import { useAppContext } from "./LanguageProvider";
-import { visitOutline } from "./VisitScheduling";
+import { visitOutline } from "@/lib/visit-ui";
 export type Point={lat:number;lon:number};
 export const TOWN={lat:14.06,lon:78.75};
 const KEY=process.env.NEXT_PUBLIC_GEOAPIFY_MAP_KEY||"";

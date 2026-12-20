@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 import {useAppContext} from "./LanguageProvider";
 import {clientApiFetch} from "@/lib/api";
 import {PropertyHistory} from "./PropertyLifecycle";
-import {visitInput,visitOutline,visitTime} from "./VisitScheduling";
+import { visitInput, visitOutline, visitTime } from "@/lib/visit-ui";
 
 type Item={id:string;title:string;neighborhood:string;state:string;verified:boolean;confirmed_at:string|null;expected_date:string|null;confirmation_expires_at:string|null};
 type Page={items:Item[];has_more:boolean};

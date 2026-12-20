@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { currentToken } from "./auth";
 import { uploadCloudinaryMedia } from "./cloudinary-upload";
 import type {
@@ -14,6 +15,9 @@ const SERVER_API_URL =
 export function getApiBaseUrl(): string {
   return typeof window === "undefined" ? SERVER_API_URL : PUBLIC_API_URL;
 }
+
+// Keep public reads fresh: availability and suspension changes must not linger in a shared cache.
+const PUBLIC_READ_TIMEOUT_MS = 12_000;
 
 const SEARCH_KEYS = ["neighborhood", "bhk_type", "target_tenant", "furnishing", "min_rent", "max_rent", "max_move_in", "amenity", "verified_only", "q", "sort_by", "upcoming_days", "page"] as const;
 export type SearchValues = Record<string, string | string[] | undefined>;
@@ -33,7 +37,7 @@ export async function fetchPropertiesSSR(params: SearchValues): Promise<{ data: 
 
   const url = `${getApiBaseUrl()}/api/v1/properties?${query.toString()}`;
   try {
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(PUBLIC_READ_TIMEOUT_MS) });
     if (res.status === 422) {
       return { apiOffline: false, invalidFilters: true, data: {items: [], total: 0, page: 1, page_size: 12, total_pages: 0} };
     }
@@ -56,25 +60,34 @@ export async function fetchPropertiesSSR(params: SearchValues): Promise<{ data: 
   }
 }
 
-export async function fetchPropertyDetailSSR(
+type PropertyDetailResult =
+  | { status: "ok"; property: PublicPropertyDetail }
+  | { status: "not-found" }
+  | { status: "unavailable" };
+
+// React cache deduplicates metadata and page reads within the same render.
+// This is not a cross-request cache; it cannot retain expired/suspended listings.
+export const fetchPropertyDetailSSR = cache(async (
   slugOrId: string
-): Promise<PublicPropertyDetail | null> {
+): Promise<PropertyDetailResult> => {
   try {
     const res = await fetch(
       `${getApiBaseUrl()}/api/v1/properties/${encodeURIComponent(slugOrId)}?track_view=false`,
-      { cache: "no-store" }
+      { cache: "no-store", signal: AbortSignal.timeout(PUBLIC_READ_TIMEOUT_MS) }
     );
-    if (!res.ok) return null;
-    return (await res.json()) as PublicPropertyDetail;
+    if (res.status === 404) return { status: "not-found" };
+    if (!res.ok) return { status: "unavailable" };
+    return { status: "ok", property: (await res.json()) as PublicPropertyDetail };
   } catch {
-    return null;
+    return { status: "unavailable" };
   }
-}
+});
 
 export async function fetchOwnerPlansSSR(): Promise<OwnerPlan[]> {
   try {
     const res = await fetch(`${getApiBaseUrl()}/api/v1/payments/plans`, {
       next: { revalidate: 300 },
+      signal: AbortSignal.timeout(PUBLIC_READ_TIMEOUT_MS),
     });
     if (!res.ok) return [];
     return (await res.json()) as OwnerPlan[];

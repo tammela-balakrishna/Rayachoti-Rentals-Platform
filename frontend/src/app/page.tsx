@@ -15,13 +15,19 @@ export default async function HomePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
-  const { data, apiOffline, invalidFilters } = await fetchPropertiesSSR(sp);
   const upcoming=Boolean(sp.upcoming_days);
-  const totals=upcoming ? (await fetchPropertiesSSR({})).data : data;
+  // Upcoming and current inventory are independent, so avoid serial network waits.
+  const [result, current] = await Promise.all([
+    fetchPropertiesSSR(sp),
+    upcoming ? fetchPropertiesSSR({}) : Promise.resolve(null),
+  ]);
+  const { data, apiOffline, invalidFilters } = result;
+  const countResult = current ?? result;
+  const totals = countResult.apiOffline || countResult.invalidFilters ? undefined : countResult.data;
 
   return (
     <div>
-      <HomeBanner totalListings={totals.total} verifiedListings={totals.verified_total} />
+      <HomeBanner totalListings={totals?.total} verifiedListings={totals?.verified_total} />
 
       <div className="mt-3 sm:-mt-8 sm:px-4">
         <Suspense
@@ -67,9 +73,9 @@ export default async function HomePage({
               <LocalText en={upcoming?"Expected dates only — owner must confirm when vacant":"Owner-confirmed availability · Field inspection shown separately"} te={upcoming?"అంచనా తేదీలు మాత్రమే — ఖాళీ అయినప్పుడు యజమాని నిర్ధారించాలి":"యజమాని నిర్ధారించిన అందుబాటు · ఫీల్డ్ తనిఖీ వేరు"} />
             </p>
           </div>
-          <span className="rounded-full bg-stone-200/70 px-3 py-1 text-xs font-bold text-slate-700">
+          {!apiOffline && !invalidFilters && <span className="rounded-full bg-stone-200/70 px-3 py-1 text-xs font-bold text-slate-700">
             {data.total} {data.total === 1 ? "property" : "properties"}
-          </span>
+          </span>}
         </div>
 
         {data.items.length > 0 ? (
@@ -78,7 +84,7 @@ export default async function HomePage({
               <PropertyCard key={property.id} property={property} />
             ))}
           </div>
-        ) : (
+        ) : !apiOffline && !invalidFilters ? (
           <div className="rounded-3xl border border-dashed border-stone-300 bg-white p-6 sm:p-12 text-center shadow-sm">
             <Home className="mx-auto h-10 w-10 text-slate-400" />
             <h3 className="mt-3 text-base font-bold text-slate-900">
@@ -89,7 +95,7 @@ export default async function HomePage({
               Rayachoti.
             </p>
           </div>
-        )}
+        ) : null}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
           <p className="text-sm font-medium text-emerald-950"><LocalText en="Can't find the rental you need? Let local owners respond to your requirements." te="మీకు కావాల్సిన అద్దె దొరకలేదా? మీ అవసరాలకు స్థానిక యజమానులు స్పందించే అవకాశం ఇవ్వండి." /></p>
           <Link href="/requirements" className="inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white"><LocalText en="I need a rental" te="అద్దె ఇల్లు కావాలి" /></Link>

@@ -8,7 +8,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { clientApiFetch } from "@/lib/api";
 import { LocalRentalMap, TOWN, isLocal, type MapRental, type Point } from "@/components/LocalRentalMap";
 import { BHK_OPTIONS, formatINR, RAYACHOTI_NEIGHBORHOODS } from "@/lib/rayachoti";
-import { visitButton, visitOutline, visitInput } from "@/components/VisitScheduling";
+import { visitButton, visitOutline, visitInput } from "@/lib/visit-ui";
 
 type Filters={neighborhood?:string;bhk_type?:string;target_tenant?:string;furnishing?:string;max_rent?:number;min_rent?:number;verified_only?:boolean;amenity?:string[];q?:string};
 type Place=Point&{label:string};

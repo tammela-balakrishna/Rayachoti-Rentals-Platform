@@ -5,7 +5,7 @@ import {useAuth} from "@/components/AuthProvider";
 import {useAppContext} from "@/components/LanguageProvider";
 import {clientApiFetch} from "@/lib/api";
 import {LocalRentalMap} from "@/components/LocalRentalMap";
-import {visitButton,visitOutline,visitInput,visitTime} from "@/components/VisitScheduling";
+import { visitButton, visitOutline, visitInput, visitTime } from "@/lib/visit-ui";
 import {distance,hasPin,stopKey as key,estimatedMinutes,itineraryTimes,suggestVisitOrder,type VisitStop as Stop} from "@/lib/visit-itinerary";
 export default function VisitPlan(){const{user,loading}=useAuth();const{lang}=useAppContext();const t=(a:string,b:string)=>lang==="te"?b:a;
  const [choices,setChoices]=useState<Stop[]>([]),[selected,setSelected]=useState<string[]>([]),[mode,setMode]=useState("walk"),[error,setError]=useState(""),[ready,setReady]=useState(false),[routed,setRouted]=useState<{key:string;legs:{distance_km:number;minutes:number}[]}|null>(null),[routeBusy,setRouteBusy]=useState(false),[routeMsg,setRouteMsg]=useState("");

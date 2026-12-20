@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAppContext } from "@/components/LanguageProvider";
 import { useAuth } from "@/components/AuthProvider";
 import { clientApiFetch } from "@/lib/api";
-import { visitButton, visitOutline, visitInput, indiaDate, visitTime, type Slot, type Booking } from "@/components/VisitScheduling";
+import { visitButton, visitOutline, visitInput, indiaDate, visitTime, type Slot, type Booking } from "@/lib/visit-ui";
 import type { OwnerPropertyStats } from "@/lib/types";
 
 const BASE="/api/v1/property-visits";

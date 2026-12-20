@@ -16,7 +16,8 @@ import {
 } from "lucide-react";
 import { formatINR, rentalTypeLabel } from "@/lib/rayachoti";
 import type { PropertySummary } from "@/lib/types";
-import { AvailabilityLabel } from "./VisitScheduling";
+import { RentalImage } from "./RentalImage";
+import { AvailabilityLabel } from "@/components/AvailabilityLabel";
 import { PropertyActions } from "./PropertyActions";
 import { useAppContext } from "./LanguageProvider";
 
@@ -28,8 +29,11 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
     <article className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-card-hover">
       <Link href={`/properties/${property.slug}`} className="relative block aspect-[4/3] w-full overflow-hidden bg-slate-100">
         {coverImage ? (
-          <img
+          <RentalImage
             src={coverImage}
+            widthHint={480}
+            widths={[480, 960]}
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
             loading="lazy"
             alt={property.title}
             className="h-full w-full object-cover transition duration-500 group-hover:scale-105"

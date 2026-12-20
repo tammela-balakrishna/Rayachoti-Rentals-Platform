@@ -97,6 +97,9 @@ def floating_flow(page,width):
     panel.get_by_role("button",name="Minimize chat").click()
     expect(launcher).to_be_focused()
     login(page,"/discover","tenant")
+    expect(launcher).to_be_visible()
+    # The conversation and its effects should not mount until the first open.
+    expect(page.locator("#floating-rental-chat textarea")).to_have_count(0)
     launcher.click()
     expect(panel.get_by_role("heading",name="Rental assistant")).to_be_visible()
     window_check(page,panel)

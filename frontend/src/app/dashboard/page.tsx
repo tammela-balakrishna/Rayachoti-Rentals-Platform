@@ -17,7 +17,9 @@ import {
 } from "lucide-react";
 import { VoiceListing } from "@/components/VoiceListing";
 import { PropertyHistory } from "@/components/PropertyLifecycle";
-import { AvailabilityLabel, RentalAvailabilityControl, indiaDate } from "@/components/VisitScheduling";
+import { RentalAvailabilityControl } from "@/components/VisitScheduling";
+import { indiaDate } from "@/lib/visit-ui";
+import { AvailabilityLabel } from "@/components/AvailabilityLabel";
 import { RentalLocationPicker, type Point } from "@/components/LocalRentalMap";
 import { EditPropertyModal } from "@/components/EditPropertyModal";
 import { useAppContext } from "@/components/LanguageProvider";

@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { Bot, Maximize2, Minimize2, Minus, MoveUpLeft } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useAppContext } from "./LanguageProvider";
 import { useAuth } from "./AuthProvider";
-import { RentalChat, buttonClass, primary } from "./RentalChat";
+import { buttonClass, primary } from "./rental-chat-styles";
+
+const RentalChat = dynamic(() => import("./RentalChat").then(module => module.RentalChat), {
+  ssr: false,
+  loading: () => <div role="status" className="p-4 text-sm text-emerald-900">Loading assistant…</div>,
+});
 
 type Size = { width: number; height: number };
 type Viewport = Size & { right: number; bottom: number };
@@ -45,10 +51,15 @@ function ChatWindow({ eligible }: { eligible: boolean }) {
   const tr = (en: string, te: string) => lang === "te" ? te : en;
   const viewport = useChatViewport();
   const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [preferred, setPreferred] = useState<Size | null>(null);
   const launcher = useRef<HTMLButtonElement>(null);
-  const minimize = useRef<HTMLButtonElement>(null);
+  const minimize = useRef<HTMLButtonElement | null>(null);
+  const attachMinimize = useCallback((node: HTMLButtonElement | null) => {
+    minimize.current = node;
+    if (node && open) node.focus({ preventScroll: true });
+  }, [open]);
   const drag = useRef<{ pointer: number; x: number; y: number; size: Size } | null>(null);
   const gap = viewport.width < 640 ? 12 : 24;
   const maxWidth = Math.max(1, Math.min(viewport.width - gap * 2, 1000));
@@ -97,11 +108,11 @@ function ChatWindow({ eligible }: { eligible: boolean }) {
       title={expanded ? tr("Restore size","పరిమాణం తిరిగి ఉంచండి") : tr("Expand","విస్తరించండి")}>
       {expanded ? <Minimize2 aria-hidden="true" className="h-4 w-4"/> : <Maximize2 aria-hidden="true" className="h-4 w-4"/>}
     </button>
-    <button ref={minimize} type="button" className={controlClass} onClick={collapse} aria-label={tr("Minimize chat","చాట్ చిన్నది చేయండి")} title={tr("Minimize","చిన్నది చేయండి")}><Minus aria-hidden="true" className="h-5 w-5"/></button>
+    <button ref={attachMinimize} type="button" className={controlClass} onClick={collapse} aria-label={tr("Minimize chat","చాట్ చిన్నది చేయండి")} title={tr("Minimize","చిన్నది చేయండి")}><Minus aria-hidden="true" className="h-5 w-5"/></button>
   </>;
 
   return <>
-    <button ref={launcher} type="button" hidden={open} onClick={() => setOpen(true)}
+    <button ref={launcher} type="button" hidden={open} onClick={() => { setOpened(true); setOpen(true); }}
       aria-controls="floating-rental-chat" aria-expanded={open}
       aria-label={tr("Open rental chat","అద్దె చాట్ తెరవండి")}
       className={`fixed z-40 h-14 items-center gap-2 rounded-full border border-emerald-500 bg-emerald-800 px-4 text-sm font-bold text-white shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-900 focus-visible:ring-4 focus-visible:ring-emerald-300 ${open?"hidden":"inline-flex"}`}
@@ -117,7 +128,7 @@ function ChatWindow({ eligible }: { eligible: boolean }) {
         maxWidth:`calc(${viewport.width-gap*2}px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))`,
         maxHeight:`calc(${viewport.height-gap*2}px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))` }}>
       <div className="h-full min-h-0 overflow-hidden rounded-[15px]">
-        {eligible ? <RentalChat compact active={open} windowControls={controls} /> :
+        {eligible ? (opened && <RentalChat compact active={open} windowControls={controls} />) :
           <div className="flex h-full min-h-0 flex-col">
             <header className="flex shrink-0 items-center justify-between gap-2 bg-emerald-900 py-2 pl-7 pr-2 text-white">
               <h2 className="flex min-w-0 items-center gap-2 text-sm font-bold"><Bot aria-hidden="true" className="hidden h-6 w-6 shrink-0 text-emerald-200 min-[380px]:block"/>{tr("Rental assistant","అద్దె సహాయకుడు")}</h2>

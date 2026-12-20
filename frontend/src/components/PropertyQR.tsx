@@ -4,7 +4,7 @@ import Link from "next/link";
 import {useAppContext} from "@/components/LanguageProvider";
 import {clientApiFetch} from "@/lib/api";
 import {boardCanvas,boardPdf,boardSvg,canvasBlob,type BoardLanguage} from "@/lib/qr-board";
-import {visitButton,visitOutline} from "./VisitScheduling";
+import { visitButton, visitOutline } from "@/lib/visit-ui";
 type QR={url:string;title:string;matrix:boolean[][];scans_30d:number;days:{day:string;scans:number}[]};
 function download(blob:Blob,name:string){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 export function PropertyQR({id}:{id:string}){

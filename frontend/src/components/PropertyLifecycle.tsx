@@ -5,7 +5,7 @@ import { useAppContext } from "./LanguageProvider";
 import { useAuth } from "./AuthProvider";
 import { clientApiFetch } from "@/lib/api";
 import { formatINR } from "@/lib/rayachoti";
-import { visitButton, visitOutline, visitTime } from "./VisitScheduling";
+import { visitButton, visitOutline, visitTime } from "@/lib/visit-ui";
 
 export function UpcomingInterest({id}:{id:string}){
   const {user,loading}=useAuth();const {lang}=useAppContext();const tr=(a:string,b:string)=>lang==="te"?b:a;

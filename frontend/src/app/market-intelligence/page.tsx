@@ -4,7 +4,7 @@ import {useEffect,useState} from "react";
 import {useAppContext} from "@/components/LanguageProvider";
 import {clientApiFetch} from "@/lib/api";
 import {formatINR,RAYACHOTI_NEIGHBORHOODS} from "@/lib/rayachoti";
-import {visitButton,visitOutline,visitInput} from "@/components/VisitScheduling";
+import { visitButton, visitOutline, visitInput } from "@/lib/visit-ui";
 import {ListingReview} from "@/components/ListingReview";
 import {DemandMap,type DemandArea} from "@/components/DemandMap";
 type Area=DemandArea&{open:number|null;rent_min:number|null;rent_max:number|null;rent_median:number|null;search_requests:number|null};

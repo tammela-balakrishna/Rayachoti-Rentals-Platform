@@ -5,7 +5,7 @@ import {useAppContext} from "@/components/LanguageProvider";
 import {clientApiFetch,getApiBaseUrl} from "@/lib/api";
 import {currentToken} from "@/lib/auth";
 import {BHK_OPTIONS,RAYACHOTI_NEIGHBORHOODS} from "@/lib/rayachoti";
-import {visitButton,visitOutline,visitInput} from "@/components/VisitScheduling";
+import { visitButton, visitOutline, visitInput } from "@/lib/visit-ui";
 type Report={id:string;status:string;neighborhood_slug:string;landmark:string;bhk_type:string;assigned_agent_id:string|null;owner_consented:boolean;can_consent:boolean;owner_nominated:boolean;can_attach:boolean;property_id:string|null;follow_up_at:string|null;note:string|null;abuse_count:number};
 type AuditEntry={action:string;created_at:string};
 type Person={id:string;name:string;role:string;is_active:boolean};

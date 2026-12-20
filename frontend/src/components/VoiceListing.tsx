@@ -3,7 +3,7 @@ import {useRef,useState,useEffect} from "react";
 import {Mic,Square} from "lucide-react";
 import {useAppContext} from "@/components/LanguageProvider";
 import {clientApiFetch} from "@/lib/api";
-import {visitButton,visitInput,visitOutline} from "./VisitScheduling";
+import { visitButton, visitInput, visitOutline } from "@/lib/visit-ui";
 import {BHK_OPTIONS,FURNISHING_OPTIONS,RAYACHOTI_NEIGHBORHOODS} from "@/lib/rayachoti";
 import type {BHKType,FurnishingType,TargetTenant} from "@/lib/types";
 export type Draft={title?:string;description?:string;title_te?:string;description_te?:string;neighborhood_slug?:string;bhk_type?:BHKType;furnishing?:FurnishingType;target_tenant?:TargetTenant;rent_amount?:number;security_deposit?:number;available_from?:string;amenities?:Record<string,boolean>};

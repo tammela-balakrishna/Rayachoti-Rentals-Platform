@@ -5,7 +5,7 @@ import {useAuth} from "@/components/AuthProvider";
 import {useAppContext} from "@/components/LanguageProvider";
 import {clientApiFetch} from "@/lib/api";
 import {BHK_OPTIONS,AMENITY_KEYS,RAYACHOTI_NEIGHBORHOODS,formatINR,rentalTypeLabel} from "@/lib/rayachoti";
-import {visitButton,visitInput,visitTime,visitOutline} from "@/components/VisitScheduling";
+import { visitButton, visitInput, visitTime, visitOutline } from "@/lib/visit-ui";
 type Pref={enabled:boolean;cadence:"daily"|"weekly";neighborhood_slug:string|null;bhk_type:string|null;max_rent:number|null;amenities:string[];quiet_start:number;quiet_end:number};
 type Issue={id:string;created_at:string;items:{id:string;title:string;neighborhood:string;rent_amount:number}[]};
 const ROOT="/api/v1/automation/digest";

@@ -3,7 +3,7 @@ import {useState} from "react";
 import {useAppContext} from "@/components/LanguageProvider";
 import {clientApiFetch} from "@/lib/api";
 import {formatINR} from "@/lib/rayachoti";
-import {visitButton,visitOutline,visitInput} from "./VisitScheduling";
+import { visitButton, visitOutline, visitInput } from "@/lib/visit-ui";
 type Value=string|number|boolean;
 type Facts=Record<string,Value>;
 type Passport={property_id:string;facts:Facts;verified_fields:string[];verified_at:string|null;inspection_verified_at:string|null;rent_amount:number;security_deposit:number;furnishing:string};

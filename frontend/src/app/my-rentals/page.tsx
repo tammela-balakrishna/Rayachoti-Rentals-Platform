@@ -7,7 +7,7 @@ import {useAuth} from "@/components/AuthProvider";
 import {useAppContext} from "@/components/LanguageProvider";
 import {RecentlyViewed} from "@/components/RecentlyViewed";
 import {clientApiFetch} from "@/lib/api";
-import {visitButton,visitOutline,visitTime} from "@/components/VisitScheduling";
+import { visitButton, visitOutline, visitTime } from "@/lib/visit-ui";
 
 type Overview={saved_count:number;open_requirements:number;vacancy_subscriptions:number;future_visits:number;unread_notifications:number;listing_alerts_enabled:boolean;digest_enabled:boolean;digest_cadence:"daily"|"weekly"|null;next_digest_at:string|null};
 export default function TenantWorkspace(){

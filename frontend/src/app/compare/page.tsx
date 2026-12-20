@@ -1,5 +1,5 @@
 "use client";
-import { AvailabilityLabel } from "@/components/VisitScheduling";
+import { AvailabilityLabel } from "@/components/AvailabilityLabel";
 
 import Link from "next/link";
 import { Home, Columns2, X, RefreshCw } from "lucide-react";

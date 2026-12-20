@@ -130,12 +130,14 @@ export const AMENITY_KEYS: { key: string; labelEn: string; labelTe: string }[] =
   { key: "cctv", labelEn: "CCTV Security", labelTe: "సీసీటీవీ భద్రత" },
 ];
 
+const inrFormatter = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+});
+
 export function formatINR(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return inrFormatter.format(amount);
 }
 
 export function findNeighborhoodBySlug(slug: string): NeighborhoodItem | undefined {

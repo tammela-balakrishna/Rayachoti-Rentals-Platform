@@ -1,6 +1,8 @@
+import { RentalImage } from "@/components/RentalImage";
 import {PropertyPassport} from "@/components/PropertyPassport";
 import { UpcomingInterest } from "@/components/PropertyLifecycle";
-import { AvailabilityLabel, VisitSchedulingCard } from "@/components/VisitScheduling";
+import { VisitSchedulingCard } from "@/components/VisitScheduling";
+import { AvailabilityLabel } from "@/components/AvailabilityLabel";
 import { PropertyActions } from "@/components/PropertyActions";
 import { PropertyViewTracker } from "@/components/PropertyViewTracker";
 import { LocalText } from "@/components/LocalText";
@@ -30,10 +32,12 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const property = await fetchPropertyDetailSSR(slug);
-  if (!property) {
-    return { title: "Property Not Found" };
+  const result = await fetchPropertyDetailSSR(slug);
+  if (result.status !== "ok") {
+    return { title: result.status === "not-found" ? "Property Not Found" : "Property Temporarily Unavailable",
+      robots: { index: false, follow: true } };
   }
+  const property = result.property;
   return {
     title: `${property.title} — ${formatINR(property.rent_amount)}/mo`,
     description: `${property.bhk_type} for rent in ${property.neighborhood}, Rayachoti. Deposit ${formatINR(property.security_deposit)}. Preferred: ${property.target_tenant}.`,
@@ -46,10 +50,19 @@ export default async function PropertyDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const property = await fetchPropertyDetailSSR(slug);
-  if (!property) {
-    notFound();
-  }
+  const result = await fetchPropertyDetailSSR(slug);
+  if (result.status === "not-found") notFound();
+  if (result.status === "unavailable") return (
+    <section role="alert" className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-white p-6 text-center">
+      <h1 className="text-xl font-bold text-slate-900"><LocalText en="Property details are temporarily unavailable" te="ఆస్తి వివరాలు తాత్కాలికంగా అందుబాటులో లేవు" /></h1>
+      <p className="mt-2 text-sm text-slate-600"><LocalText en="Please try again shortly." te="దయచేసి కొద్దిసేపటి తర్వాత ప్రయత్నించండి." /></p>
+      <div className="mt-4 flex flex-wrap justify-center gap-3">
+        <a href={`/properties/${encodeURIComponent(slug)}`} className="rounded-xl bg-brand-700 px-4 py-3 font-semibold text-white"><LocalText en="Try again" te="మళ్లీ ప్రయత్నించండి" /></a>
+        <Link href="/" className="rounded-xl border px-4 py-3 font-semibold"><LocalText en="Browse homes" te="ఇళ్లు చూడండి" /></Link>
+      </div>
+    </section>
+  );
+  const property = result.property;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -100,9 +113,14 @@ export default async function PropertyDetailPage({
             {property.images.length > 0 ? (
               <div className="grid grid-cols-2 gap-2 p-2 sm:gap-3 sm:p-3">
                 {property.images.map((url, idx) => (
-                  <img
+                  <RentalImage
                     key={url}
                     src={url}
+                    widthHint={idx === 0 ? 960 : 480}
+                    widths={idx === 0 ? [480, 960, 1440] : [480, 960]}
+                    sizes={idx === 0 ? "(min-width: 1024px) 66vw, 100vw" : "(min-width: 1024px) 33vw, 50vw"}
+                    loading={idx === 0 ? "eager" : "lazy"}
+                    fetchPriority={idx === 0 ? "high" : "auto"}
                     alt={`${property.title} photo ${idx + 1}`}
                     className={`w-full rounded-2xl object-cover ${
                       idx === 0 ? "col-span-2 aspect-[4/3] sm:aspect-auto sm:h-80" : "h-24 sm:h-48"
@@ -126,6 +144,7 @@ export default async function PropertyDetailPage({
                 </p>
                 <video
                   src={property.video_url}
+                  preload="none"
                   controls
                   className="max-h-80 w-full rounded-2xl bg-black"
                 />

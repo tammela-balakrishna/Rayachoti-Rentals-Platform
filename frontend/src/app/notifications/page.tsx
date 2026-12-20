@@ -7,7 +7,7 @@ import { useAppContext } from "@/components/LanguageProvider";
 import { clientApiFetch } from "@/lib/api";
 import { pushConfigured, currentPushDevice, enablePush, disablePush, clearPushForLogout } from "@/lib/push";
 import { BHK_OPTIONS, RAYACHOTI_NEIGHBORHOODS, rentalTypeLabel } from "@/lib/rayachoti";
-import { visitButton, visitOutline, visitInput } from "@/components/VisitScheduling";
+import { visitButton, visitOutline, visitInput } from "@/lib/visit-ui";
 
 type Notice={id:string;kind:string;path:string;created_at:string;read_at:string|null};
 type Inbox={items:Notice[];unread:number;has_more:boolean};

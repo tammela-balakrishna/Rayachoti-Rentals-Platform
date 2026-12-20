@@ -8,37 +8,7 @@ import { useAppContext } from "./LanguageProvider";
 import { clientApiFetch } from "@/lib/api";
 import type { PropertySummary } from "@/lib/types";
 
-export type Slot = { id: string; property_id: string; starts_at: string; is_open: boolean; reserved: boolean };
-export type Booking = { id: string; property_id: string; title: string | null; slug: string | null; starts_at: string; status: string; stored_status: string; tenant_name: string | null; ended: boolean };
-export const visitButton = "inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-emerald-600";
-export const visitOutline = "inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-emerald-600";
-export const visitInput = "min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm";
-export function indiaDate() { return new Date(Date.now()+19800000).toISOString().slice(0,10); }
-export function visitTime(value: string, lang: string) {
-  return new Intl.DateTimeFormat(lang === "te" ? "te-IN" : "en-IN", { timeZone:"Asia/Kolkata", weekday:"short", day:"numeric", month:"short", year:"numeric", hour:"numeric", minute:"2-digit" }).format(new Date(value)) + " IST";
-}
-
-export function AvailabilityLabel({ property }: { property: PropertySummary }) {
-  const { lang } = useAppContext();
-  const tr = (en:string,te:string) => lang==="te"?te:en;
-  const future = property.available_from && property.available_from > indiaDate();
-  const stale = !property.availability_confirmed_at || !property.availability_expires_at ||
-    Date.parse(property.availability_expires_at)<=Date.now() ||
-    Boolean(property.plan_expires_at && Date.parse(property.plan_expires_at)<=Date.now());
-  const state = property.rental_status==="rented" ? "rented" :
-    property.rental_status==="temporarily_unavailable" || !property.is_active ? "unavailable" :
-    stale ? "confirmation_pending" :
-    property.availability_state==="upcoming" && !future ? "confirmation_pending" :
-    property.availability_state || (future?"upcoming":"available_now");
-  const label = state==="rented" ? tr("Rented","అద్దెకు ఇచ్చారు") :
-    state==="unavailable" ? tr("Unavailable","అందుబాటులో లేదు") :
-    state==="confirmation_pending" ? tr("Confirmation pending","నిర్ధారణ పెండింగ్") :
-    state==="upcoming" ? tr("Expected from ","అంచనా తేదీ: ")+(property.available_from || "") :
-    tr("Available now","ఇప్పుడు అందుబాటులో");
-  return <div className="space-y-1"><span className={"inline-block break-words rounded-lg px-2 py-1 text-xs font-semibold "+(state==="available_now"?"bg-emerald-50 text-emerald-900":state==="upcoming"?"bg-blue-50 text-blue-900":"bg-amber-50 text-amber-900")}>{label}</span>
-    {property.availability_confirmed_at && (state==="available_now"||state==="upcoming") && <p className="text-xs text-slate-600">{tr("Owner updated: ","యజమాని నవీకరణ: ")}{visitTime(property.availability_confirmed_at,lang)}</p>}
-  </div>;
-}
+import { visitButton, visitOutline, visitInput, indiaDate, visitTime, type Slot, type Booking } from "@/lib/visit-ui";
 
 export function RentalAvailabilityControl({ property, onUpdated }: { property: PropertySummary; onUpdated: () => void }) {
   const { lang } = useAppContext();

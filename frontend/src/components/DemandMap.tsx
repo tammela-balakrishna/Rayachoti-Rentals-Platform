@@ -2,7 +2,7 @@
 import {useState} from "react";
 import {useAppContext} from "./LanguageProvider";
 import {clientApiFetch} from "@/lib/api";
-import {visitOutline,visitInput} from "./VisitScheduling";
+import { visitOutline, visitInput } from "@/lib/visit-ui";
 import {RAYACHOTI_NEIGHBORHOODS} from "@/lib/rayachoti";
 import {isLocal,TOWN,type Point} from "./LocalRentalMap";
 
