@@ -57,7 +57,7 @@ if __name__=="__main__":
         threading.Thread(target=srv.serve_forever,daemon=True).start()
     with sync_playwright() as p:
         browser=p.chromium.launch(headless=True,args=["--no-sandbox"])
-        for width,height in [(320,640),(390,844),(1440,900)]:
+        for width,height in [(320,640),(390,844),(768,1024),(1440,900)]:
             ctx=browser.new_context(viewport={"width":width,"height":height})
             ctx.route("**/*",lambda r:r.continue_() if r.request.url.startswith(("http://127.0.0.1:","data:")) else r.abort())
             page=ctx.new_page()
@@ -72,4 +72,4 @@ if __name__=="__main__":
         expect(page.get_by_role("heading",name="Administrator access required")).to_be_visible()
         ctx.close()
         browser.close()
-    print("Operations dashboard: 4 passed, 0 failed",flush=True)
+    print("Operations dashboard: 5 passed, 0 failed",flush=True)

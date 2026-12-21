@@ -111,9 +111,9 @@ export default function OperationsPage() {
     <section aria-label="Administrative audit history" className="rounded-2xl border bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-bold"><Clock size={20} className="text-emerald-700"/> Audit history</h2>
-        <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-semibold">Action
-          <select value={action} onChange={e=>{setCursor(null);setAction(e.target.value);}} className="min-h-11 max-w-full rounded-xl border bg-white px-3 font-normal"><option value="">All actions</option>{Object.entries(ACTIONS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
-        </label>
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-semibold"><label htmlFor="audit-action">Action</label>
+          <select id="audit-action" value={action} onChange={e=>{setCursor(null);setAction(e.target.value);}} className="min-h-11 max-w-full rounded-xl border bg-white px-3 font-normal"><option value="">All actions</option>{Object.entries(ACTIONS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
+        </div>
       </div>
       <p className="mt-2 text-xs text-slate-600">Successful actions only. Submitted field names are recorded, not passwords or private field values.</p>
       {auditBusy ? <p role="status" className="mt-4 text-sm">Loading audit history…</p> : auditError ? <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">Audit history could not be loaded. Refresh to retry.</p> : entries.length === 0 ? <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No audit events found.</p> :
