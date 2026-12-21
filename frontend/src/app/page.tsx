@@ -73,8 +73,8 @@ export default async function HomePage({
               <LocalText en={upcoming?"Expected dates only — owner must confirm when vacant":"Owner-confirmed availability · Field inspection shown separately"} te={upcoming?"అంచనా తేదీలు మాత్రమే — ఖాళీ అయినప్పుడు యజమాని నిర్ధారించాలి":"యజమాని నిర్ధారించిన అందుబాటు · ఫీల్డ్ తనిఖీ వేరు"} />
             </p>
           </div>
-          {!apiOffline && !invalidFilters && <span className="rounded-full bg-stone-200/70 px-3 py-1 text-xs font-bold text-slate-700">
-            {data.total} {data.total === 1 ? "property" : "properties"}
+          {!apiOffline && !invalidFilters && <span role="status" className="rounded-full bg-stone-200/70 px-3 py-1 text-xs font-bold text-slate-700">
+            {data.total} <LocalText en={data.total === 1 ? "property" : "properties"} te="ఆస్తులు" />
           </span>}
         </div>
 

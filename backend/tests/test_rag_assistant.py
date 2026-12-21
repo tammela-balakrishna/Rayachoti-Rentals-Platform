@@ -81,7 +81,6 @@ async def test_bilingual_help_and_no_personal_details(client,monkeypatch):
     async def should_not_call(*args):
         pytest.fail("Personal contact query sent to Gemini")
     monkeypatch.setattr(rag_service,"gemini_intent",should_not_call)
-    monkeypatch.setattr(rag_service,"choose_evidence",should_not_call)
     r=await chat(client,tenant,"my phone 9000088802")
     assert r.json()["kind"]=="clarify" and "9000088802" not in r.text
 
@@ -101,18 +100,13 @@ async def test_mocked_rag_uses_grounded_references_and_safe_context(client,monke
         seen.append(content)
         if mode["value"]=="quota":
             return httpx.Response(429,json={"error":"quota"})
-        if "evidence" in content:
-            evidence=json.loads(content)["evidence"]
-            assert evidence[0]["rent_amount"]==5500 and evidence[0]["ref"]=="r1"
-            for secret in ("Private door","Private-looking","9000088802","Public title only","owner_id","latitude",p["id"]):
-                assert secret not in content
-            data={"refs":["r1"]} if mode["value"]=="good" else {"refs":["invented-listing"]}
-        else:
-            data={"bhk_type":"2BHK","max_rent":8000,"neighborhood":"masapeta"}
+        for secret in ("Private door","Private-looking","9000088802","Public title only","owner_id","latitude",p["id"],"evidence"):
+            assert secret not in content
+        data={"bhk_type":"2BHK","max_rent":8000,"neighborhood":"masapeta"} if mode["value"]=="good" else {"refs":["invented-listing"]}
         return httpx.Response(200,json={"candidates":[{"content":{"parts":[{"text":json.dumps(data)}]}}]})
-    monkeypatch.setattr(rag_service.httpx,"AsyncClient",lambda **kw:original(transport=httpx.MockTransport(mock),**kw))
+    monkeypatch.setattr(httpx,"AsyncClient",lambda **kw:original(transport=httpx.MockTransport(mock),**kw))
     r=await chat(client,tenant,"2BHK in Masapeta under 8000")
-    assert r.status_code==200 and r.json()["source"]=="gemini" and len(seen)==2
+    assert r.status_code==200 and r.json()["source"]=="gemini" and len(seen)==1
     assert r.json()["listings"][0]["id"]==p["id"]
     mode["value"]="invalid"
     r=await chat(client,tenant,"2BHK in Masapeta under 8000")

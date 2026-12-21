@@ -26,7 +26,7 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
   const coverImage = property.images[0];
 
   return (
-    <article className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-card transition duration-300 hover:-translate-y-1 hover:shadow-card-hover">
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-card transition duration-300 motion-safe:hover:-translate-y-1 hover:shadow-card-hover">
       <Link href={`/properties/${property.slug}`} className="relative block aspect-[4/3] w-full overflow-hidden bg-slate-100">
         {coverImage ? (
           <RentalImage
@@ -36,7 +36,7 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
             sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
             loading="lazy"
             alt={property.title}
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+            className="h-full w-full object-cover transition duration-500 motion-safe:group-hover:scale-105"
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-brand-50 via-white to-saffron-50 text-slate-400">

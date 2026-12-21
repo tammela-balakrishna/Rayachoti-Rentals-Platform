@@ -100,37 +100,53 @@ export async function clientApiFetch<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = await currentToken();
-  const headers = new Headers(options.headers);
-  if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
-    headers.set("Content-Type", "application/json");
-  }
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-
-  const res = await fetch(`${PUBLIC_API_URL}${path}`, {
-    ...options,
-    headers,
-  });
-
-  if (!res.ok) {
-    let detail = `Request failed (${res.status})`;
-    try {
-      const errBody = await res.json();
-      if (errBody?.detail) {
-        detail =
-          typeof errBody.detail === "string"
-            ? errBody.detail
-            : JSON.stringify(errBody.detail);
-      }
-    } catch {
-      // ignore non-JSON body
+  const controller = new AbortController();
+  const callerSignal = options.signal;
+  const cancel = () => controller.abort(callerSignal?.reason);
+  if (callerSignal?.aborted) cancel();
+  else callerSignal?.addEventListener("abort", cancel, { once: true });
+  const timer = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const headers = new Headers(options.headers);
+    if (options.body != null && !headers.has("Content-Type") && !(options.body instanceof FormData)) {
+      headers.set("Content-Type", "application/json");
     }
-    throw new Error(detail);
+    if (!headers.has("Authorization")) {
+      // Bound session lookup as well as the network request.
+      const token = await new Promise<Awaited<ReturnType<typeof currentToken>>>((resolve, reject) => {
+        const abort = () => reject(new Error("Request cancelled or timed out."));
+        if (controller.signal.aborted) { abort(); return; }
+        controller.signal.addEventListener("abort", abort, { once: true });
+        currentToken().then(resolve, reject).finally(() => controller.signal.removeEventListener("abort", abort));
+      });
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+    }
+    const res = await fetch(`${PUBLIC_API_URL}${path}`, {
+      ...options,
+      headers,
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      let detail = `Request failed (${res.status})`;
+      try {
+        const errBody = await res.json();
+        if (typeof errBody?.detail === "string") detail = errBody.detail;
+      } catch {
+        // Ignore non-JSON error responses.
+      }
+      throw new Error(detail);
+    }
+    return (await res.json()) as T;
+  } catch (error) {
+    if (controller.signal.aborted && !callerSignal?.aborted) {
+      throw new Error("Request timed out. Please check your connection and try again.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    callerSignal?.removeEventListener("abort", cancel);
   }
-
-  return (await res.json()) as T;
 }
 
 export async function uploadMediaFile(

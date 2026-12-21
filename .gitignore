@@ -60,3 +60,6 @@ next-env.d.ts
 .idea/
 .DS_Store
 Thumbs.db
+
+backend/certs/supabase-ca.crt
+backend/supabase-ca.crt

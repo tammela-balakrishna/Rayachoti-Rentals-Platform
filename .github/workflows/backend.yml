@@ -19,9 +19,46 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements.txt
       - run: pytest -q
+  postgres-profile:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rr_benchmark
+          POSTGRES_USER: rr_benchmark
+          POSTGRES_PASSWORD: benchmark-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U rr_benchmark -d rr_benchmark"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql+asyncpg://rr_benchmark:benchmark-only@127.0.0.1:5432/rr_benchmark
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m scripts.profile_search
+  lambda-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --platform linux/amd64 --provenance=false -f backend/Dockerfile.lambda -t rental-ci backend
+      - name: Verify image imports and trust bundle without cloud credentials
+        run: |
+          docker run --rm --network none --entrypoint python \
+            -e JWT_SECRET_KEY=ci-placeholder-secret-not-for-production \
+            -e DB_SSL_REQUIRE=true \
+            -e DATABASE_URL=postgresql+asyncpg://unused:unused@127.0.0.1/unused \
+            rental-ci -c "import ssl; from app.lambda_handler import handler; assert callable(handler); assert ssl.create_default_context().check_hostname"
   deploy:
     if: github.ref == 'refs/heads/main' && vars.ENABLE_AWS_DEPLOY == 'true'
-    needs: test
+    needs: [test, postgres-profile, lambda-image]
     runs-on: ubuntu-latest
     environment: production
     permissions:
@@ -39,7 +76,9 @@ jobs:
         env:
           IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
           FUNCTION: ${{ vars.LAMBDA_FUNCTION_NAME }}
+          SUPABASE_CA_PEM: ${{ vars.SUPABASE_CA_PEM }}
         run: |
+          if [ -n "$SUPABASE_CA_PEM" ]; then printf "%s\n" "$SUPABASE_CA_PEM" > backend/certs/supabase-ca.crt; fi
           docker build --platform linux/amd64 --provenance=false -f backend/Dockerfile.lambda -t "$IMAGE" backend
           docker push "$IMAGE"
           aws lambda update-function-code --function-name "$FUNCTION" --image-uri "$IMAGE"
