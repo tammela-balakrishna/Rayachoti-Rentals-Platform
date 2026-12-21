@@ -10,6 +10,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app.database import get_db
+from app.models.admin_audit import AdminAuditEvent
+from app.schemas.admin_audit import AdminAuditResponse
+from app.services.admin_audit import AuditAction, record_admin_event
 from app.services.property_lifecycle import record_lifecycle
 from app.models.field_visit import FieldVerification, FieldVerificationStatus
 from app.models.inquiry import PropertyInquiry
@@ -168,7 +171,7 @@ async def list_users(
 )
 async def create_user_by_admin(
     payload: AdminUserCreateRequest,
-    _: User = Depends(require_roles(UserRole.ADMIN)),
+    current_user: User = Depends(require_roles(UserRole.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> AdminUserStatsResponse:
     if payload.role in (UserRole.ADMIN, UserRole.FIELD_AGENT) and not payload.email:
@@ -195,6 +198,8 @@ async def create_user_by_admin(
     )
     db.add(new_user)
     try:
+        await db.flush()
+        record_admin_event(db, current_user, new_user.id, "user_created", set(payload.model_fields_set))
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
@@ -214,7 +219,7 @@ async def update_user_by_admin(
     current_user: User = Depends(require_roles(UserRole.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> AdminUserStatsResponse:
-    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    user = (await db.execute(select(User).where(User.id == user_id).with_for_update())).scalar_one_or_none()
     if user is None:
         raise HTTPException(status_code=404, detail="User not found.")
 
@@ -272,6 +277,7 @@ async def update_user_by_admin(
         for prop in owned:
             record_lifecycle(db,prop,current_user,"owner_restored" if user.is_active else "owner_suspended",user.is_active)
 
+    record_admin_event(db, current_user, user.id, "user_updated", set(payload.model_fields_set))
     await db.commit()
     await db.refresh(user)
 
@@ -318,7 +324,7 @@ async def delete_user_by_admin(
             detail="You cannot delete your own active admin account.",
         )
 
-    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    user = (await db.execute(select(User).where(User.id == user_id).with_for_update())).scalar_one_or_none()
     if user is None:
         raise HTTPException(status_code=404, detail="User not found.")
 
@@ -326,6 +332,7 @@ async def delete_user_by_admin(
     owned=(await db.scalars(select(Property).where(Property.owner_id==user.id).with_for_update())).all()
     for prop in owned:
         record_lifecycle(db,prop,current_user,"owner_suspended",False)
+    record_admin_event(db, current_user, user.id, "user_suspended", {"is_active"})
     await db.commit()
     return {"status": "suspended", "user_id": str(user_id)}
 
@@ -381,6 +388,7 @@ async def update_verification(
             selectinload(FieldVerification.assigned_agent),
         )
         .where(FieldVerification.id == verification_id)
+        .with_for_update()
     )
     verification = (await db.execute(stmt)).scalar_one_or_none()
     if verification is None:
@@ -436,6 +444,30 @@ async def update_verification(
         verification.completed_at = datetime.now(timezone.utc)
 
     record_lifecycle(db, prop, current_user, "inspection_updated", bool(await db.scalar(select(User.is_active).where(User.id==prop.owner_id))))
+    record_admin_event(db, current_user, verification.id, "verification_updated", set(payload.model_fields_set))
     await db.commit()
     refreshed = (await db.execute(stmt)).scalar_one()
     return _serialize_verification(refreshed)
+
+
+@router.get("/audit-events", response_model=list[AdminAuditResponse])
+async def list_audit_events(
+    action: AuditAction | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=100),
+    before: datetime | None = Query(default=None),
+    before_id: uuid.UUID | None = Query(default=None),
+    _: User = Depends(require_roles(UserRole.ADMIN)),
+    db: AsyncSession = Depends(get_db),
+):
+    """MFA-protected, keyset-paginated event history; no mutation endpoint."""
+    if (before is None) != (before_id is None):
+        raise HTTPException(422, "Supply both cursor fields.")
+    if before is not None and before.tzinfo is None:
+        raise HTTPException(422, "Cursor timestamp requires a timezone.")
+    stmt = select(AdminAuditEvent)
+    if action is not None:
+        stmt = stmt.where(AdminAuditEvent.action == action)
+    if before is not None:
+        stmt = stmt.where(or_(AdminAuditEvent.created_at < before,
+                             (AdminAuditEvent.created_at == before) & (AdminAuditEvent.id < before_id)))
+    return (await db.scalars(stmt.order_by(AdminAuditEvent.created_at.desc(), AdminAuditEvent.id.desc()).limit(limit))).all()

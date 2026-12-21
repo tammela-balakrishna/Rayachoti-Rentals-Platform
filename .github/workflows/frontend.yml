@@ -26,6 +26,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: node tests/visit_itinerary_test.cjs
       - run: node tests/rental_images_test.cjs
+      - run: node tests/security_headers_test.cjs
       - run: npm run build
       - uses: actions/setup-python@v5
         with:
@@ -40,6 +41,9 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3098/login >/dev/null && break; sleep 1; done
+          curl -fsS -D /tmp/rr-response-headers -o /dev/null http://127.0.0.1:3098/login
+          grep -qi '^content-security-policy-report-only:.*connect-src.*http://127.0.0.1:8000.*http://127.0.0.1:54321' /tmp/rr-response-headers
+          if grep -qi '^content-security-policy:' /tmp/rr-response-headers; then exit 1; fi
           failed=0
           for test in tests/public_read_test.py tests/auth_ui.py tests/auth_roles.py tests/responsive_ui.py tests/requirements_ui.py tests/saved_comparison_ui.py tests/visits_ui.py tests/alerts_discovery_ui.py tests/rag_ui.py tests/signature_lifecycle_ui.py tests/market_features_ui.py tests/signature_polish_ui.py tests/tenant_workspace_ui.py; do
             python "$test" || failed=1

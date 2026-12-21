@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
+from app.services.admin_audit import record_admin_event
 from app.models.legal import LegalConsent, Grievance
 from app.models.user import User, UserRole
 from app.utils.deps import get_current_user, require_roles
@@ -82,11 +83,12 @@ async def all_grievances(user: User = Depends(require_roles(UserRole.ADMIN)), db
 
 @router.patch("/admin/grievances/{item_id}", response_model=GrievanceResponse)
 async def resolve(item_id: uuid.UUID, payload: Resolution, user: User = Depends(require_roles(UserRole.ADMIN)), db: AsyncSession = Depends(get_db)):
-    item = await db.get(Grievance, item_id)
+    item = await db.get(Grievance, item_id, with_for_update=True)
     if item is None:
         raise HTTPException(404, "Grievance not found")
     item.status = payload.status
     item.resolution = payload.resolution
+    record_admin_event(db, user, item.id, "grievance_resolved", {"status", "resolution"})
     await db.commit()
     await db.refresh(item)
     return item

@@ -44,6 +44,54 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements.txt
       - run: python -m scripts.profile_search
+  recovery-rehearsal:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rr_recovery
+          POSTGRES_USER: rr_recovery
+          POSTGRES_PASSWORD: recovery-test-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U rr_recovery -d rr_recovery"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql+asyncpg://rr_recovery:recovery-test-only@127.0.0.1:5432/rr_recovery
+      ENVIRONMENT: development
+      DB_SSL_REQUIRE: 'false'
+      FCM_ENABLED: 'false'
+      GEMINI_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Rehearse migration and restore synthetic records
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          # All commands are directed only to the disposable workflow service.
+          run_sql() { docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U rr_recovery -d "$1" "${@:2}"; }
+          run_sql rr_recovery -c 'CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;'
+          alembic upgrade 20261221_0017
+          run_sql rr_recovery < tests/recovery_fixture.sql
+          alembic upgrade head
+          run_sql rr_recovery -c "INSERT INTO admin_audit_events (id,actor_id,actor_role,target_id,action,fields) VALUES ('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','admin','10000000-0000-0000-0000-000000000001','user_updated','[\"role\"]')"
+          run_sql rr_recovery < tests/recovery_verify.sql
+          run_sql rr_recovery -c 'CREATE DATABASE rr_restored'
+          archive=$(mktemp)
+          trap 'rm -f "$archive"' EXIT
+          docker exec "$PG_CONTAINER" pg_dump -U rr_recovery -d rr_recovery -Fc > "$archive"
+          docker exec -i "$PG_CONTAINER" pg_restore -U rr_recovery -d rr_restored --exit-on-error < "$archive"
+          run_sql rr_restored < tests/recovery_verify.sql
+          echo "PostgreSQL migration, backup, restore and relationship checks passed"
   lambda-image:
     runs-on: ubuntu-latest
     steps:
@@ -58,7 +106,7 @@ jobs:
             rental-ci -c "import ssl; from app.lambda_handler import handler; assert callable(handler); assert ssl.create_default_context().check_hostname"
   deploy:
     if: github.ref == 'refs/heads/main' && vars.ENABLE_AWS_DEPLOY == 'true'
-    needs: [test, postgres-profile, lambda-image]
+    needs: [test, postgres-profile, recovery-rehearsal, lambda-image]
     runs-on: ubuntu-latest
     environment: production
     permissions:
