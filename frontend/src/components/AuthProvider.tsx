@@ -1,4 +1,5 @@
 "use client";
+import { clearAllListingDrafts } from "@/lib/listing-draft";
 import {
   createContext,
   useCallback,
@@ -39,6 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       controller?.abort();
       const version = ++generation.current;
       if (!session || event === "SIGNED_OUT") {
+        if(event === "SIGNED_OUT")clearAllListingDrafts();
         identity = null;
         setUser(null);
         setLoading(false);
@@ -85,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, []);
   const logout = useCallback(async () => {
+    clearAllListingDrafts();
     await clearPushForLogout();
     if (authConfigured) {
       const { error } = await createClient().auth.signOut({ scope: "local" });

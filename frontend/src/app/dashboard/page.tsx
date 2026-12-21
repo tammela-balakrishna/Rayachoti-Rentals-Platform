@@ -14,7 +14,11 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  ArrowLeft, ArrowRight,
 } from "lucide-react";
+import { clearListingDraft, readListingDraft, saveListingDraft } from "@/lib/listing-draft";
+import { listingCompleteness } from "@/lib/rental-estimate";
+import { RentalImage } from "@/components/RentalImage";
 import { VoiceListing } from "@/components/VoiceListing";
 import { PropertyHistory } from "@/components/PropertyLifecycle";
 import { RentalAvailabilityControl } from "@/components/VisitScheduling";
@@ -50,8 +54,12 @@ declare global {
 }
 
 export default function LandlordDashboardPage() {
+  const {user}=useAppContext();
+  return <OwnerDashboard key={user?.id || "guest"}/>;
+}
+function OwnerDashboard() {
   const { user, lang } = useAppContext();
-  const tr = (en:string,te:string) => lang==="te"?te:en;
+  const tr = useCallback((en:string,te:string) => lang==="te"?te:en,[lang]);
   const [listings, setListings] = useState<OwnerPropertyStats[]>([]);
   const [plans, setPlans] = useState<OwnerPlan[]>([]);
   const [loading, setLoading] = useState(false);
@@ -89,7 +97,25 @@ export default function LandlordDashboardPage() {
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [uploadingMedia, setUploadingMedia] = useState(false);
 
+  const [draftReady,setDraftReady]=useState(false);
+  const [draftSaved,setDraftSaved]=useState(false);
+  const [restoredDraft,setRestoredDraft]=useState(false);
+  const [uploadProgress,setUploadProgress]=useState({done:0,total:0});
+  const draftUser=user&&(user.role==="landlord"||user.role==="admin")?user.id:null;
+  function resetDraft(){
+    if(draftUser)clearListingDraft(draftUser);
+    setTitle("");setDescription("");setExpectedDate("");setRentAmount("");setSecurityDeposit("");setBhkType("");setTargetTenant("");setFurnishing("");setNeighborhood("");setLandmark("");setFullAddress("");setMapPoint(null);setAmenities({});setUploadedImages([]);setListingStep(0);setRestoredDraft(false);
+  }
+  function moveImage(index:number,direction:number){
+    setUploadedImages(old=>{const copy=[...old],next=index+direction;if(next<0||next>=old.length)return old;[copy[index],copy[next]]=[copy[next],copy[index]];return copy;});
+  }
   useEffect(()=>{
+    if(!draftUser)return;
+    const draft=readListingDraft(draftUser);
+    if(draft){
+      setTitle(draft.title);setDescription(draft.description);setExpectedDate(draft.expectedDate>=indiaDate()?draft.expectedDate:"");setRentAmount(draft.rentAmount);setSecurityDeposit(draft.securityDeposit);setBhkType(draft.bhkType);setTargetTenant(draft.targetTenant);setFurnishing(draft.furnishing);setNeighborhood(draft.neighborhood);setLandmark(draft.landmark);setAmenities(draft.amenities);setUploadedImages(draft.uploadedImages);setListingStep(draft.listingStep);setRestoredDraft(true);setDraftReady(true);return;
+    }
+    setDraftReady(true);
     const params=new URLSearchParams(window.location.search);
     if(params.has("report")){
       const locality=RAYACHOTI_NEIGHBORHOODS.find(a=>a.slug===params.get("neighborhood"));
@@ -99,7 +125,16 @@ export default function LandlordDashboardPage() {
       setLandmark((params.get("landmark")||"").slice(0,160));
       setTitle("");setRentAmount("");setSecurityDeposit("");
     }
-  },[]);
+  },[draftUser]);
+  useEffect(()=>{
+    if(!draftReady||!draftUser)return;
+    setDraftSaved(saveListingDraft(draftUser,{title,description,expectedDate,rentAmount,securityDeposit,bhkType,targetTenant,furnishing,neighborhood,landmark,amenities,uploadedImages,listingStep}));
+  },[draftReady,draftUser,title,description,expectedDate,rentAmount,securityDeposit,bhkType,targetTenant,furnishing,neighborhood,landmark,amenities,uploadedImages,listingStep]);
+  useEffect(()=>{
+    if(!fullAddress&&!mapPoint&&!uploadingMedia&&!publishing)return;
+    const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};
+    window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);
+  },[fullAddress,mapPoint,uploadingMedia,publishing]);
   const loadListings = useCallback(async () => {
     if (!user || (user.role !== "landlord" && user.role !== "admin")) return;
     setLoading(true);
@@ -115,7 +150,7 @@ export default function LandlordDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user,tr]);
 
   useEffect(() => {
     loadListings();
@@ -123,17 +158,20 @@ export default function LandlordDashboardPage() {
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
+    if (files.length === 0 || uploadingMedia || publishing) return;
     if (!freePlan || uploadedImages.length + files.length > freePlan.max_photos) {setError(freePlan?tr(`Free plan allows ${freePlan.max_photos} photos.`,`ఉచిత ప్లాన్‌లో ${freePlan.max_photos} ఫోటోలు మాత్రమే.`):tr("Current plan limits are unavailable.","ప్లాన్ పరిమితులు అందుబాటులో లేవు.")); e.target.value=""; return;}
     setUploadingMedia(true);
+    setUploadProgress({done:0,total:files.length});
     setError(null);
     try {
       const urls: string[] = [];
       for (const file of files) {
         const publicUrl = await uploadMediaFile(file, "image");
         urls.push(publicUrl);
+        setUploadedImages(prev=>prev.includes(publicUrl)?prev:[...prev,publicUrl]);
+        setUploadProgress({done:urls.length,total:files.length});
       }
-      setUploadedImages((prev) => [...prev, ...urls]);
+
       setFeedback(`${urls.length} photo(s) uploaded.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Photo upload failed.");
@@ -155,6 +193,7 @@ export default function LandlordDashboardPage() {
     const invalid=e.currentTarget.querySelector<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>("input:invalid,select:invalid,textarea:invalid");
     if(invalid){setListingStep(Number(invalid.closest("[data-step]")?.getAttribute("data-step")||0));requestAnimationFrame(()=>{invalid.focus();invalid.reportValidity()});return;}
     if(publishLock.current || uploadingMedia || !freePlan) return;
+    if(uploadedImages.length>freePlan.max_photos){setError(tr("Remove extra photos before publishing.","ప్రచురించే ముందు అదనపు ఫోటోలు తొలగించండి."));setListingStep(4);return;}
     publishLock.current=true;setPublishing(true);
     setError(null);
     setFeedback(null);
@@ -178,15 +217,7 @@ export default function LandlordDashboardPage() {
           amenities,
         }),
       });
-      setTitle("");
-      setDescription("");
-      setRentAmount("");setSecurityDeposit("");setBhkType("");setTargetTenant("");setFurnishing("");setNeighborhood("");setAmenities({});
-      setExpectedDate("");
-      setLandmark("");
-      setMapPoint(null);
-      setFullAddress("");
-      setUploadedImages([]);
-      setListingStep(0);
+      resetDraft();
       setFeedback(
         "Property published! You can edit it anytime or upgrade to Boost/Assisted."
       );
@@ -323,7 +354,7 @@ export default function LandlordDashboardPage() {
         name: "Bala Tech IT Solution",
         description: `Rayachoti Rentals — ${plan} Plan`,
         order_id: order.razorpay_order_id,
-        modal: { ondismiss: () => { if (!verifying) release(); } },
+        modal: { ondismiss: () => { if (!verifying) { release(); setFeedback(tr("Checkout closed. Check payment history before trying again.","చెక్‌అవుట్ మూసివేయబడింది. మళ్లీ ప్రయత్నించే ముందు చెల్లింపు చరిత్ర చూడండి.")); } } },
         handler: async (resp: {
           razorpay_order_id: string;
           razorpay_payment_id: string;
@@ -331,11 +362,12 @@ export default function LandlordDashboardPage() {
         }) => {
           verifying = true;
           try {
-            await clientApiFetch("/api/v1/payments/verify", {
+            const result=await clientApiFetch<{status:string}>("/api/v1/payments/verify", {
               method: "POST",
               body: JSON.stringify(resp),
             });
-            setFeedback(`Payment verified! ${plan} Plan is now active.`);
+            if(result.status!=="Completed")throw new Error("Verification pending");
+            setFeedback(tr("Payment verified. Listing status refreshed.","చెల్లింపు ధృవీకరించబడింది. లిస్టింగ్ స్థితి నవీకరించబడింది."));
             await loadListings();
           } catch {
             setError(tr("Payment verification pending. Check your listing status or contact support before retrying.", "చెల్లింపు ధృవీకరణ పెండింగ్‌లో ఉంది. మళ్లీ ప్రయత్నించే ముందు మీ లిస్టింగ్ స్థితిని చూడండి లేదా సపోర్ట్‌ను సంప్రదించండి."));
@@ -361,8 +393,7 @@ export default function LandlordDashboardPage() {
           {tr("Owner Dashboard","యజమాని డాష్‌బోర్డ్")}
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          Sign in with a Property Owner account to publish or edit Rayachoti
-          rentals, upload photos, and track tenant leads.
+          {tr("Sign in with a Property Owner account to publish or edit Rayachoti rentals, upload photos, and track tenant leads.","ఆస్తులు ప్రచురించడానికి, ఫోటోలు జోడించడానికి, అద్దెదారుల విచారణలు చూడడానికి యజమాని ఖాతాతో లాగిన్ చేయండి.")}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
@@ -389,8 +420,7 @@ export default function LandlordDashboardPage() {
           {tr("Tenant View Active","అద్దెదారు వీక్షణ")}
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          Property management and owner tools are only shown to Property Owner
-          accounts.
+          {tr("Property management and owner tools are only shown to Property Owner accounts.","ఆస్తి నిర్వహణ సాధనాలు యజమాని ఖాతాలకు మాత్రమే.")}
         </p>
         <Link
           href="/"
@@ -402,10 +432,12 @@ export default function LandlordDashboardPage() {
     );
   }
 
+  const completeness=listingCompleteness({title,description,neighborhood,landmark,rentAmount,securityDeposit,photos:uploadedImages.length,amenities});
+  const qualityLabels:Record<string,[string,string]>={title:["Add a clear title","స్పష్టమైన శీర్షిక జోడించండి"],description:["Add a useful description","వివరణ జోడించండి"],location:["Add a locality and landmark","ప్రాంతం మరియు గుర్తు జోడించండి"],price:["Enter rent and deposit","అద్దె మరియు డిపాజిట్ నమోదు చేయండి"],photos:["Add property photos","ఆస్తి ఫోటోలు జోడించండి"],amenities:["Select known amenities","సౌకర్యాలు ఎంచుకోండి"]};
   const totalViews = listings.reduce((acc, item) => acc + item.view_count, 0);
   const totalLeads = listings.reduce((acc, item) => acc + item.inquiry_count, 0);
   const verifiedCount = listings.filter((item) => item.is_verified).length;
-  const filteredListings=listings.filter(item=>(listingStatus==="all"||(listingStatus==="active"?item.is_active:!item.is_active))&&[item.title,item.neighborhood,item.bhk_type].join(" ").toLowerCase().includes(listingQuery.trim().toLowerCase()));
+  const filteredListings=listings.filter(item=>(listingStatus==="all"||(listingStatus==="active"?item.is_active:listingStatus==="upcoming"?item.availability_state==="upcoming":listingStatus==="rented"?item.rental_status==="rented":listingStatus==="expired"?Boolean(item.plan_expires_at&&Date.parse(item.plan_expires_at)<=Date.now()):!item.is_active))&&[item.title,item.neighborhood,item.bhk_type].join(" ").toLowerCase().includes(listingQuery.trim().toLowerCase()));
 
   return (
     <div className="space-y-5 sm:space-y-8">
@@ -419,8 +451,7 @@ export default function LandlordDashboardPage() {
           {tr("Welcome","స్వాగతం")}, {user.name}
         </h1>
         <p className="mt-1 text-sm text-brand-100">
-          Publish properties, edit details and photos, monitor tenant leads, and
-          upgrade visibility with Razorpay.
+          {tr("Publish properties, edit details and photos, monitor tenant leads, and upgrade visibility with Razorpay.","ఆస్తులు ప్రచురించండి, వివరాలు మరియు ఫోటోలు మార్చండి, విచారణలు చూడండి, ప్రకటన ప్లాన్ అప్‌గ్రేడ్ చేయండి.")}
         </p>
 
         <div className="mt-5 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
@@ -462,6 +493,10 @@ export default function LandlordDashboardPage() {
         <a href="#my-listings" className="flex min-h-11 items-center justify-center rounded-xl border border-brand-700 bg-white px-2 text-center text-sm font-bold text-brand-700">{tr("My listings","నా లిస్టింగ్స్")}</a>
         <Link href="/market-intelligence" className="flex min-h-11 items-center justify-center rounded-xl border px-2 text-center text-sm font-bold text-emerald-800">{tr("Demand analytics","డిమాండ్ విశ్లేషణ")}</Link><Link href="/reports" className="flex min-h-11 items-center justify-center rounded-xl border px-2 text-center text-sm font-bold text-emerald-800">{tr("Community reports","సమాజ నివేదికలు")}</Link><a href="#post-property" className="flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-2 text-center text-sm font-bold text-white">{tr("Post property","ఇల్లు పోస్ట్ చేయండి")}</a>
       </nav>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[[tr("Active","యాక్టివ్"),listings.filter(p=>p.is_active).length],[tr("Upcoming","రాబోయేవి"),listings.filter(p=>p.availability_state==="upcoming").length],[tr("Rented","అద్దెకు ఇచ్చినవి"),listings.filter(p=>p.rental_status==="rented").length],[tr("Inactive","నిష్క్రియ"),listings.filter(p=>!p.is_active).length]].map(([label,value])=><div key={label} className="rr-surface p-3"><p className="text-sm">{label}</p><p className="text-xl font-bold">{listingsReady?value:"—"}</p></div>)}
+      </div>
+      <div className="flex flex-wrap gap-2"><Link href="/dashboard/payments" className="rr-button rr-outline">{tr("Payment history","చెల్లింపు చరిత్ర")}</Link><Link href="/visits" className="rr-button rr-outline">{tr("Manage visits","సందర్శనలు నిర్వహించండి")}</Link><Link href="/requirements" className="rr-button rr-outline">{tr("Tenant requests","అద్దెదారుల అవసరాలు")}</Link></div>
       <div className="grid min-w-0 gap-5 lg:grid-cols-5 lg:gap-8">
         <form
           id="post-property"
@@ -475,6 +510,11 @@ export default function LandlordDashboardPage() {
             {tr("Post a New Property","కొత్త ఇల్లు పోస్ట్ చేయండి")}
           </h2>
 
+          <div className="rounded-xl border bg-brand-50 p-3 text-sm space-y-2">
+            <p role="status">{restoredDraft?tr("Draft restored. Re-enter your private address and map location.","డ్రాఫ్ట్ తిరిగి వచ్చింది. ప్రైవేట్ చిరునామా మరియు లొకేషన్ మళ్లీ నమోదు చేయండి."):draftSaved?tr("Draft is saved in this tab for up to 24 hours.","ఈ ట్యాబ్‌లో డ్రాఫ్ట్ 24 గంటల వరకు సేవ్ అవుతుంది."):tr("Draft storage unavailable. Keep this tab open.","డ్రాఫ్ట్ సేవ్ చేయడం సాధ్యం కాలేదు. ఈ ట్యాబ్ తెరిచి ఉంచండి.")}</p>
+            <p className="text-xs text-slate-600">{tr("Exact address and map pin are never saved to the draft. Signing out clears the draft.","ఖచ్చితమైన చిరునామా, మ్యాప్ పిన్ సేవ్ చేయబడవు. లాగౌట్ చేస్తే డ్రాఫ్ట్ తొలగుతుంది.")}</p>
+            <button type="button" className="rr-button rr-outline" disabled={publishing||uploadingMedia} onClick={()=>{if(window.confirm(tr("Discard this unfinished listing?","ఈ డ్రాఫ్ట్‌ను తొలగించాలా?")))resetDraft();}}>{tr("Discard draft","డ్రాఫ్ట్ తొలగించండి")}</button>
+          </div>
           {user.role==="landlord"&&<VoiceListing onApply={d=>{
             if(d.title)setTitle(d.title);if(d.description)setDescription(d.description);if(d.rent_amount!==undefined)setRentAmount(String(d.rent_amount));if(d.security_deposit!==undefined)setSecurityDeposit(String(d.security_deposit));
             if(d.bhk_type)setBhkType(d.bhk_type);const area=RAYACHOTI_NEIGHBORHOODS.find(a=>a.slug===d.neighborhood_slug);if(area)setNeighborhood(area.nameEn);
@@ -659,11 +699,13 @@ export default function LandlordDashboardPage() {
                 className="sr-only"
               />
             </label>
+            {uploadingMedia&&<div role="status" className="mt-2"><p className="text-xs">{uploadProgress.done} / {uploadProgress.total} {tr("photos uploaded","ఫోటోలు అప్‌లోడ్ అయ్యాయి")}</p><progress aria-label={tr("Upload progress","అప్‌లోడ్ పురోగతి")} max={uploadProgress.total||1} value={uploadProgress.done} className="w-full accent-brand-700"/></div>}
             {uploadedImages.length > 0 && (
               <div className="mt-3 grid grid-cols-3 gap-2">
-                {uploadedImages.map((url) => (
+                {uploadedImages.map((url,index) => (
                   <div key={url} className="relative overflow-hidden rounded-xl">
-                    <img
+                    <RentalImage
+                      widthHint={480} widths={[480]} sizes="100px" loading="lazy"
                       src={url}
                       alt="Uploaded preview"
                       className="h-16 w-full object-cover"
@@ -676,10 +718,13 @@ export default function LandlordDashboardPage() {
                         )
                       }
                       className="absolute right-1 top-1 rounded-full bg-slate-950/75 p-1 text-white"
-                      title="Remove"
+                      disabled={publishing||uploadingMedia}
+                      aria-label={tr("Remove photo","ఫోటో తొలగించండి")+" "+(index+1)}
+                      title={tr("Remove","తొలగించండి")}
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
+                    <div className="grid grid-cols-2 gap-1 mt-1"><button type="button" className="rr-button rr-outline px-1" aria-label={tr("Move photo earlier","ఫోటో ముందుకు")+" "+(index+1)} disabled={index===0||publishing||uploadingMedia} onClick={()=>moveImage(index,-1)}><ArrowLeft size={14}/></button><button type="button" className="rr-button rr-outline px-1" aria-label={tr("Move photo later","ఫోటో వెనుకకు")+" "+(index+1)} disabled={index===uploadedImages.length-1||publishing||uploadingMedia} onClick={()=>moveImage(index,1)}><ArrowRight size={14}/></button></div>
                   </div>
                 ))}
               </div>
@@ -696,6 +741,7 @@ export default function LandlordDashboardPage() {
             <p>{tr("Deposit","డిపాజిట్")}: {securityDeposit?formatINR(Number(securityDeposit)):"—"}</p>
             <p>{uploadedImages.length}{freePlan?" / "+freePlan.max_photos:""} {tr("photos","ఫోటోలు")}</p>
           </div>
+          <div className="rounded-xl border p-3 space-y-2"><p className="font-bold">{tr("Listing completeness","లిస్టింగ్ పూర్తి స్థాయి")}: {completeness.score}%</p><progress className="w-full accent-brand-700" aria-label={tr("Listing completeness","లిస్టింగ్ పూర్తి స్థాయి")} max={100} value={completeness.score}/><p className="text-xs text-slate-600">{tr("Completeness is not property verification.","పూర్తి స్థాయి ఆస్తి ధృవీకరణ కాదు.")}</p><ul className="list-disc pl-5 text-sm">{completeness.checks.filter(c=>!c.done).map(c=><li key={c.key}>{tr(...qualityLabels[c.key])}</li>)}</ul></div>
           {!freePlan&&<p className="rr-error">{tr("Wait for the current plan limits before publishing.","ప్రచురించే ముందు ప్లాన్ పరిమితులు లోడ్ అయ్యే వరకు వేచి ఉండండి.")}</p>}
           </fieldset>
           <div className="flex flex-wrap gap-2">
@@ -709,15 +755,14 @@ export default function LandlordDashboardPage() {
             {tr("Your Listings","మీ లిస్టింగ్స్")} ({listings.length})
           </h2>
 
-          {listingsReady&&listings.length>0&&<div className="grid gap-2 sm:grid-cols-2"><input className="rr-input" type="search" aria-label={tr("Search my listings","నా లిస్టింగ్స్ వెతకండి")} placeholder={tr("Search my listings","నా లిస్టింగ్స్ వెతకండి")} value={listingQuery} onChange={e=>setListingQuery(e.target.value)}/><select className="rr-input" aria-label={tr("Listing status","లిస్టింగ్ స్థితి")} value={listingStatus} onChange={e=>setListingStatus(e.target.value)}><option value="all">{tr("All listings","అన్ని లిస్టింగ్స్")}</option><option value="active">{tr("Active","యాక్టివ్")}</option><option value="paused">{tr("Inactive","నిష్క్రియ")}</option></select></div>}
+          {listingsReady&&listings.length>0&&<div className="grid gap-2 sm:grid-cols-2"><input className="rr-input" type="search" aria-label={tr("Search my listings","నా లిస్టింగ్స్ వెతకండి")} placeholder={tr("Search my listings","నా లిస్టింగ్స్ వెతకండి")} value={listingQuery} onChange={e=>setListingQuery(e.target.value)}/><select className="rr-input" aria-label={tr("Listing status","లిస్టింగ్ స్థితి")} value={listingStatus} onChange={e=>setListingStatus(e.target.value)}><option value="all">{tr("All listings","అన్ని లిస్టింగ్స్")}</option><option value="active">{tr("Active","యాక్టివ్")}</option><option value="paused">{tr("Inactive","నిష్క్రియ")}</option><option value="upcoming">{tr("Upcoming","రాబోయేవి")}</option><option value="rented">{tr("Rented","అద్దెకు ఇచ్చినవి")}</option><option value="expired">{tr("Expired plans","గడువు ముగిసిన ప్లాన్‌లు")}</option></select></div>}
           {loading ? (
             <div className="h-32 animate-pulse rounded-3xl bg-stone-200" />
           ) : !listingsReady ? (
             <div className="rr-surface p-4"><p>{tr("Listings could not be loaded.","లిస్టింగ్స్ లోడ్ కాలేదు.")}</p><button className="rr-button rr-outline mt-3" onClick={()=>void loadListings()}>{tr("Try again","మళ్లీ ప్రయత్నించండి")}</button></div>
           ) : listings.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
-              No properties posted yet. Use the listing form to publish your
-              first listing.
+              {tr("No properties posted yet. Use the listing form to publish your first listing.","ఇంకా ఆస్తులు ప్రచురించలేదు. ఫారమ్ ఉపయోగించి మొదటి ఆస్తిని ప్రచురించండి.")}
             </div>
           ) : filteredListings.length===0 ? <p className="rr-surface p-4">{tr("No listings match these filters.","ఈ ఫిల్టర్లకు సరిపోలే లిస్టింగ్స్ లేవు.")}</p> : (
             filteredListings.map((item) => {
@@ -736,7 +781,8 @@ export default function LandlordDashboardPage() {
                   <div className="flex min-w-0 gap-3">
                     <div className="relative h-20 w-20 sm:h-24 sm:w-28 shrink-0 overflow-hidden rounded-2xl bg-stone-100">
                       {item.images[0] ? (
-                        <img
+                        <RentalImage
+                          widthHint={480} widths={[480]} sizes="112px" loading="lazy"
                           src={item.images[0]}
                           alt={item.title}
                           className="h-full w-full object-cover"
@@ -747,7 +793,7 @@ export default function LandlordDashboardPage() {
                         </div>
                       )}
                       <span className="absolute bottom-1.5 right-1.5 rounded-full bg-slate-950/75 px-2 py-0.5 text-[10px] font-bold text-white">
-                        {item.images.length} photos
+                        {item.images.length} {tr("photos","ఫోటోలు")}
                       </span>
                     </div>
 
@@ -766,7 +812,7 @@ export default function LandlordDashboardPage() {
                         </span>
                         {item.is_verified && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                            <BadgeCheck className="h-3.5 w-3.5" /> Verified
+                            <BadgeCheck className="h-3.5 w-3.5" /> {tr("Verified","ధృవీకరించారు")}
                           </span>
                         )}
                         {stale && <span className="rounded-full bg-amber-100 px-2 text-xs">{tr("Availability expired","అందుబాటు గడువు ముగిసింది")}</span>}

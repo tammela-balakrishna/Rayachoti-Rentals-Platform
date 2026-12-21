@@ -20,7 +20,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
 
   useEffect(() => {
-    const savedLang = localStorage.getItem("rr_lang");
+    let savedLang:string|null=null; try{savedLang=localStorage.getItem("rr_lang");}catch{}
     if (savedLang === "en" || savedLang === "te") {
       setLangState(savedLang);
     }
@@ -30,7 +30,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const setLang = (nextLang: Language) => {
     setLangState(nextLang);
-    localStorage.setItem("rr_lang", nextLang);
+    try{localStorage.setItem("rr_lang", nextLang);}catch{}
   };
 
   const t = (key: string): string => DICTIONARY[lang][key] ?? DICTIONARY.en[key] ?? key;

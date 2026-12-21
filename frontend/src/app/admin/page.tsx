@@ -44,7 +44,8 @@ const ROLE_BADGE_CLASS: Record<UserRole, string> = {
 };
 
 export default function AdminDashboardPage() {
-  const { user } = useAppContext();
+  const { user,lang } = useAppContext();
+  const tr=(en:string,te:string)=>lang==="te"?te:en;
 
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [users, setUsers] = useState<AdminUserStats[]>([]);
@@ -54,6 +55,7 @@ export default function AdminDashboardPage() {
   );
   const [roleTab, setRoleTab] = useState<RoleTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [usersPage,setUsersPage]=useState(1);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -301,9 +303,11 @@ export default function AdminDashboardPage() {
     );
   });
 
+  const userPages=Math.max(1,Math.ceil(filteredUsers.length/20));const currentUsersPage=Math.min(usersPage,userPages);
+
   return (
     <div className="space-y-5 sm:space-y-8">
-      <nav aria-label="Rental operations" className="flex flex-wrap gap-2">
+      <nav aria-label="Rental operations" className="flex flex-wrap gap-2 xl:hidden">
         <Link href="/admin/operations" className="inline-flex min-h-11 items-center rounded-xl border bg-white px-4 py-2 text-sm font-semibold text-emerald-800">System health &amp; audit</Link>
         <Link href="/market-intelligence" className="inline-flex min-h-11 items-center rounded-xl border bg-white px-4 py-2 text-sm font-semibold text-emerald-800">Market intelligence / మార్కెట్ విశ్లేషణ</Link>
         <Link href="/reports" className="inline-flex min-h-11 items-center rounded-xl border bg-white px-4 py-2 text-sm font-semibold text-emerald-800">Community reports / సమాజ నివేదికలు</Link>
@@ -316,7 +320,7 @@ export default function AdminDashboardPage() {
               Bala Tech IT Solution • Super Admin
             </p>
             <h1 className="mt-1 break-words text-2xl font-extrabold tracking-tight sm:text-4xl">
-              Admin Users &amp; Operations Dashboard
+              {tr("Admin Users & Operations Dashboard","అడ్మిన్ వినియోగదారులు మరియు నిర్వహణ డాష్‌బోర్డ్")}
             </h1>
             <p className="mt-1 text-sm text-brand-100">
               Manage Field Assistants, Property Owners, Tenants, and Assisted
@@ -348,39 +352,39 @@ export default function AdminDashboardPage() {
         {/* KPI Strip */}
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-6">
           <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
-            <p className="text-[11px] text-brand-100">Total Users</p>
+            <p className="text-[11px] text-brand-100">{tr("Total Users","మొత్తం వినియోగదారులు")}</p>
             <p className="mt-1 text-2xl font-extrabold">
-              {overview?.total_users ?? users.length}
+              {overview?.total_users ?? "—"}
             </p>
           </div>
           <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
-            <p className="text-[11px] text-emerald-200">Field Assistants</p>
+            <p className="text-[11px] text-emerald-200">{tr("Field Assistants","ఫీల్డ్ సహాయకులు")}</p>
             <p className="mt-1 text-2xl font-extrabold text-emerald-300">
-              {overview?.field_agents_count ?? fieldAssistants.length}
+              {overview?.field_agents_count ?? "—"}
             </p>
           </div>
           <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
-            <p className="text-[11px] text-saffron-100">Property Owners</p>
+            <p className="text-[11px] text-saffron-100">{tr("Property Owners","ఆస్తి యజమానులు")}</p>
             <p className="mt-1 text-2xl font-extrabold text-saffron-400">
-              {overview?.landlords_count ?? 0}
+              {overview?.landlords_count ?? "—"}
             </p>
           </div>
           <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
-            <p className="text-[11px] text-sky-100">Tenants</p>
+            <p className="text-[11px] text-sky-100">{tr("Tenants","అద్దెదారులు")}</p>
             <p className="mt-1 text-2xl font-extrabold text-sky-300">
-              {overview?.tenants_count ?? 0}
+              {overview?.tenants_count ?? "—"}
             </p>
           </div>
           <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
-            <p className="text-[11px] text-brand-100">Total Properties</p>
+            <p className="text-[11px] text-brand-100">{tr("Total Properties","మొత్తం ఆస్తులు")}</p>
             <p className="mt-1 text-2xl font-extrabold">
-              {overview?.total_properties ?? 0}
+              {overview?.total_properties ?? "—"}
             </p>
           </div>
           <div className="rounded-2xl border border-white/15 bg-white/10 p-3 sm:p-4 backdrop-blur">
-            <p className="text-[11px] text-amber-100">Pending Visits</p>
+            <p className="text-[11px] text-amber-100">{tr("Pending Visits","పెండింగ్ సందర్శనలు")}</p>
             <p className="mt-1 text-2xl font-extrabold text-amber-300">
-              {overview?.pending_verifications ?? 0}
+              {overview?.pending_verifications ?? "—"}
             </p>
           </div>
         </div>
@@ -410,7 +414,7 @@ export default function AdminDashboardPage() {
             }`}
           >
             <Users className="h-3.5 w-3.5" />
-            Manage Users ({users.length})
+            {tr("Manage Users","వినియోగదారుల నిర్వహణ")} ({users.length})
           </button>
           <button
             type="button"
@@ -422,11 +426,12 @@ export default function AdminDashboardPage() {
             }`}
           >
             <ShieldCheck className="h-3.5 w-3.5" />
-            Assign Field Assistants ({verifications.length})
+            {tr("Assign Field Assistants","ఫీల్డ్ సహాయకుల కేటాయింపు")} ({verifications.length})
           </button>
         </div>
       </div>
 
+      {activeSection==="users"&&userPages>1&&<nav className="flex flex-wrap items-center gap-2" aria-label={tr("User pages","వినియోగదారు పేజీలు")}><button type="button" className="rr-button rr-outline" disabled={currentUsersPage===1} onClick={()=>setUsersPage(currentUsersPage-1)}>{tr("Previous","వెనుకకు")}</button><span>{currentUsersPage} / {userPages}</span><button type="button" className="rr-button rr-outline" disabled={currentUsersPage===userPages} onClick={()=>setUsersPage(currentUsersPage+1)}>{tr("Next","తదుపరి")}</button></nav>}
       {activeSection === "users" ? (
         <section className="space-y-4">
           {/* Role Filter Pills + Search */}
@@ -444,7 +449,7 @@ export default function AdminDashboardPage() {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setRoleTab(tab.id)}
+                  onClick={() => {setRoleTab(tab.id);setUsersPage(1);}}
                   className={`min-h-10 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                     roleTab === tab.id
                       ? "bg-slate-900 text-white"
@@ -461,8 +466,9 @@ export default function AdminDashboardPage() {
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search name, phone, email..."
+                onChange={(e) => (setSearchQuery(e.target.value),setUsersPage(1))}
+                aria-label={tr("Search users","వినియోగదారులను వెతకండి")}
+                placeholder={tr("Search name, phone, email...","పేరు, ఫోన్, ఇమెయిల్ వెతకండి...")}
                 className="w-full rounded-full border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
               />
             </div>
@@ -472,11 +478,11 @@ export default function AdminDashboardPage() {
             <div className="h-40 animate-pulse rounded-3xl bg-stone-200" />
           ) : filteredUsers.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
-              No users match this role or search filter.
+              {tr("No users match this role or search filter.","ఈ పాత్ర లేదా శోధనకు వినియోగదారులు లేరు.")}
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
-              {filteredUsers.map((u) => {
+              {filteredUsers.slice((currentUsersPage-1)*20,currentUsersPage*20).map((u) => {
                 const isSelf = u.id === user.id;
                 return (
                   <div
@@ -524,12 +530,12 @@ export default function AdminDashboardPage() {
                               ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                               : "bg-stone-100 text-slate-600 hover:bg-stone-200"
                           }`}
-                          title="Click to toggle phone verification"
+                          title={tr("Click to toggle phone verification","ఫోన్ ధృవీకరణ స్థితిని మార్చండి")}
                         >
                           <UserCheck className="h-3.5 w-3.5" />
-                          {!u.phone ? "No mobile required" : u.is_phone_verified
-                            ? "Phone Verified"
-                            : "Unverified Phone"}
+                          {!u.phone ? tr("No mobile required","మొబైల్ అవసరం లేదు") : u.is_phone_verified
+                            ? tr("Phone Verified","ఫోన్ ధృవీకరించారు")
+                            : tr("Unverified Phone","ఫోన్ ధృవీకరించలేదు")}
                         </button>
 
                         {u.role === "landlord" && (
@@ -579,7 +585,7 @@ export default function AdminDashboardPage() {
                           onClick={() => openEditUser(u)}
                           className="inline-flex min-h-10 items-center gap-1 rounded-full border border-slate-200 bg-canvas px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-brand-50 hover:text-brand-700"
                         >
-                          <Pencil className="h-3 w-3" /> Edit
+                          <Pencil className="h-3 w-3" /> {tr("Edit","మార్చండి")}
                         </button>
                         {!isSelf && (
                           <button
@@ -587,7 +593,7 @@ export default function AdminDashboardPage() {
                             onClick={() => handleDeleteUser(u)}
                             className="inline-flex min-h-10 items-center gap-1 rounded-full border border-red-200 bg-white px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
                           >
-                            <Trash2 className="h-3 w-3" /> {u.is_active === false ? "Restore" : "Suspend"}
+                            <Trash2 className="h-3 w-3" /> {u.is_active === false ? tr("Restore","పునరుద్ధరించండి") : tr("Suspend","నిలిపివేయండి")}
                           </button>
                         )}
                       </div>
@@ -602,7 +608,7 @@ export default function AdminDashboardPage() {
         <section className="space-y-4">
           {verifications.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-slate-500">
-              No Assisted Field Plan verification tasks right now.
+              {tr("No Assisted Field Plan verification tasks right now.","ప్రస్తుతం సహాయక ప్లాన్ తనిఖీ పనులు లేవు.")}
             </div>
           ) : (
             verifications.map((task) => (

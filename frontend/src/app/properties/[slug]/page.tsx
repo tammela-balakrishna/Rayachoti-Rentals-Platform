@@ -1,3 +1,5 @@
+import { RentalAffordability } from "@/components/RentalAffordability";
+import { SimilarRentals } from "@/components/SimilarRentals";
 import { RentalImage } from "@/components/RentalImage";
 import {PropertyPassport} from "@/components/PropertyPassport";
 import { UpcomingInterest } from "@/components/PropertyLifecycle";
@@ -42,6 +44,8 @@ export async function generateMetadata({
   const property = result.property;
   return {
     title: `${property.title} — ${formatINR(property.rent_amount)}/mo`,
+    alternates:{canonical:"/properties/"+encodeURIComponent(property.slug)},
+    openGraph:{title:property.title,description:`${property.bhk_type} · ${property.neighborhood} · ${formatINR(property.rent_amount)}/month`,images:property.images.filter(url=>/^https:\/\/res\.cloudinary\.com\//.test(url)).slice(0,1)},
     description: `${property.bhk_type} for rent in ${property.neighborhood}, Rayachoti. Deposit ${formatINR(property.security_deposit)}. Preferred: ${property.target_tenant}.`,
   };
 }
@@ -118,7 +122,7 @@ export default async function PropertyDetailPage({
             <p className="mt-3 text-2xl font-bold text-brand-900">{formatINR(property.rent_amount)} <span className="text-base font-normal text-slate-600"><LocalText en="/ month" te="/ నెల"/></span></p>
             <div className="mt-3"><AvailabilityLabel property={property}/></div>
             {property.availability_state==="upcoming" && <div className="mt-3"><UpcomingInterest id={property.id}/></div>}
-            <div className="mt-3"><PropertyActions id={property.id} slug={property.slug}/></div>
+            <div className="mt-3"><PropertyActions id={property.id} slug={property.slug} share/></div>
           </div>
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-card">
             {property.images.length > 0 ? (
@@ -206,6 +210,8 @@ export default async function PropertyDetailPage({
               <p className="mt-1 text-xs text-emerald-800"><LocalText en="Includes one month of rent and the stated deposit only. Confirm any additional charges with the owner." te="ఒక నెల అద్దె, పేర్కొన్న డిపాజిట్ మాత్రమే. ఇతర ఛార్జీలను యజమానితో నిర్ధారించుకోండి." /></p>
             </div>
 
+            <details className="mt-4 rounded-xl border p-3"><summary className="min-h-11 cursor-pointer font-semibold text-brand-900"><LocalText en="Estimate your total rental costs" te="మొత్తం అద్దె ఖర్చు అంచనా"/></summary><RentalAffordability rent={property.rent_amount} deposit={property.security_deposit}/></details>
+
             {property.description && (
               <div className="mt-7 border-t border-stone-100 pt-6">
                 <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-500">
@@ -224,6 +230,7 @@ export default async function PropertyDetailPage({
               <p className="mt-2 [overflow-wrap:anywhere] text-sm font-medium text-slate-700">
                 {property.neighborhood}, Rayachoti{property.landmark ? " • " + property.landmark : ""}. <LocalText en="Contact the owner for the exact address." te="ఖచ్చితమైన చిరునామా కోసం యజమానిని సంప్రదించండి." />
               </p>
+              <div className="mt-3 flex flex-wrap gap-2"><Link className="rr-button rr-outline" href={"/discover?"+new URLSearchParams({neighborhood:property.neighborhood})}><LocalText en="Explore locality on map" te="ప్రాంతాన్ని మ్యాప్‌లో చూడండి"/></Link><Link href="/contact" className="rr-button rr-outline"><LocalText en="Report listing issue" te="లిస్టింగ్ సమస్యను నివేదించండి"/></Link></div>
             </div>
 
             <div className="mt-6 border-t border-stone-100 pt-6">
@@ -258,7 +265,7 @@ export default async function PropertyDetailPage({
               </div>
             </div>
           </div>
-          <PropertyPassport id={property.id}/>
+          <PropertyPassport id={property.id}/><SimilarRentals id={property.id} neighborhood={property.neighborhood} />
           <VisitSchedulingCard property={property}/>
         </div>
 

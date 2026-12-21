@@ -4,6 +4,7 @@ import Link from "next/link";
 import { MapPin, ShieldCheck } from "lucide-react";
 import { RAYACHOTI_NEIGHBORHOODS } from "@/lib/rayachoti";
 import { useAppContext } from "./LanguageProvider";
+import {PwaInstall} from "./PwaInstall";
 import { BrandMark } from "./BrandMark";
 
 export function Footer() {
@@ -29,14 +30,13 @@ export function Footer() {
               </div>
             </div>
             <p className="mt-4 text-sm leading-relaxed text-slate-200">
-              Hyper-local zero-brokerage rental marketplace serving families,
-              students, and businesses across Rayachoti, Annamayya District,
-              Andhra Pradesh.
+              {tr("Hyper-local zero-brokerage rental marketplace serving families, students, and businesses across Rayachoti, Annamayya District, Andhra Pradesh.","ఆంధ్రప్రదేశ్‌లోని రాయచోటి, అన్నమయ్య జిల్లాలో కుటుంబాలు, విద్యార్థులు, వ్యాపారాలకు బ్రోకరేజీ లేని స్థానిక అద్దె వేదిక.")}
             </p>
             <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
               <ShieldCheck className="h-3.5 w-3.5" />
               {tr("On-Site Field Verification Available","ఫీల్డ్ తనిఖీ అందుబాటులో ఉంది")}
             </div>
+            <div><PwaInstall/></div>
           </div>
 
           <div>
@@ -63,6 +63,7 @@ export function Footer() {
               {tr("Quick Links","ముఖ్యమైన లింకులు")}
             </h4>
             <ul className="mt-4 space-y-2 text-sm">
+              <li><Link href="/affordability" className="text-slate-200 hover:text-white">{tr("Rental affordability calculator","అద్దె ఖర్చు అంచనా")}</Link></li>
               <li>
                 <Link
                   href="/"

@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import {RecentlyViewed} from "@/components/RecentlyViewed";
 import { ListingPagination } from "@/components/ListingPagination";
 import { LocalText } from "@/components/LocalText";
 import { Suspense } from "react";
@@ -8,6 +10,8 @@ import { PropertyCard } from "@/components/PropertyCard";
 import { SearchFilters } from "@/components/SearchFilters";
 import { TrustBannerSection } from "@/components/TrustBannerSection";
 import { fetchPropertiesSSR, searchFilterKey } from "@/lib/api";
+
+export const metadata:Metadata={alternates:{canonical:"/"}};
 
 export default async function HomePage({
   searchParams,
@@ -94,6 +98,7 @@ export default async function HomePage({
           <Link href="/requirements" className="inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white"><LocalText en="I need a rental" te="అద్దె ఇల్లు కావాలి" /></Link>
         </div>
         <ListingPagination page={data.page} totalPages={data.total_pages} path="/" query={sp} />
+      <div className="mt-5"><RecentlyViewed/></div>
       </section>
 
       <LocalityExplorer />

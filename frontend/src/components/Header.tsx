@@ -57,10 +57,11 @@ export function Header() {
   ];
   const secondary:Destination[]=[
     ...(guest||tenant?[{href:"/saved",label:labelWithCount(tr("Saved","సేవ్ చేసినవి"),savedIds.length)}]:[]),
+    {href:"/affordability",label:tr("Rent calculator","అద్దె ఖర్చు అంచనా")},
     {href:"/compare",label:labelWithCount(tr("Compare","పోలిక"),comparisonIds.length)},
     {href:"/assistant",label:tr("Ask AI","అసిస్టెంట్")},
     ...(tenant||landlord?[{href:"/notifications",label:labelWithCount(tr("Alerts","అలర్ట్లు"),unreadCount)},{href:"/visits",label:tr("Visits","సందర్శనలు")}]:[]),
-    ...(landlord||admin?[{href:"/dashboard#owner-plans",label:t("ownerPlans")},{href:"/market-intelligence",label:tr("Market intelligence","మార్కెట్ విశ్లేషణ")}]:[]),
+    ...(landlord||admin?[{href:"/dashboard#owner-plans",label:t("ownerPlans")},{href:"/dashboard/payments",label:tr("Payment history","చెల్లింపు చరిత్ర")},{href:"/market-intelligence",label:tr("Market intelligence","మార్కెట్ విశ్లేషణ")}]:[]),
     ...(admin?[{href:"/admin/verifications",label:t("fieldVerify")},{href:"/admin/operations",label:tr("System health","సిస్టమ్ స్థితి")},{href:"/admin/grievances",label:tr("Grievances","ఫిర్యాదులు")},{href:"/account/security",label:tr("Account security","ఖాతా భద్రత")}]:[]),
     {href:"/reports",label:tr("Report vacancy","ఖాళీ ఆస్తి నివేదిక")},
     ...(tenant?[{href:"/digest",label:tr("Rental digest","అద్దె సమాచారం")},{href:"/visit-plan",label:tr("Visit plan","సందర్శన ప్రణాళిక")}]:[])

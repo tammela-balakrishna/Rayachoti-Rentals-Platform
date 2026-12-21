@@ -64,7 +64,7 @@ function ChatWindow({ eligible }: { eligible: boolean }) {
   const drag = useRef<{ pointer: number; x: number; y: number; size: Size } | null>(null);
   const gap = viewport.width < 640 ? 12 : 24;
   const maxWidth = Math.max(1, Math.min(viewport.width - gap * 2, 1000));
-  const dockSpace=viewport.bottom>100?0:pathname.startsWith("/properties/")&&viewport.width<1024?82:viewport.width<768?64:0;
+  const dockSpace=viewport.bottom>100||viewport.height<420?0:pathname.startsWith("/properties/")&&viewport.width<1024?82:viewport.width<768?64:0;
   const maxHeight = Math.max(1, viewport.height - gap * 2 - dockSpace);
   const fit = (size: Size): Size => ({
     width: clamp(size.width, Math.min(320, maxWidth), maxWidth),

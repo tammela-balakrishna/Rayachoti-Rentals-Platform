@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, Columns2, Check, ArrowRight } from "lucide-react";
+import { Heart, Columns2, Check, ArrowRight, Share2 } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { useAppContext } from "./LanguageProvider";
@@ -48,12 +48,13 @@ export function ComparePropertyButton({ id }: { id: string }) {
   </button>;
 }
 
-export function PropertyActions({ id, slug }: { id: string; slug: string }) {
+export function PropertyActions({ id, slug, share = false }: { id: string; slug: string; share?:boolean }) {
   const { lang } = useAppContext();
   const { comparisonIds } = useDiscovery();
   return <div className="flex flex-wrap items-start gap-2">
     <SavePropertyButton id={id} slug={slug}/>
     <ComparePropertyButton id={id}/>
+    {share&&<a className={button} href={"https://wa.me/?text="+encodeURIComponent("https://rcthomerentals.balatech.tech/properties/"+slug)} target="_blank" rel="noopener noreferrer"><Share2 size={16} aria-hidden="true"/>{lang==="te"?"వాట్సాప్‌లో పంపండి":"Share on WhatsApp"}</a>}
     {comparisonIds.includes(id) && <Link href="/compare" className={button + selected}>
       {lang === "te" ? "పోలిక చూడండి" : "View comparison"} ({comparisonIds.length})<ArrowRight className="h-4 w-4" aria-hidden="true"/>
     </Link>}

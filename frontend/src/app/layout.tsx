@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site";
 import type { Metadata } from "next";
 import "./globals.css";
 import { PropertyDiscoveryProvider } from "@/components/PropertyDiscoveryProvider";
@@ -6,6 +7,11 @@ import { AppChrome } from "@/components/auth/AppChrome";
 import { LanguageProvider } from "@/components/LanguageProvider";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  openGraph:{siteName:"Rayachoti Rentals",type:"website",locale:"en_IN",title:"Rayachoti Rentals",description:"Discover rental homes and shops in Rayachoti."},
+  twitter:{card:"summary",title:"Rayachoti Rentals"},
+  appleWebApp:{capable:true,title:"Rayachoti Rentals"},
+  icons:{apple:"/brand/pwa-192.png"},
   title: {
     default: "Rayachoti Rentals | Verified Homes & Shops — Bala Tech IT Solutions",
     template: "%s | Rayachoti Rentals",

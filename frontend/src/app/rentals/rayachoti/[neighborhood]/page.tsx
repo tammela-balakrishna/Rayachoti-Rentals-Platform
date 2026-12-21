@@ -2,6 +2,8 @@ import { ListingPagination } from "@/components/ListingPagination";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import {notFound} from "next/navigation";
+import {LocalText} from "@/components/LocalText";
 import { ArrowLeft, MapPin } from "lucide-react";
 import { PropertyCard } from "@/components/PropertyCard";
 import { SearchFilters } from "@/components/SearchFilters";
@@ -15,9 +17,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { neighborhood: slug } = await params;
   const locality = findNeighborhoodBySlug(slug);
-  const label = locality ? locality.nameEn : slug.replace(/-/g, " ");
+  if(!locality)return {title:"Locality not found",robots:{index:false,follow:false}};
+  const label=locality.nameEn;
 
   return {
+    alternates:{canonical:"/rentals/rayachoti/"+locality.slug},
     title: `Houses & Shops for Rent in ${label}, Rayachoti`,
     description: `Browse verified 1BHK, 2BHK, 3BHK houses and commercial shops for rent in ${label}, Rayachoti (Annamayya District) with zero brokerage.`,
   };
@@ -33,7 +37,8 @@ export default async function NeighborhoodSeoPage({
   const { neighborhood: slug } = await params;
   const sp = await searchParams;
   const locality = findNeighborhoodBySlug(slug);
-  const localityName = locality ? locality.nameEn : slug.replace(/-/g, " ");
+  if(!locality)notFound();
+  const localityName = locality.nameEn;
 
   const { data, apiOffline, invalidFilters } = await fetchPropertiesSSR({ ...sp, neighborhood: localityName });
 
@@ -44,7 +49,7 @@ export default async function NeighborhoodSeoPage({
           href="/"
           className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white transition hover:bg-white/25"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> All Rayachoti Areas
+          <ArrowLeft className="h-3.5 w-3.5" /> <LocalText en="All Rayachoti Areas" te="అన్ని రాయచోటి ప్రాంతాలు"/>
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 text-saffron-400">
@@ -52,7 +57,7 @@ export default async function NeighborhoodSeoPage({
           </span>
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-4xl">
-              Rentals in {localityName}, Rayachoti
+              <LocalText en={`Rentals in ${localityName}, Rayachoti`} te={`రాయచోటి, ${locality.nameTe}లో అద్దె ఆస్తులు`}/>
             </h1>
             {locality && (
               <p className="mt-1 text-sm text-brand-100">

@@ -21,7 +21,7 @@ export function suggestVisitOrder(stops:VisitStop[],speed:number):VisitStop[]{
   for(let i=0;i<fixed.length;i++){
     const anchor=fixed[i],next=fixed[i+1];result.push(anchor);
     if(!next)continue;
-    let cursor=anchor,time=Date.parse(anchor.starts_at!),deadline=Date.parse(next.starts_at!);
+    let cursor=anchor,time=Date.parse(anchor.starts_at!);const deadline=Date.parse(next.starts_at!);
     if(!sameDay(time,deadline))continue;
     while(pool.length){
       const candidates=pool.flatMap(s=>{
