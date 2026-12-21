@@ -2,7 +2,7 @@ name: Backend CI and deployment
 on:
   push:
     branches: [main, feature/aws-lambda-cloudinary-migration, feature/local-rental-discovery, feature/rental-market-intelligence]
-    paths: ['backend/**', '.github/workflows/backend.yml']
+    paths: ['backend/**', '.github/workflows/backend.yml', 'frontend/tests/product_improvements_ui.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -145,3 +145,4 @@ jobs:
           resolved="${IMAGE%:*}@$digest"
           cd backend
           python -m scripts.deploy_lambda --function "$FUNCTION" --region ap-south-1 --image "$resolved" --backend "$BACKEND_URL" --site "$FRONTEND_URL" --approved
+

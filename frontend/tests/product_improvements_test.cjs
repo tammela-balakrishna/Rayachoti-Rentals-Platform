@@ -1,0 +1,22 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),ts=require("typescript"),path=require("node:path");
+function source(name){const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,"../src/lib/"+name+".ts"),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;const mod={exports:{}};new Function("module","exports","require",code)(mod,mod.exports,(p)=>p==="./rayachoti"?source("rayachoti"):require(p));return mod.exports;}
+const {estimateRental,listingCompleteness}=source("rental-estimate");
+const {sanitizeListingDraft,readListingDraft,saveListingDraft,clearAllListingDrafts}=source("listing-draft");
+const memory=new Map();global.sessionStorage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k),get length(){return memory.size},key:i=>Array.from(memory.keys())[i]};
+const estimate=estimateRental({rent:8000,deposit:16000,electricity:500,water:200,maintenance:300,moving:1500,budget:10000});
+assert.deepEqual(estimate,{monthly:9000,initial:26500,utilities:1000,maxSearchRent:9000,overBudget:false});
+assert.equal(estimateRental({rent:8000,deposit:0,electricity:-20,water:NaN,maintenance:300,moving:0,budget:1000}).overBudget,true);
+assert.equal(estimateRental({rent:100,deposit:0,electricity:200,water:0,maintenance:0,moving:0,budget:100}).maxSearchRent,0);
+assert.equal(listingCompleteness({title:"Example house",description:"A descriptive rental with water and light",neighborhood:"Masapeta",landmark:"Town",rentAmount:"8000",securityDeposit:"0",photos:1,amenities:{water_24x7:true}}).score,100);
+assert.equal(listingCompleteness({title:"",description:"",neighborhood:"",landmark:"",rentAmount:"",securityDeposit:"",photos:0,amenities:{}}).score,0);
+const draft=sanitizeListingDraft({title:"House",bhkType:"2BHK",rentAmount:"8000",securityDeposit:"0",neighborhood:"Masapeta",listingStep:5,fullAddress:"Private address",mapPoint:{lat:1,lon:2},uploadedImages:["https://res.cloudinary.com/test/image/upload/photo.jpg","https://evil.example/photo.jpg"],amenities:{water_24x7:true,untrusted:true}});
+assert.equal(draft.listingStep,1);
+assert.equal(draft.uploadedImages.length,1);
+assert.equal("fullAddress" in draft,false);
+assert.equal("mapPoint" in draft,false);
+assert.equal("untrusted" in draft.amenities,false);
+assert.equal(saveListingDraft("owner-a",draft),true);
+assert.equal(readListingDraft("owner-b"),null);
+assert.equal(readListingDraft("owner-a").title,"House");
+clearAllListingDrafts();assert.equal(readListingDraft("owner-a"),null);
+console.log("Product improvement unit assertions: 14 passed");
