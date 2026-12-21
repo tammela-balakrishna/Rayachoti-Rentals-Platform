@@ -1,0 +1,5 @@
+# Reviewed exact historical false positives: invalid-token diagnostic example
+# and fixed JWT fixtures in isolated tests. Never allowlist live credentials.
+ee8e9ae21e26bb6360d4495d686b11dde46dccaa:DEPLOYMENT.md:curl-auth-header:69
+72c7ec66d729e2e48709319e07a6c9f0513f2b9b:backend/tests/conftest.py:generic-api-key:14
+0e1b5a7005e729ada4e2f6fd60d6d5ea464ee597:backend/tests/conftest.py:generic-api-key:12
