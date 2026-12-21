@@ -59,7 +59,8 @@ class LifecycleMock(Mock):
 def flow(page,width):
     page.goto(BASE,wait_until="domcontentloaded",timeout=90000)
     expect(page.get_by_role("heading",name="Live To-Let Radar")).to_be_visible()
-    page.get_by_role("link",name="15 days",exact=True).click()
+    page.get_by_label("Availability",exact=True).select_option("15")
+    page.get_by_role("button",name="Search",exact=True).click()
     expect(page.get_by_role("heading",name="Upcoming vacancies")).to_be_visible(timeout=20000)
     expect(page.get_by_text("Expected from "+DATE,exact=True)).to_be_visible()
     width_check(page)

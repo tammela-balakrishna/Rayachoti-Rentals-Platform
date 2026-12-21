@@ -143,6 +143,7 @@ def floating_flow(page,width):
     expect(launcher).to_be_focused()
     # Client navigation must preserve the draft and existing conversation.
     if width<1280:page.get_by_role("button",name="Open menu").click()
+    else:page.get_by_role("button",name="More",exact=True).click()
     page.get_by_role("navigation",name="Main navigation").get_by_role("link",name="Compare",exact=True).click()
     page.wait_for_url(BASE+"/compare")
     launcher.click()
@@ -177,6 +178,7 @@ def floating_flow(page,width):
     window_check(page,telugu)
     telugu.get_by_role("button",name="చాట్ చిన్నది చేయండి").click()
     if width<1280:page.get_by_role("button",name="Open menu").click()
+    else:page.get_by_role("button",name="మరిన్ని",exact=True).click()
     page.get_by_role("navigation",name="Main navigation").get_by_role("link",name="అసిస్టెంట్",exact=True).click()
     page.wait_for_url(BASE+"/assistant")
     expect(page.get_by_role("button",name="అద్దె చాట్ తెరవండి")).to_have_count(0)
