@@ -31,4 +31,4 @@ BEGIN
     OR has_table_privilege('anon','scheduled_job_health','SELECT,INSERT,UPDATE,DELETE')
     OR has_table_privilege('authenticated','scheduled_job_health','SELECT,INSERT,UPDATE,DELETE')
   THEN RAISE EXCEPTION 'Scheduler heartbeat missing or exposed'; END IF;
-END $;
+END $$;
