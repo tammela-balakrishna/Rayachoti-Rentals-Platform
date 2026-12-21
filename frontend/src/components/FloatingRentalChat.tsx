@@ -50,6 +50,7 @@ function ChatWindow({ eligible }: { eligible: boolean }) {
   const { lang } = useAppContext();
   const tr = (en: string, te: string) => lang === "te" ? te : en;
   const viewport = useChatViewport();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -63,7 +64,8 @@ function ChatWindow({ eligible }: { eligible: boolean }) {
   const drag = useRef<{ pointer: number; x: number; y: number; size: Size } | null>(null);
   const gap = viewport.width < 640 ? 12 : 24;
   const maxWidth = Math.max(1, Math.min(viewport.width - gap * 2, 1000));
-  const maxHeight = Math.max(1, viewport.height - gap * 2);
+  const dockSpace=viewport.bottom>100?0:pathname.startsWith("/properties/")&&viewport.width<1024?82:viewport.width<768?64:0;
+  const maxHeight = Math.max(1, viewport.height - gap * 2 - dockSpace);
   const fit = (size: Size): Size => ({
     width: clamp(size.width, Math.min(320, maxWidth), maxWidth),
     height: clamp(size.height, Math.min(320, maxHeight), maxHeight),
@@ -116,17 +118,17 @@ function ChatWindow({ eligible }: { eligible: boolean }) {
       aria-controls="floating-rental-chat" aria-expanded={open}
       aria-label={tr("Open rental chat","అద్దె చాట్ తెరవండి")}
       className={`fixed z-40 h-14 items-center gap-2 rounded-full border border-emerald-500 bg-emerald-800 px-4 text-sm font-bold text-white shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-900 focus-visible:ring-4 focus-visible:ring-emerald-300 ${open?"hidden":"inline-flex"}`}
-      style={{ right, bottom }}>
+      style={{ right, bottom: `calc(${bottom} + ${dockSpace}px)` }}>
       <Bot aria-hidden="true" className="h-6 w-6 shrink-0"/>
       <span>{tr("Ask AI","AI అడగండి")}</span>
     </button>
     <aside id="floating-rental-chat" aria-label={tr("Rayachoti rental chat","రాయచోటి అద్దె చాట్")} hidden={!open}
       onKeyDown={event => { if(event.key === "Escape"){ event.stopPropagation(); collapse(); } }}
       onClick={event => { if((event.target as HTMLElement).closest("a")) setOpen(false); }}
-      className={`fixed z-40 min-w-0 rounded-2xl border border-emerald-200 bg-white shadow-2xl shadow-slate-900/25 ${open?"block":"hidden"}`}
-      style={{ right, bottom, width:size.width, height:size.height,
+      className={`fixed z-50 min-w-0 rounded-2xl border border-emerald-200 bg-white shadow-2xl shadow-slate-900/25 ${open?"block":"hidden"}`}
+      style={{ right, bottom: `calc(${bottom} + ${dockSpace}px)`, width:size.width, height:size.height,
         maxWidth:`calc(${viewport.width-gap*2}px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))`,
-        maxHeight:`calc(${viewport.height-gap*2}px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))` }}>
+        maxHeight:`calc(${viewport.height-gap*2-dockSpace}px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))` }}>
       <div className="h-full min-h-0 overflow-hidden rounded-[15px]">
         {eligible ? (opened && <RentalChat compact active={open} windowControls={controls} />) :
           <div className="flex h-full min-h-0 flex-col">
@@ -146,7 +148,7 @@ function ChatWindow({ eligible }: { eligible: boolean }) {
       <button type="button"
         aria-label={tr("Resize chat with arrow keys","బాణం కీలతో చాట్ పరిమాణం మార్చండి")}
         title={tr("Drag to resize · Arrow keys to adjust","లాగి పరిమాణం మార్చండి · బాణం కీలు")}
-        className="absolute -left-2 -top-2 flex h-9 w-9 touch-none cursor-nwse-resize items-center justify-center rounded-full border border-emerald-200 bg-white text-emerald-800 shadow-sm hover:bg-emerald-50"
+        className="absolute -left-1 -top-1 flex h-11 w-11 touch-none cursor-nwse-resize items-center justify-center rounded-full border border-emerald-200 bg-white text-emerald-800 shadow-sm hover:bg-emerald-50"
         onPointerDown={startResize} onPointerMove={moveResize}
         onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}}
         onLostPointerCapture={()=>{drag.current=null;}} onKeyDown={keyboardResize}>

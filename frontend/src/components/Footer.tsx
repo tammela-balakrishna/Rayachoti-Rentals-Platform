@@ -7,13 +7,14 @@ import { useAppContext } from "./LanguageProvider";
 import { BrandMark } from "./BrandMark";
 
 export function Footer() {
-  const { user } = useAppContext();
+  const { user,lang } = useAppContext();
+  const tr=(en:string,te:string)=>lang==="te"?te:en;
   const isOwner = user?.role === "landlord" || user?.role === "admin";
   const isVerifier = user?.role === "field_agent" || user?.role === "admin";
 
   return (
-    <footer className="mt-10 sm:mt-20 border-t border-slate-800 bg-brand-900 text-slate-300">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-14">
+    <footer className="mt-10 sm:mt-12 border-t border-slate-800 bg-brand-900 text-slate-300">
+      <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-9">
         <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <div className="flex items-center gap-2.5">
@@ -22,35 +23,35 @@ export function Footer() {
                 <h3 className="text-base font-bold text-white">
                   Rayachoti Rentals
                 </h3>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-200">
                   Bala Tech IT Solutions
                 </p>
               </div>
             </div>
-            <p className="mt-4 text-sm leading-relaxed text-slate-400">
+            <p className="mt-4 text-sm leading-relaxed text-slate-200">
               Hyper-local zero-brokerage rental marketplace serving families,
               students, and businesses across Rayachoti, Annamayya District,
               Andhra Pradesh.
             </p>
             <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
               <ShieldCheck className="h-3.5 w-3.5" />
-              On-Site Field Verification Available
+              {tr("On-Site Field Verification Available","ఫీల్డ్ తనిఖీ అందుబాటులో ఉంది")}
             </div>
           </div>
 
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Explore Rayachoti Colonies
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
+              {tr("Explore Rayachoti Colonies","రాయచోటి ప్రాంతాలు")}
             </h4>
             <ul className="mt-4 grid grid-cols-2 gap-2 text-sm">
               {RAYACHOTI_NEIGHBORHOODS.slice(0, 8).map((area) => (
                 <li key={area.slug}>
                   <Link
                     href={`/rentals/rayachoti/${area.slug}`}
-                    className="inline-flex min-w-0 min-h-9 items-center gap-1.5 text-slate-400 transition hover:text-white"
+                    className="inline-flex min-w-0 min-h-11 items-center gap-1.5 text-slate-200 transition hover:text-white"
                   >
                     <MapPin className="h-3 w-3 shrink-0 text-saffron-400" />
-                    <span className="break-words">{area.nameEn}</span>
+                    <span className="break-words">{lang==="te"?area.nameTe:area.nameEn}</span>
                   </Link>
                 </li>
               ))}
@@ -58,23 +59,23 @@ export function Footer() {
           </div>
 
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Quick Links
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
+              {tr("Quick Links","ముఖ్యమైన లింకులు")}
             </h4>
             <ul className="mt-4 space-y-2 text-sm">
               <li>
                 <Link
                   href="/"
-                  className="text-slate-400 transition hover:text-white"
+                  className="text-slate-200 transition hover:text-white"
                 >
-                  Browse Rayachoti Rentals
+                  {tr("Browse Rayachoti Rentals","రాయచోటి అద్దె ఆస్తులు")}
                 </Link>
               </li>
               {(!user || isOwner) && (
                 <li>
                   <Link
                     href="/dashboard"
-                    className="text-slate-400 transition hover:text-white"
+                    className="text-slate-200 transition hover:text-white"
                   >
                     {isOwner ? "Owner Dashboard & Plans" : "Post a Property (Owners)"}
                   </Link>
@@ -84,13 +85,13 @@ export function Footer() {
                 <li>
                   <Link
                     href="/login"
-                    className="text-slate-400 transition hover:text-white"
+                    className="text-slate-200 transition hover:text-white"
                   >
-                    Sign In / Create Account
+                    {tr("Sign In / Create Account","లాగిన్ / ఖాతా సృష్టించండి")}
                   </Link>
                 </li>
               )}
-              {user?.role === "admin" && <li><Link href="/admin/grievances" className="text-slate-300 hover:text-white">Manage grievances</Link></li>}
+              {user?.role === "admin" && <li><Link href="/admin/grievances" className="text-slate-300 hover:text-white">{tr("Manage grievances","ఫిర్యాదుల నిర్వహణ")}</Link></li>}
               {user?.role === "admin" && (
                 <li>
                   <Link
@@ -107,7 +108,7 @@ export function Footer() {
                     href="/admin/verifications"
                     className="text-emerald-400 transition hover:text-emerald-300"
                   >
-                    Field Agent Verification Queue
+                    {tr("Field Agent Verification Queue","ఫీల్డ్ ధృవీకరణ పనులు")}
                   </Link>
                 </li>
               )}

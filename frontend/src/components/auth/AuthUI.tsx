@@ -55,8 +55,14 @@ export function AuthShell({
           </button>
         </div>
       </header>
-      <div className="flex flex-1 items-center justify-center py-3 sm:py-8">
-        <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-card sm:p-8">
+      <div className="grid flex-1 items-center justify-center gap-8 py-3 sm:py-8 lg:grid-cols-[1fr_440px] lg:gap-14">
+        <aside className="hidden rounded-2xl bg-brand-900 p-10 text-white lg:block">
+          <BrandMark className="mb-8 h-16 w-16"/>
+          <p className="text-sm font-semibold text-emerald-100">Rayachoti Rentals</p>
+          <h2 className="mt-3 text-4xl font-bold leading-tight">{t("Find your next home in Rayachoti.","రాయచోటిలో మీ తదుపరి ఇంటిని కనుగొనండి.")}</h2>
+          <p className="mt-5 max-w-sm text-base leading-relaxed text-emerald-100">{t("Find houses, rooms and shops. Connect with property owners directly, without brokerage.","ఇళ్లు, గదులు, దుకాణాలు కనుగొనండి. బ్రోకరేజ్ లేకుండా యజమానులను నేరుగా సంప్రదించండి.")}</p>
+        </aside>
+        <section className="rr-surface w-full max-w-md p-5 sm:p-8">
           <Link href="/" className="mb-6 flex items-center gap-3">
             <BrandMark className="h-12 w-12" />
             <span>
@@ -125,7 +131,7 @@ export function Field({
           {...props}
           id={id}
           type={type === "password" && show ? "text" : type}
-          className="min-h-11 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-base text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200 disabled:bg-slate-100 disabled:text-slate-500"
+          className="rr-input"
           style={type === "password" ? { paddingRight: "3rem" } : undefined}
         />
         {type === "password" && (
@@ -138,7 +144,7 @@ export function Field({
             }
             aria-pressed={show}
             onClick={() => setShow(!show)}
-            className="absolute right-1 top-1 flex h-10 w-10 items-center justify-center rounded-lg bg-slate-50 text-slate-600"
+            className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-lg bg-slate-50 text-slate-600"
           >
             {show ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
@@ -159,10 +165,10 @@ export function Action({
       {...props}
       disabled={disabled || busy}
       className={
-        "flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 " +
+        "rr-button w-full " +
         (secondary
-          ? "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-          : "bg-brand-700 text-white hover:bg-brand-600")
+          ? "rr-outline"
+          : "rr-primary")
       }
     >
       {busy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}

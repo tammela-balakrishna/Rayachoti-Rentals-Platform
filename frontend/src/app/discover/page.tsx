@@ -24,7 +24,7 @@ export default function DiscoveryPage(){
   const [landmark,setLandmark]=useState("");const [places,setPlaces]=useState<Place[]>([]);const [geoMsg,setGeoMsg]=useState("");const [geoBusy,setGeoBusy]=useState(false);
   const [point,setPoint]=useState<Point>(TOWN);const [latitude,setLatitude]=useState(String(TOWN.lat));const [longitude,setLongitude]=useState(String(TOWN.lon));
   const [upcoming,setUpcoming]=useState("");const [colony,setColony]=useState("");
-  useEffect(()=>{const params=new URLSearchParams(window.location.search);const days=params.get("upcoming_days");if(days&&["7","15","30","60"].includes(days))setUpcoming(days);const locality=params.get("neighborhood");if(locality)setColony(locality);},[]);
+  useEffect(()=>{const params=new URLSearchParams(window.location.search);const days=params.get("upcoming_days");if(days&&["7","15","30","60"].includes(days))setUpcoming(days);const locality=params.get("neighborhood");if(locality)setColony(locality);const type=params.get("bhk_type");if(type&&BHK_OPTIONS.some(v=>v===type))setKind(type);const max=params.get("max_rent");if(max&&/^\d+$/.test(max))setBudget(max);},[]);
   const [radius,setRadius]=useState("2");const [budget,setBudget]=useState("");const [kind,setKind]=useState("");
   const [mapResult,setMapResult]=useState<{items:MapRental[];truncated:boolean}|null>(null);const [mapBusy,setMapBusy]=useState(false);const [mapError,setMapError]=useState("");const [selected,setSelected]=useState<string[]>([]);
   useEffect(()=>{const w=window as unknown as {SpeechRecognition?:new()=>Recognition;webkitSpeechRecognition?:new()=>Recognition};setVoiceSupported(Boolean(w.SpeechRecognition||w.webkitSpeechRecognition));return()=>rec.current?.abort();},[]);

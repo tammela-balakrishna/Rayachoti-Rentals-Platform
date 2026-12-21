@@ -37,7 +37,7 @@ export default function TenantWorkspace(){
     {icon:Mail,title:t("Rental digest","అద్దె సంక్షిప్త సమాచారం"),description:data?.digest_enabled?(data.digest_cadence==="weekly"?t("Weekly digest enabled","వారపు సమాచారం ప్రారంభం"):t("Daily digest enabled","రోజువారీ సమాచారం ప్రారంభం")):t("Choose matching rentals and delivery preferences.","సరిపోయే ఆస్తులు, సమాచార ప్రాధాన్యతలు ఎంచుకోండి."),href:"/digest"},
   ];
   return <section className="space-y-5">
-    <header className="rounded-3xl bg-gradient-to-br from-emerald-950 to-emerald-700 p-5 text-white sm:p-8">
+    <header className="rounded-2xl bg-brand-900 p-5 text-white sm:p-6">
       <h1 className="text-2xl font-extrabold sm:text-3xl">{t("My rentals","నా అద్దె ఆస్తులు")}</h1>
       <p className="mt-2 break-words text-emerald-100">{t("Find, shortlist and visit your next home in Rayachoti.","రాయచోటిలో మీ తదుపరి ఇంటిని వెతకండి, సేవ్ చేసి సందర్శించండి.")}</p>
       <div className="mt-4 flex flex-wrap gap-2"><Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2 font-bold text-emerald-900"><Search size={18} aria-hidden="true"/>{t("Browse rentals","అద్దె ఆస్తులు చూడండి")}</Link><Link href="/discover" className="inline-flex min-h-11 items-center rounded-xl border border-emerald-200 px-4 py-2 font-semibold">{t("Smart search","స్మార్ట్ శోధన")}</Link></div>

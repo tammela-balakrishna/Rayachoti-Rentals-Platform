@@ -6,11 +6,10 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: [
-          "Plus Jakarta Sans",
           "Inter",
+          "Noto Sans Telugu",
           "Segoe UI",
           "Nirmala UI",
-          "Noto Sans Telugu",
           "system-ui",
           "sans-serif",
         ],
@@ -24,7 +23,7 @@ const config: Config = {
           500: "#059669",
           600: "#047857",
           700: "#065F46",
-          900: "#102A2A",
+          900: "#064E3B",
         },
         saffron: {
           50: "#FFFBEB",
