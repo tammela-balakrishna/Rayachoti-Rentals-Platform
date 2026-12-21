@@ -11,7 +11,7 @@ import {
 import { createClient, authConfigured } from "@/lib/supabase/client";
 import { clearLegacy, isEmailCodeSession } from "@/lib/auth";
 import { clearPushForLogout } from "@/lib/push";
-import { getApiBaseUrl } from "@/lib/api";
+import { clientApiFetch } from "@/lib/api";
 import type { UserPublic } from "@/lib/types";
 interface AuthContextValue {
   user: UserPublic | null;
@@ -58,12 +58,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       timer = setTimeout(async () => {
         controller = new AbortController();
         try {
-          const res = await fetch(getApiBaseUrl() + "/api/v1/auth/me", {
+          const profile = await clientApiFetch<UserPublic>("/api/v1/auth/me", {
             headers: { Authorization: "Bearer " + session.access_token },
             cache: "no-store",
             signal: controller.signal,
           });
-          const profile = res.ok ? ((await res.json()) as UserPublic) : null;
           if (active && generation.current === version) setUser(profile);
         } catch {
           if (active && generation.current === version) setUser(null);
