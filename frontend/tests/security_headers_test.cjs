@@ -1,0 +1,20 @@
+/** Static security configuration tests; no credentials or live network. */
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.join(__dirname, "..");
+const headerSource = fs.readFileSync(path.join(root, "src/lib/security-headers.ts"), "utf8");
+const configSource = fs.readFileSync(path.join(root, "next.config.ts"), "utf8");
+assert.match(configSource, /Content-Security-Policy-Report-Only/);
+assert.doesNotMatch(configSource, /key:\s*["']Content-Security-Policy["']/);
+assert.match(configSource, /X-Frame-Options/);
+assert.match(headerSource, /frame-ancestors 'none'/);
+assert.match(headerSource, /object-src 'none'/);
+assert.match(headerSource, /default-src 'self'/);
+assert.match(headerSource, /checkout\.razorpay\.com/);
+assert.match(headerSource, /www\.gstatic\.com/);
+assert.match(headerSource, /supabase\.co/);
+assert.match(headerSource, /geoapify\.com/);
+assert.doesNotMatch(headerSource, /"script-src[^"\n]*'unsafe-eval'/);
+assert.doesNotMatch(headerSource, /"script-src[^"\n]*\*/);
+console.log("Security header staging checks passed");
