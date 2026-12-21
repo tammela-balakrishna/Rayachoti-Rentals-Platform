@@ -1,4 +1,5 @@
 """Validate Supabase identities using the project's Auth server."""
+import asyncio
 import logging
 import ssl
 import uuid
@@ -46,15 +47,15 @@ async def verify_supabase_user(token: str) -> tuple[uuid.UUID, str]:
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
         raise HTTPException(503, "Authentication service is not configured correctly.")
     try:
-        async with httpx.AsyncClient(
-            timeout=5.0, follow_redirects=False, verify=_auth_tls_context()
+        async with asyncio.timeout(6), httpx.AsyncClient(
+            timeout=5.0, follow_redirects=False, verify=_auth_tls_context(), trust_env=False
         ) as client:
             response = await client.get(
                 base + "/auth/v1/user",
                 headers={"apikey": settings.SUPABASE_PUBLISHABLE_KEY,
                          "Authorization": "Bearer " + token},
             )
-    except (httpx.RequestError, OSError) as exc:
+    except (httpx.RequestError, OSError, TimeoutError) as exc:
         # Do not log tokens, API keys, request headers, user records, or upstream bodies.
         logger.warning(
             "Supabase Auth connection failed: error_type=%s tls_certificate_error=%s",

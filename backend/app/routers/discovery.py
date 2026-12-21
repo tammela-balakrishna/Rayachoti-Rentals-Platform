@@ -7,7 +7,7 @@ from app.database import get_db
 from app.models.property import BHKType
 from app.models.user import User, UserRole
 from app.services.auth_rate_limit import rate_limit
-from app.services.discovery_service import fallback_intent, gemini_intent, geocode_landmark, in_area, nearby_properties
+from app.services.discovery_service import contains_contact_details, fallback_intent, gemini_intent, geocode_landmark, in_area, nearby_properties
 from app.utils.deps import require_roles
 from app.services.market_intelligence import track_search, record_provider_response
 
@@ -37,6 +37,8 @@ async def interpret(payload:QueryInput,response:Response,user:User=Depends(parti
     query=payload.query.strip()
     if len(query)<2:
         raise HTTPException(422,"Enter a rental search.")
+    if contains_contact_details(query):
+        raise HTTPException(422,"Remove personal contact details before searching.")
     if settings.GEMINI_API_KEY and await provider_allowed(db,user,"gemini-search"):
         result,source=await gemini_intent(query)
     else:

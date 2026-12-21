@@ -109,9 +109,16 @@ async def dispatch_push():
                     else:
                         deliveries.append((n,devices))
                 if deliveries:
-                    access = await access_token(client, account)
+                    async with asyncio.timeout(6):
+                        access = await access_token(client, account)
                     jobs = [(n,t) for n,devices in deliveries for t in devices]
-                    results = await asyncio.gather(*(send(client,access,project,t,n,site) for n,t in jobs))
+                    # Bound each wave; unfinished deliveries remain retryable.
+                    gate = asyncio.Semaphore(10)
+                    async def deliver(n, t):
+                        async with gate:
+                            return await send(client,access,project,t,n,site)
+                    async with asyncio.timeout(12):
+                        results = await asyncio.gather(*(deliver(n,t) for n,t in jobs))
                     retry = set()
                     for (n,t),result in zip(jobs,results):
                         if result == "invalid":

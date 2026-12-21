@@ -19,10 +19,12 @@ from app.config import settings
 
 def _build_connect_args(database_url: str) -> dict:
     """Configure driver-specific connection args (e.g., SSL for Amazon RDS)."""
-    if database_url.startswith("postgresql+asyncpg") and settings.DB_SSL_REQUIRE:
-        ssl_context = ssl.create_default_context()
-        return {"ssl": ssl_context}
-    return {}
+    if not database_url.startswith("postgresql+asyncpg"):
+        return {}
+    args = {"timeout": settings.DB_CONNECT_TIMEOUT}
+    if settings.DB_SSL_REQUIRE:
+        args["ssl"] = ssl.create_default_context()
+    return args
 
 
 def create_engine_for_url(database_url: str) -> AsyncEngine:

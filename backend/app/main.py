@@ -2,8 +2,9 @@
 
 from contextlib import asynccontextmanager
 import logging
+from time import perf_counter
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -13,6 +14,8 @@ from app.routers import admin, auth, media, payments, properties, legal, rental_
 from app.services.s3_service import LOCAL_UPLOAD_ROOT
 
 logger = logging.getLogger("rayachoti_rentals")
+if settings.ENVIRONMENT == "production":
+    logger.setLevel(logging.INFO)
 
 
 @asynccontextmanager
@@ -24,7 +27,7 @@ async def lifespan(_: FastAPI):
     except Exception as exc:
         logger.warning(
             "Database unavailable during startup (%s). API started; /health will report status.",
-            exc,
+            type(exc).__name__,
         )
     yield
     await engine.dispose()
@@ -49,6 +52,24 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Razorpay-Signature"],
 )
+
+
+@app.middleware("http")
+async def request_metrics(request: Request, call_next):
+    started = perf_counter()
+    code = 500
+    try:
+        response = await call_next(request)
+        code = response.status_code
+        if "authorization" in request.headers or request.url.path.startswith(settings.API_V1_PREFIX + "/auth/"):
+            response.headers["Cache-Control"] = "private, no-store"
+        return response
+    finally:
+        # Log only route templates; never paths, query strings, auth headers or bodies.
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        logger.info("http route=%s method=%s status=%d duration_ms=%.1f",
+                    route, request.method if request.method in {"GET","POST","PUT","PATCH","DELETE","OPTIONS","HEAD"} else "OTHER",
+                    code, (perf_counter()-started)*1000)
 
 
 @app.get("/health", tags=["System"], summary="Verify API and database connectivity")

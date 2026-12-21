@@ -2,5 +2,12 @@ FROM public.ecr.aws/lambda/python:3.12
 COPY requirements.txt ${LAMBDA_TASK_ROOT}/requirements.txt
 RUN pip install --no-cache-dir -r ${LAMBDA_TASK_ROOT}/requirements.txt --target ${LAMBDA_TASK_ROOT}
 COPY app ${LAMBDA_TASK_ROOT}/app
+COPY certs/ /tmp/rental-certs/
+RUN cp /etc/pki/tls/certs/ca-bundle.crt ${LAMBDA_TASK_ROOT}/ca-bundle.crt && \
+    if [ -f /tmp/rental-certs/supabase-ca.crt ]; then \
+      printf '\n' >> ${LAMBDA_TASK_ROOT}/ca-bundle.crt && \
+      cat /tmp/rental-certs/supabase-ca.crt >> ${LAMBDA_TASK_ROOT}/ca-bundle.crt; \
+    fi && rm -rf /tmp/rental-certs
+ENV SSL_CERT_FILE=/var/task/ca-bundle.crt
 ENV ENVIRONMENT=production
 CMD ["app.lambda_handler.handler"]

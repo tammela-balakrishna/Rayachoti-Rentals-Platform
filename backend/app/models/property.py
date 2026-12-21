@@ -90,6 +90,7 @@ class Property(TimestampMixin, Base):
             "bhk_type",
             "rent_amount",
         ),
+        Index("ix_properties_neighborhood_lower", text("lower(neighborhood)")),
         Index("ix_properties_owner_active", "owner_id", "is_active"),
         Index("ix_properties_availability_radar", "availability_upcoming", "is_active", "availability_expires_at", "available_from"),
         CheckConstraint("rent_amount > 0", name="ck_properties_rent_positive"),

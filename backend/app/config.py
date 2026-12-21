@@ -34,6 +34,7 @@ class Settings(BaseSettings):
         "postgresql+asyncpg://rayachoti_admin:rayachoti_dev_pass@localhost:5432/rayachoti_rentals"
     )
     DB_SSL_REQUIRE: bool = False
+    DB_CONNECT_TIMEOUT: int = Field(8, ge=1, le=20)
     DB_POOL_SIZE: int = 10
     DB_MAX_OVERFLOW: int = 20
     DB_ECHO: bool = False
@@ -78,6 +79,7 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-2.5-flash"
     GEOAPIFY_API_KEY: str = ""
     FCM_ENABLED: bool = False
+    FCM_DEDICATED_SCHEDULE: bool = False
     FIREBASE_SERVICE_ACCOUNT_JSON: str = ""
     GOOGLE_APPLICATION_CREDENTIALS: str = ""
     FCM_SITE_URL: str = "https://rcthomerentals.balatech.tech"

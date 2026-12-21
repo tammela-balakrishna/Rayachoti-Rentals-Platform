@@ -8,3 +8,7 @@ venv
 .git
 uploads
 tests
+
+certs/*
+!certs/README.md
+!certs/supabase-ca.crt

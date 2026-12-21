@@ -1,4 +1,5 @@
 """Bounded, server-side interpretation and public coarse-location discovery."""
+import asyncio
 import json
 import math
 import re
@@ -87,9 +88,13 @@ def fallback_intent(query):
     return SearchIntent(**fields)
 
 
+def contains_contact_details(query):
+    return bool(re.search(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|(?<!\d)\d{10,}(?!\d)", query, re.I))
+
+
 async def gemini_intent(query):
     """Gemini receives only the search phrase and allowlist, never listing or user records."""
-    if not settings.GEMINI_API_KEY or not re.fullmatch(r"[A-Za-z0-9._-]{1,100}",settings.GEMINI_MODEL):
+    if contains_contact_details(query) or not settings.GEMINI_API_KEY or not re.fullmatch(r"[A-Za-z0-9._-]{1,100}",settings.GEMINI_MODEL):
         return fallback_intent(query), "basic"
     fields = {
         "neighborhood":[a.slug for a in RAYACHOTI_NEIGHBORHOODS],
@@ -108,7 +113,7 @@ async def gemini_intent(query):
               "Monthly rent must be numeric INR. Allowed fields: "+json.dumps(fields,ensure_ascii=False)+
               "\nCurated locality names: "+json.dumps(areas,ensure_ascii=False))
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(8.0),follow_redirects=False, trust_env=False) as c:
+        async with asyncio.timeout(6), httpx.AsyncClient(timeout=httpx.Timeout(5.0),follow_redirects=False, trust_env=False) as c:
             r=await c.post(f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent",
                            headers={"x-goog-api-key":settings.GEMINI_API_KEY},
                            json={"systemInstruction":{"parts":[{"text":prompt}]},
@@ -122,7 +127,7 @@ async def gemini_intent(query):
             if not result.model_dump(exclude_defaults=True,exclude_none=True):
                 raise ValueError("Empty filters")
             return result,"gemini"
-    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, AttributeError, OverflowError, ImportError):
+    except (TimeoutError, httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, AttributeError, OverflowError, ImportError):
         return fallback_intent(query), "basic"
 
 
@@ -142,7 +147,7 @@ async def geocode_landmark(query, *, require_formatted=False):
                 if in_area(lat,lon) and (not require_formatted or p.get("formatted")):
                     places.append({"label":str(p.get("formatted") or query)[:180],"lat":lat,"lon":lon})
             return places,"geoapify"
-    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, OverflowError, ImportError):
+    except (TimeoutError, httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, OverflowError, ImportError):
         return [],"unavailable"
 
 

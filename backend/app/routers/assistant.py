@@ -24,19 +24,16 @@ async def chat(payload:ChatInput,response:Response,user:User=Depends(participant
         if exc.status_code!=429:
             raise
         raise HTTPException(429,"Too many assistant questions. Please try again later.",headers=exc.headers) from None
-    use_ai=False
-    if settings.GEMINI_API_KEY:
-        # Each turn can use two Gemini requests; share the existing smart-search
-        # quota with two reservations (5 assistant turns / user / 10 minutes).
+    async def reserve_ai():
         try:
-            for _ in range(2):
-                await rate_limit(db,"gemini-search",uid,10)
-                await rate_limit(db,"gemini-search-global","all-users",60)
-            use_ai=True
+            await rate_limit(db,"gemini-search",uid,10)
+            await rate_limit(db,"gemini-search-global","all-users",60)
+            return True
         except HTTPException as exc:
             if exc.status_code!=429:
                 raise
-    result=await answer_chat(db,payload,use_ai)
+            return False
+    result=await answer_chat(db,payload,bool(settings.GEMINI_API_KEY),reserve_ai)
     from app.services.market_intelligence import record_provider_response
     await record_provider_response(db,"assistant",result["source"])
     return result
