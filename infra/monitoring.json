@@ -1,0 +1,137 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Optional alarms for the existing Lambda and its HTTP 5xx logs; no application redeployment.",
+  "Parameters": {
+    "FunctionName": {
+      "Type": "String",
+      "Default": "rayachoti-rentals-api"
+    },
+    "AlarmTopicArn": {
+      "Type": "String",
+      "Description": "Existing, subscribed SNS topic ARN in this region"
+    },
+    "LogGroupName": {
+      "Type": "String",
+      "Default": "/aws/lambda/rayachoti-rentals-api"
+    }
+  },
+  "Resources": {
+    "ErrorsAlarm": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "Namespace": "AWS/Lambda",
+        "MetricName": "Errors",
+        "Threshold": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "TreatMissingData": "notBreaching",
+        "AlarmActions": [
+          {
+            "Ref": "AlarmTopicArn"
+          }
+        ],
+        "Statistic": "Sum",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "FunctionName"
+            }
+          }
+        ]
+      }
+    },
+    "ThrottlesAlarm": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "Namespace": "AWS/Lambda",
+        "MetricName": "Throttles",
+        "Threshold": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "TreatMissingData": "notBreaching",
+        "AlarmActions": [
+          {
+            "Ref": "AlarmTopicArn"
+          }
+        ],
+        "Statistic": "Sum",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "FunctionName"
+            }
+          }
+        ]
+      }
+    },
+    "DurationAlarm": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "Namespace": "AWS/Lambda",
+        "MetricName": "Duration",
+        "Threshold": 15000,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "TreatMissingData": "notBreaching",
+        "AlarmActions": [
+          {
+            "Ref": "AlarmTopicArn"
+          }
+        ],
+        "ExtendedStatistic": "p95",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": {
+              "Ref": "FunctionName"
+            }
+          }
+        ]
+      }
+    },
+    "HttpServerErrorsMetric": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Properties": {
+        "LogGroupName": {
+          "Ref": "LogGroupName"
+        },
+        "FilterPattern": "%http route=.* status=5[0-9][0-9] duration_ms=%",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": {
+              "Fn::Sub": "RayachotiRentals/${AWS::StackName}"
+            },
+            "MetricName": "HttpServerErrors",
+            "MetricValue": "1"
+          }
+        ]
+      }
+    },
+    "HttpServerErrorsAlarm": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "Namespace": {
+          "Fn::Sub": "RayachotiRentals/${AWS::StackName}"
+        },
+        "MetricName": "HttpServerErrors",
+        "Threshold": 3,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "TreatMissingData": "notBreaching",
+        "AlarmActions": [
+          {
+            "Ref": "AlarmTopicArn"
+          }
+        ],
+        "Statistic": "Sum"
+      },
+      "DependsOn": "HttpServerErrorsMetric"
+    }
+  }
+}

@@ -158,6 +158,7 @@ async def _activate_plan_idempotently(
     if signature:
         payment.razorpay_signature = signature
     payment.status = PaymentStatus.COMPLETED
+    payment.failure_reason = None
     payment.paid_at = now
 
     prop = (
