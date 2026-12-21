@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BadgeCheck,
@@ -55,6 +55,8 @@ export default function LandlordDashboardPage() {
   const [listings, setListings] = useState<OwnerPropertyStats[]>([]);
   const [plans, setPlans] = useState<OwnerPlan[]>([]);
   const [loading, setLoading] = useState(false);
+  const checkoutLock = useRef<symbol | null>(null);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editingProperty, setEditingProperty] =
@@ -228,6 +230,17 @@ export default function LandlordDashboardPage() {
     propertyId: string,
     plan: "Boost" | "Assisted"
   ) => {
+    if (checkoutLock.current) return;
+    const checkoutId = Symbol();
+    checkoutLock.current = checkoutId;
+    setCheckoutBusy(true);
+    let checkoutOpened = false;
+    let verifying = false;
+    const release = () => {
+      if (checkoutLock.current !== checkoutId) return;
+      checkoutLock.current = null;
+      setCheckoutBusy(false);
+    };
     setError(null);
     setFeedback(null);
     try {
@@ -288,22 +301,33 @@ export default function LandlordDashboardPage() {
         name: "Bala Tech IT Solution",
         description: `Rayachoti Rentals — ${plan} Plan`,
         order_id: order.razorpay_order_id,
+        modal: { ondismiss: () => { if (!verifying) release(); } },
         handler: async (resp: {
           razorpay_order_id: string;
           razorpay_payment_id: string;
           razorpay_signature: string;
         }) => {
-          await clientApiFetch("/api/v1/payments/verify", {
-            method: "POST",
-            body: JSON.stringify(resp),
-          });
-          setFeedback(`Payment verified! ${plan} Plan is now active.`);
-          await loadListings();
+          verifying = true;
+          try {
+            await clientApiFetch("/api/v1/payments/verify", {
+              method: "POST",
+              body: JSON.stringify(resp),
+            });
+            setFeedback(`Payment verified! ${plan} Plan is now active.`);
+            await loadListings();
+          } catch {
+            setError(tr("Payment verification pending. Check your listing status or contact support before retrying.", "చెల్లింపు ధృవీకరణ పెండింగ్‌లో ఉంది. మళ్లీ ప్రయత్నించే ముందు మీ లిస్టింగ్ స్థితిని చూడండి లేదా సపోర్ట్‌ను సంప్రదించండి."));
+          } finally {
+            release();
+          }
         },
       });
       rzp.open();
+      checkoutOpened = true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Plan upgrade failed.");
+    } finally {
+      if (!checkoutOpened) release();
     }
   };
 
@@ -763,7 +787,8 @@ export default function LandlordDashboardPage() {
                     <button
                       type="button"
                       onClick={() => handleUpgradePlan(item.id, "Boost")}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-600"
+                      disabled={checkoutBusy}
+                      className="disabled:opacity-50 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-600"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       Upgrade to Boost (₹299)
@@ -774,7 +799,8 @@ export default function LandlordDashboardPage() {
                     <button
                       type="button"
                       onClick={() => handleUpgradePlan(item.id, "Assisted")}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
+                      disabled={checkoutBusy}
+                      className="disabled:opacity-50 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
                     >
                       <BadgeCheck className="h-3.5 w-3.5" />
                       Upgrade to Assisted (₹999)

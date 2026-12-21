@@ -5,6 +5,9 @@ import logging
 from time import perf_counter
 
 from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from app.utils.request_guard import RequestGuard
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -45,13 +48,21 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
+app.add_middleware(RequestGuard, production=settings.ENVIRONMENT == "production", allow_local_upload=settings.ENVIRONMENT == "development", api_prefix=settings.API_V1_PREFIX)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Razorpay-Signature"],
+    expose_headers=["X-Request-ID", "Retry-After"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def safe_validation_error(request: Request, exc: RequestValidationError):
+    # Pydantic validation errors may include raw passwords, OTPs or arbitrary input.
+    return JSONResponse(status_code=422, content={"detail": "Invalid request. Check the submitted fields."})
 
 
 @app.middleware("http")

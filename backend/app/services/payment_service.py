@@ -5,6 +5,8 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import json
+import re
+import logging
 import uuid
 
 from fastapi import HTTPException, status
@@ -13,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.services.auth_rate_limit import rate_limit
 from app.models.field_visit import FieldVerification, FieldVerificationStatus
 from app.models.payment import Payment, PaymentStatus, PlanPurchaseTier
 from app.models.property import PlanTier, Property
@@ -22,6 +25,18 @@ from app.schemas.payment import (
     CreateOrderResponse,
     VerifyPaymentRequest,
 )
+
+
+logger = logging.getLogger(__name__)
+
+
+async def _provider_call(method, *args):
+    """Use SDK transport timeouts and never retry an uncertain order automatically."""
+    try:
+        return await asyncio.to_thread(method, *args, timeout=(3, 8))
+    except Exception as exc:
+        logger.warning("payment_provider_failed error_type=%s", type(exc).__name__)
+        raise HTTPException(503, "Payment provider temporarily unavailable. Check payment status before retrying.") from None
 
 
 def resolve_plan_pricing(plan: PlanPurchaseTier) -> tuple[int, int]:
@@ -41,8 +56,10 @@ async def create_razorpay_order(
     owner: User, payload: CreateOrderRequest, db: AsyncSession
 ) -> CreateOrderResponse:
     """Create a Razorpay order for upgrading an owned property."""
+    await rate_limit(db, "payment-order", str(owner.id), 10)
+    # Serialize creation for the same property across Lambda workers.
     prop = (
-        await db.execute(select(Property).where(Property.id == payload.property_id))
+        await db.execute(select(Property).where(Property.id == payload.property_id).with_for_update())
     ).scalar_one_or_none()
     if prop is None:
         raise HTTPException(status_code=404, detail="Property not found.")
@@ -52,6 +69,22 @@ async def create_razorpay_order(
         )
 
     amount_paise, duration_days = resolve_plan_pricing(payload.plan_purchased)
+    # Reuse a recent recorded pending checkout rather than creating another order.
+    # Do not reuse development mock orders in production.
+    pending = (await db.execute(select(Payment).where(
+        Payment.property_id == prop.id, Payment.user_id == owner.id,
+        Payment.plan_purchased == payload.plan_purchased, Payment.status == PaymentStatus.PENDING,
+        Payment.amount == amount_paise, Payment.plan_duration_days == duration_days,
+        Payment.created_at >= datetime.now(timezone.utc) - timedelta(minutes=15),
+    ).order_by(Payment.created_at.desc()).limit(1))).scalar_one_or_none()
+    if pending is not None:
+        is_mock = pending.razorpay_order_id.startswith("order_mock_")
+        if (is_mock and settings.ALLOW_MOCK_PAYMENTS and not _razorpay_configured()) or (not is_mock and _razorpay_configured()):
+            await db.commit()
+            return CreateOrderResponse(payment_id=pending.id, razorpay_order_id=pending.razorpay_order_id,
+                razorpay_key_id=settings.RAZORPAY_KEY_ID, amount_paise=pending.amount,
+                currency=pending.currency, plan_purchased=pending.plan_purchased,
+                plan_duration_days=pending.plan_duration_days, mock_mode=is_mock)
     receipt = f"rc_{str(prop.id).replace('-', '')[:12]}_{uuid.uuid4().hex[:8]}"
 
     mock_mode = False
@@ -59,7 +92,7 @@ async def create_razorpay_order(
         client = razorpay.Client(
             auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET)
         )
-        rp_order = await asyncio.to_thread(
+        rp_order = await _provider_call(
             client.order.create,
             {
                 "amount": amount_paise,
@@ -116,6 +149,8 @@ async def _activate_plan_idempotently(
 ) -> Payment:
     """Activate property plan & Assisted field verification request exactly once."""
     if payment.status == PaymentStatus.COMPLETED:
+        if payment.razorpay_payment_id != razorpay_payment_id:
+            raise HTTPException(409, "Order already completed with a different payment.")
         return payment
 
     now = datetime.now(timezone.utc)
@@ -126,7 +161,7 @@ async def _activate_plan_idempotently(
     payment.paid_at = now
 
     prop = (
-        await db.execute(select(Property).where(Property.id == payment.property_id))
+        await db.execute(select(Property).where(Property.id == payment.property_id).with_for_update())
     ).scalar_one()
 
     from app.services.property_service import aware
@@ -169,6 +204,8 @@ async def _activate_plan_idempotently(
 
 
 def _verify_hmac_sha256(message: bytes, secret: str, signature: str) -> bool:
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", signature):
+        return False
     expected = hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, signature)
 
@@ -177,6 +214,7 @@ async def verify_checkout_payment(
     owner: User, payload: VerifyPaymentRequest, db: AsyncSession
 ) -> Payment:
     """Verify Razorpay Checkout callback signature and activate the upgraded plan."""
+    await rate_limit(db, "payment-verify", str(owner.id), 20)
     stmt = (
         select(Payment)
         .where(Payment.razorpay_order_id == payload.razorpay_order_id)
@@ -203,7 +241,7 @@ async def verify_checkout_payment(
                 detail="Payment signature verification failed.",
             )
         client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
-        entity = await asyncio.to_thread(client.payment.fetch, payload.razorpay_payment_id)
+        entity = await _provider_call(client.payment.fetch, payload.razorpay_payment_id)
         if (entity.get("order_id") != payment.razorpay_order_id
             or entity.get("amount") != payment.amount
             or entity.get("currency") != payment.currency
@@ -240,16 +278,25 @@ async def handle_razorpay_webhook(
             detail="Invalid Razorpay webhook signature.",
         )
 
-    event_payload = json.loads(raw_body.decode("utf-8"))
-    event_name = event_payload.get("event", "")
-    payment_entity = (
-        event_payload.get("payload", {}).get("payment", {}).get("entity", {})
-    )
+    try:
+        event_payload = json.loads(raw_body.decode("utf-8"))
+        event_name = event_payload.get("event")
+        if not isinstance(event_name, str) or not event_name:
+            raise ValueError
+        if event_name not in {"payment.captured", "payment.failed"}:
+            return {"status": "ignored", "reason": "unsupported_event"}
+        payment_entity = event_payload["payload"]["payment"]["entity"]
+        if not isinstance(payment_entity, dict):
+            raise ValueError
+    except (ValueError, UnicodeError, KeyError, TypeError, AttributeError):
+        raise HTTPException(400, "Malformed payment webhook.") from None
     order_id = payment_entity.get("order_id")
     payment_id = payment_entity.get("id")
 
-    if not order_id:
-        return {"status": "ignored", "reason": "missing_order_id"}
+    if not isinstance(order_id, str) or not 5 <= len(order_id) <= 100:
+        raise HTTPException(400, "Invalid payment order identifier.")
+    if not isinstance(payment_id, str) or not 5 <= len(payment_id) <= 100:
+        raise HTTPException(400, "Invalid payment identifier.")
 
     stmt = (
         select(Payment)
@@ -276,7 +323,7 @@ async def handle_razorpay_webhook(
 
     if event_name == "payment.failed" and payment.status == PaymentStatus.PENDING:
         payment.status = PaymentStatus.FAILED
-        payment.failure_reason = payment_entity.get("error_description") or "Payment failed"
+        payment.failure_reason = "Payment failed"
         await db.commit()
         return {"status": "processed", "event": event_name}
 

@@ -18,13 +18,13 @@ async def rate_limit(db, scope: str, identifier: str, limit: int):
     # A single atomic upsert; no read/write race across workers.
     stmt = insert(table).values(key=key, window=window, attempts=1)
     stmt = stmt.on_conflict_do_update(index_elements=[table.c.key], set_={
-        "window": window,
-        "attempts": case((table.c.window == window, table.c.attempts + 1), else_=1),
+        "window": case((table.c.window > window, table.c.window), else_=window),
+        "attempts": case((table.c.window >= window, case((table.c.attempts >= limit + 1, table.c.attempts), else_=table.c.attempts + 1)), else_=1),
     }).returning(table.c.attempts)
     count = (await db.execute(stmt)).scalar_one()
     # Bound retention; no raw email, phone, token or IP is stored.
     await db.execute(delete(table).where(table.c.window < window - 144))
     await db.commit()
     if count > limit:
-        raise HTTPException(429, "Too many authentication attempts. Try again later.",
+        raise HTTPException(429, "Too many requests. Try again later.",
                             headers={"Retry-After": str(WINDOW_SECONDS - int(time.time()) % WINDOW_SECONDS)})

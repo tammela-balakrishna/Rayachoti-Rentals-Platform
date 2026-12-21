@@ -60,6 +60,14 @@ async def test_assisted_plan_upgrade_and_field_verification(
     order_data = order_resp.json()
     assert order_data["amount_paise"] == settings.ASSISTED_PLAN_PRICE_PAISE
     assert order_data["mock_mode"] is True
+    duplicate = await client.post(
+        "/api/v1/payments/create-order",
+        headers={"Authorization": f"Bearer {landlord_token}"},
+        json={"property_id": prop_id, "plan_purchased": "Assisted"},
+    )
+    assert duplicate.status_code == 201
+    assert duplicate.json()["payment_id"] == order_data["payment_id"]
+    assert duplicate.json()["razorpay_order_id"] == order_data["razorpay_order_id"]
 
     verify_resp = await client.post(
         "/api/v1/payments/verify",
