@@ -225,7 +225,7 @@ with sync_playwright() as p:
             visit("/properties/responsive-house",TITLE,"property")
             expect(page.get_by_text("Door number 21",exact=False)).to_have_count(0)
             expect(page.get_by_text("Estimated initial rent + deposit",exact=True)).to_be_visible()
-            expect(page.get_by_text("₹37,500",exact=True)).to_be_visible()
+            expect(page.get_by_test_id("owner-move-in-estimate")).to_have_text("₹37,500")
             link=page.locator('#owner-contact a[href^="/login?next="]')
             expect(link).to_have_count(1)
             assert parse_qs(urlsplit(link.get_attribute("href")).query)["next"] == ["/properties/responsive-house#owner-contact"]

@@ -51,7 +51,7 @@ def check_owner(page,width):
  page.goto(BASE+"/dashboard/payments")
  expect(page.get_by_text("mock-order-1",exact=True)).to_be_visible()
  expect(page.get_by_text("private-record",exact=True)).to_have_count(0)
- expect(page.get_by_text("Pending verification",exact=True)).to_be_visible()
+ expect(page.locator("article").get_by_text("Pending verification",exact=True)).to_be_visible()
  page.get_by_label("Payment status",exact=True).select_option("Completed")
  expect(page.get_by_text("mock-order-2",exact=True)).to_have_count(0)
  with page.expect_download() as info:page.get_by_role("button",name="Download payment record").click()

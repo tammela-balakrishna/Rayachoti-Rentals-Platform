@@ -206,7 +206,7 @@ export default async function PropertyDetailPage({
 
             <div className="mt-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
               <p className="text-xs font-semibold text-emerald-900"><LocalText en="Estimated initial rent + deposit" te="మొదటి నెల అద్దె + డిపాజిట్ అంచనా" /></p>
-              <p className="mt-1 text-xl font-extrabold text-emerald-950">{formatINR(property.rent_amount + property.security_deposit)}</p>
+              <p data-testid="owner-move-in-estimate" className="mt-1 text-xl font-extrabold text-emerald-950">{formatINR(property.rent_amount + property.security_deposit)}</p>
               <p className="mt-1 text-xs text-emerald-800"><LocalText en="Includes one month of rent and the stated deposit only. Confirm any additional charges with the owner." te="ఒక నెల అద్దె, పేర్కొన్న డిపాజిట్ మాత్రమే. ఇతర ఛార్జీలను యజమానితో నిర్ధారించుకోండి." /></p>
             </div>
 

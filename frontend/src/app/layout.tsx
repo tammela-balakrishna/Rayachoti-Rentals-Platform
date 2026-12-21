@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   openGraph:{siteName:"Rayachoti Rentals",type:"website",locale:"en_IN",title:"Rayachoti Rentals",description:"Discover rental homes and shops in Rayachoti."},
   twitter:{card:"summary",title:"Rayachoti Rentals"},
   appleWebApp:{capable:true,title:"Rayachoti Rentals"},
-  icons:{apple:"/brand/pwa-192.png"},
+  icons:{icon:{url:"/icon.svg",type:"image/svg+xml"},apple:"/brand/pwa-192.png"},
   title: {
     default: "Rayachoti Rentals | Verified Homes & Shops — Bala Tech IT Solutions",
     template: "%s | Rayachoti Rentals",
