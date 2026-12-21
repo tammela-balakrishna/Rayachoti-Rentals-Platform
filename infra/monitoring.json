@@ -100,7 +100,7 @@
         "LogGroupName": {
           "Ref": "LogGroupName"
         },
-        "FilterPattern": "%http route=.* status=5[0-9][0-9] duration_ms=%",
+        "FilterPattern": "%http.*route=.*status=5[0-9][0-9].*duration_ms=%",
         "MetricTransformations": [
           {
             "MetricNamespace": {
@@ -132,6 +132,84 @@
         "Statistic": "Sum"
       },
       "DependsOn": "HttpServerErrorsMetric"
+    },
+    "ScheduledFailuresMetric": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Properties": {
+        "LogGroupName": {
+          "Ref": "LogGroupName"
+        },
+        "FilterPattern": "%scheduled_job=.*status=failed|scheduled_monitor=failed%",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": {
+              "Fn::Sub": "RayachotiRentals/${AWS::StackName}"
+            },
+            "MetricName": "ScheduledFailures",
+            "MetricValue": "1"
+          }
+        ]
+      }
+    },
+    "ScheduledFailuresAlarm": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "Namespace": {
+          "Fn::Sub": "RayachotiRentals/${AWS::StackName}"
+        },
+        "MetricName": "ScheduledFailures",
+        "Threshold": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "TreatMissingData": "notBreaching",
+        "AlarmActions": [
+          {
+            "Ref": "AlarmTopicArn"
+          }
+        ],
+        "Statistic": "Sum"
+      },
+      "DependsOn": "ScheduledFailuresMetric"
+    },
+    "DatabaseFailuresMetric": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Properties": {
+        "LogGroupName": {
+          "Ref": "LogGroupName"
+        },
+        "FilterPattern": "%database_health=failed%",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": {
+              "Fn::Sub": "RayachotiRentals/${AWS::StackName}"
+            },
+            "MetricName": "DatabaseHealthFailures",
+            "MetricValue": "1"
+          }
+        ]
+      }
+    },
+    "DatabaseFailuresAlarm": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "Namespace": {
+          "Fn::Sub": "RayachotiRentals/${AWS::StackName}"
+        },
+        "MetricName": "DatabaseHealthFailures",
+        "Threshold": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "TreatMissingData": "notBreaching",
+        "AlarmActions": [
+          {
+            "Ref": "AlarmTopicArn"
+          }
+        ],
+        "Statistic": "Sum"
+      },
+      "DependsOn": "DatabaseFailuresMetric"
     }
   }
 }

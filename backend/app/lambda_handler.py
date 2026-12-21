@@ -5,6 +5,8 @@ from mangum import Mangum
 
 from app.main import app
 from app.config import settings
+from app.models.base import utc_now
+from app.services.operations import persist_job_results
 from app.services.push_service import dispatch_push
 from app.services.property_lifecycle import dispatch_availability_reminders
 
@@ -24,6 +26,7 @@ async def scheduled(event=None):
         jobs.append(("push", dispatch_push))
     result = {}
     failed = []
+    observations = []
     for name, job in jobs:
         started = perf_counter()
         try:
@@ -31,11 +34,22 @@ async def scheduled(event=None):
             if isinstance(value, dict) and value.get("retry"):
                 raise RuntimeError("Retryable job failure")
             result[name] = value
-            logger.info("scheduled_job=%s status=success duration_ms=%.1f", name, (perf_counter()-started)*1000)
+            status = "disabled" if isinstance(value, dict) and value.get("enabled") is False else "success"
+            elapsed = round((perf_counter()-started)*1000)
+            observations.append((name, status, utc_now(), elapsed))
+            logger.info("scheduled_job=%s status=%s duration_ms=%d", name, status, elapsed)
         except Exception as exc:
             failed.append(name)
+            observations.append((name, "failed", utc_now(), round((perf_counter()-started)*1000)))
             logger.error("scheduled_job=%s status=failed error_type=%s duration_ms=%.1f",
                          name, type(exc).__name__, (perf_counter()-started)*1000)
+    if settings.ENVIRONMENT in ("production", "staging"):
+        try:
+            await persist_job_results(observations)
+        except Exception as exc:
+            # A database outage is still visible to CloudWatch even if writing a heartbeat fails.
+            logger.error("scheduled_monitor=failed error_type=%s", type(exc).__name__)
+            failed.append("monitor")
     if failed:
         # Allow asynchronous Lambda retry; previously completed jobs are guarded by
         # database deduplication/row locks. Push delivery remains at-least-once.

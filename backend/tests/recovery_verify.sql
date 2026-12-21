@@ -1,7 +1,7 @@
 -- Fails on missing relationships, recorded identifiers, revision, or audit privileges.
 DO $$
 BEGIN
-  IF (SELECT version_num FROM alembic_version) <> '20261221_0018' THEN
+  IF (SELECT version_num FROM alembic_version) <> '20261221_0019' THEN
     RAISE EXCEPTION 'Unexpected migration revision';
   END IF;
   IF NOT EXISTS (
@@ -26,4 +26,9 @@ BEGIN
     OR has_table_privilege('anon', 'admin_audit_events', 'SELECT,INSERT,UPDATE,DELETE')
     OR has_table_privilege('authenticated', 'admin_audit_events', 'SELECT,INSERT,UPDATE,DELETE')
   THEN RAISE EXCEPTION 'Audit table must be private'; END IF;
-END $$;
+  IF NOT EXISTS (SELECT 1 FROM scheduled_job_health WHERE job='digests' AND status='success' AND duration_ms=12)
+    OR NOT EXISTS (SELECT 1 FROM pg_class WHERE oid='scheduled_job_health'::regclass AND relrowsecurity)
+    OR has_table_privilege('anon','scheduled_job_health','SELECT,INSERT,UPDATE,DELETE')
+    OR has_table_privilege('authenticated','scheduled_job_health','SELECT,INSERT,UPDATE,DELETE')
+  THEN RAISE EXCEPTION 'Scheduler heartbeat missing or exposed'; END IF;
+END $;

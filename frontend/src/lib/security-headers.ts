@@ -44,3 +44,11 @@ export function buildRentalCspReportOnly(apiUrl?: string, supabaseUrl?: string):
 export const RENTAL_CSP_REPORT_ONLY = buildRentalCspReportOnly(
   process.env.NEXT_PUBLIC_API_URL, process.env.NEXT_PUBLIC_SUPABASE_URL,
 );
+
+
+// Compatible baseline is enforced even while the full fetch policy is being staged.
+// Enforce all directives only after the operator has verified real provider flows.
+export const RENTAL_CSP_BASELINE = "base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
+export function enforcedRentalCsp(mode: string | undefined, candidate = RENTAL_CSP_REPORT_ONLY): string {
+  return mode === "full" ? candidate : RENTAL_CSP_BASELINE;
+}

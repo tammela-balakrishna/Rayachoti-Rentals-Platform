@@ -7,7 +7,7 @@ const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKi
 const mod = { exports: {} }; new Function("module", "exports", code)(mod, mod.exports);
 const { buildRentalCspReportOnly: build } = mod.exports;
 assert.match(config, /Content-Security-Policy-Report-Only/);
-assert.doesNotMatch(config, /key:\s*["']Content-Security-Policy["']/);
+assert.match(config, /key:\s*["']Content-Security-Policy["']/);
 assert.match(config, /X-Frame-Options/);
 const policy = build("https://example.lambda-url.ap-south-1.on.aws/api", "https://example.supabase.co/auth/v1");
 const directives = Object.fromEntries(policy.split("; ").map(value => {
@@ -25,4 +25,7 @@ assert.ok(build("http://localhost:8000", "http://127.0.0.1:54321").includes("ws:
 for (const invalid of ["javascript:alert(1)", "http://evil.test", "https://evil.test; script-src *", "https://user:pass@evil.test", "https://*.evil.test"]) {
   assert.ok(!build(invalid, invalid).includes("evil.test"));
 }
+assert.equal(mod.exports.enforcedRentalCsp(undefined), "base-uri 'self'; object-src 'none'; frame-ancestors 'none'");
+assert.equal(mod.exports.enforcedRentalCsp("full", policy), policy);
+assert.equal(mod.exports.enforcedRentalCsp("unexpected"), mod.exports.RENTAL_CSP_BASELINE);
 console.log("Security header configuration checks passed");

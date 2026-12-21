@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from app.database import get_db
+from app.services.operations import operations_snapshot
 from app.models.admin_audit import AdminAuditEvent
 from app.schemas.admin_audit import AdminAuditResponse
 from app.services.admin_audit import AuditAction, record_admin_event
@@ -471,3 +472,12 @@ async def list_audit_events(
         stmt = stmt.where(or_(AdminAuditEvent.created_at < before,
                              (AdminAuditEvent.created_at == before) & (AdminAuditEvent.id < before_id)))
     return (await db.scalars(stmt.order_by(AdminAuditEvent.created_at.desc(), AdminAuditEvent.id.desc()).limit(limit))).all()
+
+
+@router.get("/operations")
+async def get_operations_status(
+    _: User = Depends(require_roles(UserRole.ADMIN)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Current database query latency, scheduler state and configuration only."""
+    return await operations_snapshot(db)

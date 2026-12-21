@@ -1,6 +1,7 @@
 """FastAPI application entrypoint, CORS middleware, lifespan, and router wiring."""
 
 from contextlib import asynccontextmanager
+import asyncio
 import logging
 from time import perf_counter
 
@@ -13,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.database import engine, verify_db_connection
+from app.services.operations import check_release_schema
 from app.routers import admin, auth, media, payments, properties, legal, rental_requirements, saved_properties, property_visits, notifications, discovery, assistant, market, intelligence, automation
 from app.services.s3_service import LOCAL_UPLOAD_ROOT
 
@@ -85,9 +87,14 @@ async def request_metrics(request: Request, call_next):
 
 @app.get("/health", tags=["System"], summary="Verify API and database connectivity")
 async def health_check() -> dict[str, str]:
+    started = perf_counter()
     try:
-        await verify_db_connection()
+        async with asyncio.timeout(5):
+            if not await verify_db_connection():
+                raise RuntimeError("Database check failed")
+        logger.info("database_health=healthy duration_ms=%.1f", (perf_counter()-started)*1000)
     except Exception as exc:
+        logger.warning("database_health=failed duration_ms=%.1f", (perf_counter()-started)*1000)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Database unavailable",
@@ -122,4 +129,14 @@ if settings.ENVIRONMENT == "development":
 
 @app.get("/live", tags=["System"])
 async def liveness():
+    return {"status": "ok"}
+
+
+@app.get("/ready", tags=["System"], summary="Verify release database schema readiness")
+async def readiness():
+    try:
+        if not await check_release_schema():
+            raise RuntimeError("Schema mismatch")
+    except Exception as exc:
+        raise HTTPException(503, "Release not ready") from exc
     return {"status": "ok"}

@@ -46,3 +46,5 @@ from app.models.market_automation import DigestPreference, DigestIssue, DigestSe
 from app.models.market_intelligence import ProviderUsage
 
 from app.models.admin_audit import AdminAuditEvent
+
+from app.models.operations import ScheduledJobHealth

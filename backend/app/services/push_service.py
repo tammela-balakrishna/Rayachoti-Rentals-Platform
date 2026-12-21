@@ -82,6 +82,7 @@ async def dispatch_push():
                     await db.commit()
                     return {"enabled":True,"processed":0}
                 deliveries = []
+                retry = set()
                 for n in rows:
                     pref = await db.get(ListingAlert,n.user_id) if n.kind == "new_listing" else None
                     interest = None
@@ -119,7 +120,6 @@ async def dispatch_push():
                             return await send(client,access,project,t,n,site)
                     async with asyncio.timeout(12):
                         results = await asyncio.gather(*(deliver(n,t) for n,t in jobs))
-                    retry = set()
                     for (n,t),result in zip(jobs,results):
                         if result == "invalid":
                             await db.execute(delete(PushDevice).where(PushDevice.token == t, PushDevice.user_id == n.user_id))
@@ -129,7 +129,7 @@ async def dispatch_push():
                         n.push_attempts += 1
                         n.push_done = n.id not in retry or n.push_attempts >= 3
                 await db.commit()
-                return {"enabled":True, "processed":len(rows)}
+                return {"enabled":True, "processed":len(rows), "retry":bool(retry)}
     except Exception as exc:
         # Provider responses and credential paths may contain sensitive values.
         log.warning("FCM outbox delivery failed (%s)", type(exc).__name__)

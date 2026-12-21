@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { RENTAL_CSP_REPORT_ONLY } from "./src/lib/security-headers";
+import { RENTAL_CSP_REPORT_ONLY, enforcedRentalCsp } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
         { key: "X-Frame-Options", value: "DENY" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=(self)" },
+        { key: "Content-Security-Policy", value: enforcedRentalCsp(process.env.RENTAL_CSP_MODE) },
         { key: "Content-Security-Policy-Report-Only", value: RENTAL_CSP_REPORT_ONLY },
       ],
     }];
