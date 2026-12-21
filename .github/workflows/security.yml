@@ -44,7 +44,22 @@ jobs:
           persist-credentials: false
       - name: Scan reachable Git history (redacted)
         run: |
+          report=$(mktemp -d)
+          trap 'rm -rf "$report"' EXIT
+          status=0
           docker run --rm --network none --user "$(id -u):$(id -g)" \
-            -v "$PWD:/repo:ro" -w /repo \
+            -v "$PWD:/repo:ro" -w /repo -v "$report:/report" \
             ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb \
-            git --redact=100 --log-opts="HEAD" .
+            git --redact=100 --log-opts="HEAD" --report-format=json --report-path=/report/findings.json . || status=$?
+          # Print only locations/rules. Never upload the report or echo matches.
+          if [ -f "$report/findings.json" ]; then
+            python3 - "$report/findings.json" <<'PYTHON'
+          import json
+          import sys
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              findings = json.load(stream) or []
+          for finding in findings:
+              print(json.dumps({key: finding.get(key) for key in ("RuleID", "File", "Commit", "StartLine")}))
+          PYTHON
+          fi
+          exit "$status"
