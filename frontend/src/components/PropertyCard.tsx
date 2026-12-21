@@ -28,7 +28,7 @@ export function PropertyCard({ property }: { property: PropertySummary }) {
         <p className="text-xl font-bold tracking-tight text-slate-900">{formatINR(property.rent_amount)} <span className="text-sm font-normal text-slate-600">{t("perMonth")}</span></p>
         <span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">{rentalTypeLabel(property.bhk_type,lang)}</span>
       </div>
-      <h3 className="mt-2 break-words text-lg font-semibold leading-snug text-slate-900"><Link href={href} className="hover:text-brand-700">{property.title}</Link></h3>
+      <h3 className="mt-2 min-w-0 [overflow-wrap:anywhere] text-lg font-semibold leading-snug text-slate-900"><Link href={href} className="hover:text-brand-700">{property.title}</Link></h3>
       <p className="mt-1.5 flex items-start gap-1.5 text-sm text-slate-600"><MapPin size={16} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true"/><span className="break-words [overflow-wrap:anywhere]">{property.neighborhood}{property.landmark?` · ${property.landmark}`:""}</span></p>
       <p className="mt-3 text-sm text-slate-600">{t("deposit")}: <strong className="text-slate-900">{formatINR(property.security_deposit)}</strong></p>
       <p className="mt-1 text-sm text-slate-600">{tr("First month + deposit","మొదటి నెల అద్దె + డిపాజిట్")}: <strong className="text-slate-900">{formatINR(property.rent_amount+property.security_deposit)}</strong></p>

@@ -51,7 +51,7 @@ export function Footer() {
                     className="inline-flex min-w-0 min-h-11 items-center gap-1.5 text-slate-200 transition hover:text-white"
                   >
                     <MapPin className="h-3 w-3 shrink-0 text-saffron-400" />
-                    <span className="break-words">{lang==="te"?area.nameTe:area.nameEn}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{lang==="te"?area.nameTe:area.nameEn}</span>
                   </Link>
                 </li>
               ))}
@@ -119,7 +119,7 @@ export function Footer() {
         <nav aria-label="Legal policies" className="mt-10 flex flex-wrap gap-x-6 gap-y-3 border-t border-white/15 pt-6 text-sm text-slate-300">
           {[["terms-and-conditions","Terms & Conditions"],["privacy-policy","Privacy"],["refund-policy","Refund & Cancellation"],["service-policy","Pricing & Delivery"],["listing-policy","Listing Policy"],["disclaimer","Disclaimer"],["cookie-policy","Cookie Policy"],["contact","Contact & Grievances"]].map(([slug,label]) => <Link key={slug} href={`/${slug}`} className="hover:text-white hover:underline">{label}</Link>)}
         </nav>
-        <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
+        <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-white/15 pt-6 text-xs text-slate-300 sm:flex-row sm:items-center">
           <p>
             © {new Date().getFullYear()} Bala Tech IT Solutions • Rayachoti,
             Annamayya District, AP.

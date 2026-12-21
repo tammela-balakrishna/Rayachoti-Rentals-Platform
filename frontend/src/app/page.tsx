@@ -26,7 +26,7 @@ export default async function HomePage({
   const totals = countResult.apiOffline || countResult.invalidFilters ? undefined : countResult.data;
 
   return (
-    <div>
+    <div className="min-w-0">
       <HomeBanner totalListings={totals?.total} verifiedListings={totals?.verified_total} />
 
       <div id="rental-search" className="mt-4 scroll-mt-24">
@@ -69,7 +69,7 @@ export default async function HomePage({
         </div>
 
         {data.items.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:gap-5">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:gap-5">
             {data.items.map((property) => (
               <PropertyCard key={property.id} property={property} />
             ))}
@@ -89,7 +89,7 @@ export default async function HomePage({
             </div>
           </div>
         ) : null}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+        <div className="mt-5 flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
           <p className="text-sm font-medium text-emerald-950"><LocalText en="Can't find the rental you need? Let local owners respond to your requirements." te="మీకు కావాల్సిన అద్దె దొరకలేదా? మీ అవసరాలకు స్థానిక యజమానులు స్పందించే అవకాశం ఇవ్వండి." /></p>
           <Link href="/requirements" className="inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white"><LocalText en="I need a rental" te="అద్దె ఇల్లు కావాలి" /></Link>
         </div>

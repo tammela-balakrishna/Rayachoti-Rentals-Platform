@@ -103,8 +103,8 @@ export function SearchFilters({ fixedNeighborhood }: { fixedNeighborhood?: strin
     router.push((fixedNeighborhood ? window.location.pathname : "/") + (params.size ? "?" + params : "") + (fixedNeighborhood ? "" : "#listings-grid"));
   };
   return (
-    <form onSubmit={handleSubmit} className="rr-surface relative p-3 sm:p-5">
-      <div role="region" className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap" aria-label={tr("Rental types","అద్దె రకాలు")}>
+    <form onSubmit={handleSubmit} className="rr-surface relative w-full max-w-full p-3 sm:p-5">
+      <div role="region" className="mb-3 flex w-full min-w-0 max-w-full items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap" aria-label={tr("Rental types","అద్దె రకాలు")}>
         {["", ...BHK_OPTIONS].map(type => (
           <button key={type || "all"} type="button" aria-pressed={bhkType === type}
             onClick={() => {const next = type === bhkType ? "" : type; if(pushFilters({bhk:next})) setBhkType(next);}}
@@ -113,21 +113,21 @@ export function SearchFilters({ fixedNeighborhood }: { fixedNeighborhood?: strin
           </button>
         ))}
       </div>
-      <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-        <div className="relative col-span-2 min-w-0 lg:col-span-4">
+      <div className="grid min-w-0 grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+        <div className="relative min-w-0 min-[360px]:col-span-2 lg:col-span-4">
           <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
           <input className={inputClass + " pl-10 pr-14"} maxLength={120} type="text" value={q} onChange={e=>setQ(e.target.value)} placeholder={t("searchPlaceholder")} aria-label={t("searchPlaceholder")} />
-          <Link href="/discover" aria-label={tr("Voice and smart search","వాయిస్ మరియు స్మార్ట్ శోధన")} className="absolute right-1 top-1 flex h-10 w-10 items-center justify-center rounded-lg text-brand-700 hover:bg-brand-50"><Mic size={19} aria-hidden="true"/></Link>
+          <Link href="/discover" aria-label={tr("Voice and smart search","వాయిస్ మరియు స్మార్ట్ శోధన")} className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-lg text-brand-700 hover:bg-brand-50"><Mic size={19} aria-hidden="true"/></Link>
         </div>
         {!fixedNeighborhood && <select className={inputClass} value={neighborhood} onChange={e=>setNeighborhood(e.target.value)} aria-label={t("allNeighborhoods")}>
-          <option value="">{t("allNeighborhoods")}</option>
+          <option value="">{tr("All localities","అన్ని ప్రాంతాలు")}</option>
           {neighborhood && !RAYACHOTI_NEIGHBORHOODS.some(n=>n.nameEn===neighborhood) && <option value={neighborhood}>{neighborhood}</option>}
           {RAYACHOTI_NEIGHBORHOODS.map(area => <option key={area.slug} value={area.nameEn}>{lang==="te" ? area.nameTe : area.nameEn}</option>)}
         </select>}
-        <input className={inputClass} type="number" min={0} step={1} value={maxRent} onChange={e=>setMaxRent(e.target.value)} aria-label={t("maxRentPlaceholder")} placeholder={t("maxRentPlaceholder")} />
+        <input className={inputClass} type="number" min={0} step={1} value={maxRent} onChange={e=>setMaxRent(e.target.value)} aria-label={t("maxRentPlaceholder")} placeholder={tr("Budget (₹)","బడ్జెట్ (₹)")} />
         <select aria-label={tr("Availability","అందుబాటు")} className={inputClass} value={upcoming} onChange={e=>setUpcoming(e.target.value)}>
           <option value="">{tr("Available now","ఇప్పుడు అందుబాటులో")}</option>
-          {[7,15,30,60].map(days=><option key={days} value={days}>{tr("Expected within ","రాబోయే ")+days+tr(" days"," రోజుల్లో")}</option>)}
+          {[7,15,30,60].map(days=><option key={days} value={days}>{tr("Within ","రాబోయే ")+days+tr(" days"," రోజుల్లో")}</option>)}
         </select>
         <button type="button" aria-label={tr("Filters","ఫిల్టర్లు")} aria-controls="advanced-filters" aria-expanded={filtersOpen}
           onClick={()=>setFiltersOpen(true)} className="rr-button rr-outline">
@@ -181,8 +181,8 @@ export function SearchFilters({ fixedNeighborhood }: { fixedNeighborhood?: strin
           <button type="submit" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-700 px-4 py-3 text-sm font-bold text-white shadow-sm sm:flex-none sm:px-6"><Search className="h-3.5 w-3.5"/>{t("searchBtn")}</button>
         </div>
       </div>
-      {active.length > 0 && <div aria-label={tr("Applied filters","వర్తించే ఫిల్టర్లు")} className="mt-3 flex flex-wrap gap-2">
-        {active.map(key => <button type="button" key={key} onClick={()=>remove(key)} className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg bg-brand-50 px-3 text-sm text-brand-900" aria-label={tr("Remove filter: ","ఫిల్టర్ తొలగించండి: ")+filterLabels[key]}>
+      {active.length > 0 && <div aria-label={tr("Applied filters","వర్తించే ఫిల్టర్లు")} className="mt-3 flex min-w-0 flex-wrap gap-2">
+        {active.map(key => <button type="button" key={key} onClick={()=>remove(key)} className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-2 rounded-lg bg-brand-50 px-3 text-sm text-brand-900" aria-label={tr("Remove filter: ","ఫిల్టర్ తొలగించండి: ")+filterLabels[key]}>
           <span className="truncate">{filterLabels[key]}: {key==="verified_only" ? tr("Yes","అవును") : searchParams.get(key)}</span><X className="shrink-0" size={15} aria-hidden="true"/>
         </button>)}
       </div>}

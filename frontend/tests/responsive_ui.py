@@ -81,7 +81,14 @@ def run(label, fn):
 
 def width_check(page):
     sizes=page.evaluate("({viewport:innerWidth, document:document.documentElement.scrollWidth})")
-    assert sizes["document"] <= sizes["viewport"], sizes
+    assert sizes["document"] <= sizes["viewport"], {
+        **sizes,
+        "overflowing":page.evaluate("""() => Array.from(document.querySelectorAll('body *')).filter(e=>{
+          const r=e.getBoundingClientRect();
+          if(r.right<=innerWidth+1||r.width===0)return false;
+          return !e.closest('[aria-label="Rental types"]');
+        }).slice(0,12).map(e=>({tag:e.tagName,cls:typeof e.className==='string'?e.className.slice(0,150):'',right:Math.round(e.getBoundingClientRect().right)}))""")
+    }
     # All visible form controls must fit within the horizontal viewport.
     bad=page.locator("main input:visible, main select:visible, main textarea:visible").evaluate_all(
         "(els)=>els.filter(e=>{let r=e.getBoundingClientRect();return r.left < -1 || r.right > innerWidth+1}).map(e=>e.outerHTML.slice(0,150))"
@@ -157,7 +164,8 @@ with sync_playwright() as p:
             width_check(page)
             visit("/",TITLE)
             expect(page.get_by_text("1 Matching rental listings",exact=True)).to_be_visible()
-            expect(page.locator("#advanced-filters")).to_have_count(0)
+            expect(page.locator("#advanced-filters")).to_have_count(1)
+            expect(page.locator("#advanced-filters")).to_be_hidden()
         run(f"{width} accurate counts and pagination",pagination)
         def filters():
             toggle=page.get_by_role("button",name="Filters",exact=True)
@@ -192,6 +200,8 @@ with sync_playwright() as p:
             width_check(page)
         run(f"{width} filters and search",filters)
         def menu():
+            # Keep this check independent if filters failed with a modal remaining open.
+            if page.locator("dialog[open]").count():page.keyboard.press("Escape")
             if width<1280:
                 toggle=page.get_by_role("button",name="Open menu")
                 toggle.click()

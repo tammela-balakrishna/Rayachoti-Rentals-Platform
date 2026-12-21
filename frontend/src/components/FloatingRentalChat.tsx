@@ -117,10 +117,10 @@ function ChatWindow({ eligible }: { eligible: boolean }) {
     <button ref={launcher} type="button" hidden={open} onClick={() => { setOpened(true); setOpen(true); }}
       aria-controls="floating-rental-chat" aria-expanded={open}
       aria-label={tr("Open rental chat","అద్దె చాట్ తెరవండి")}
-      className={`fixed z-40 h-14 items-center gap-2 rounded-full border border-emerald-500 bg-emerald-800 px-4 text-sm font-bold text-white shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-900 focus-visible:ring-4 focus-visible:ring-emerald-300 ${open?"hidden":"inline-flex"}`}
+      className={`fixed z-40 h-11 items-center gap-2 rounded-full border border-emerald-500 bg-emerald-800 px-3 text-sm sm:h-14 sm:px-4 font-bold text-white shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-900 focus-visible:ring-4 focus-visible:ring-emerald-300 ${open?"hidden":"inline-flex"}`}
       style={{ right, bottom: `calc(${bottom} + ${dockSpace}px)` }}>
       <Bot aria-hidden="true" className="h-6 w-6 shrink-0"/>
-      <span>{tr("Ask AI","AI అడగండి")}</span>
+      <span className="hidden sm:inline">{tr("Ask AI","AI అడగండి")}</span><span className="sm:hidden" aria-hidden="true">AI</span>
     </button>
     <aside id="floating-rental-chat" aria-label={tr("Rayachoti rental chat","రాయచోటి అద్దె చాట్")} hidden={!open}
       onKeyDown={event => { if(event.key === "Escape"){ event.stopPropagation(); collapse(); } }}

@@ -203,6 +203,7 @@ if __name__=="__main__":
                     test(page,width);passed+=1;print(f"PASS {name} {width}",flush=True)
                 except Exception as e:
                     failed+=1;print(f"FAIL {name} {width}: {e}",flush=True)
+                    import traceback;traceback.print_exc()
                     page.screenshot(path=str(SCREEN/f"{name.replace(' ','-')}-failed-{width}.png"),full_page=True)
                 finally:ctx.close()
         browser.close()
