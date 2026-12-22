@@ -1,7 +1,7 @@
 name: Backend CI and deployment
 on:
   push:
-    branches: [main, feature/aws-lambda-cloudinary-migration, feature/local-rental-discovery, feature/rental-market-intelligence]
+    branches: [main, feature/aws-lambda-cloudinary-migration, feature/local-rental-discovery, feature/rental-market-intelligence, feature/phase-2-rental-operations]
     # GitHub does not evaluate paths filters for tag pushes. An explicit
     # release tag is the manual entry point while main has no workflow.
     tags: ['phase2-backend-release-*']
