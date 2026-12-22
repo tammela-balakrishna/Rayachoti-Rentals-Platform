@@ -58,4 +58,4 @@ BEGIN
           OR has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
           OR has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
   ) THEN RAISE EXCEPTION 'Phase 2 tables must be private'; END IF;
-END $;
+END $$;
