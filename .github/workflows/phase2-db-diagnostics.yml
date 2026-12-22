@@ -1,0 +1,167 @@
+name: Phase 2 PostgreSQL authentication diagnostics
+on:
+  push:
+    branches: [feature/phase-2-rental-operations]
+    paths: ['.github/workflows/phase2-db-diagnostics.yml']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  compare-connections:
+    if: github.ref == 'refs/heads/feature/phase-2-rental-operations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    environment: production-phase2
+    permissions: {}
+    steps:
+      - name: Prepare PostgreSQL client
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-client
+          fi
+          psql --version
+      - name: Compare restricted PostgreSQL login paths
+        env:
+          PROJECT_REF: ${{ vars.PHASE2_SUPABASE_PROJECT_REF }}
+          POOLER_HOST: ${{ vars.PHASE2_DB_HOST }}
+          PGPASSWORD: ${{ secrets.PHASE2_DB_VERIFY_PASSWORD }}
+          SUPABASE_CA_PEM: ${{ vars.SUPABASE_CA_PEM }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 - <<'PY'
+          import os
+          import re
+          import socket
+          import subprocess
+          import sys
+          import tempfile
+          from pathlib import Path
+          
+          def classify(stderr):
+              # Only known, constant categories are returned. Never emit server text,
+              # connection strings, username suffixes, IP addresses or credentials.
+              s = stderr.lower()
+              patterns = [
+                  ("AUTH_EAUTHQUERY_SECRET_FORMAT", r"unsupported or invalid secret format|invalid secret format"),
+                  ("AUTH_EAUTHQUERY", r"eauthquery|auth_query|auth.secrets.error"),
+                  ("AUTH_PASSWORD_REJECTED", r"password authentication failed|invalid password"),
+                  ("AUTH_PASSWORD_MISSING", r"no password supplied|password is required"),
+                  ("AUTH_TENANT_OR_ROLE_NOT_FOUND", r"tenant or user not found|tenant not found|user not found|role .*does not exist|eusernotfound"),
+                  ("AUTH_SCRAM_NEGOTIATION", r"scram|sasl|channel binding"),
+                  ("AUTH_OTHER", r"authentication failed|invalid authorization|authentication method"),
+                  ("TLS_VERIFICATION", r"certificate|ssl error|sslmode|tls|does not support ssl"),
+                  ("ACCESS_DENIED", r"permission denied|no pg_hba.conf entry|not allowed|network restriction"),
+                  ("CONNECTION_LIMIT", r"too many connections|remaining connection slots|connection limit|max clients"),
+                  ("DNS_FAILURE", r"could not translate host|name or service not known"),
+                  ("CONNECTION_FAILURE", r"connection refused|connection timed out|timeout expired|network is unreachable|server closed the connection|connection reset|could not connect"),
+                  ("SQL_FAILURE", r"relation .*does not exist|column .*does not exist|syntax error|statement timeout|read-only transaction"),
+              ]
+              return next((label for label, pattern in patterns if re.search(pattern, s)), "UNCLASSIFIED_PSQL_ERROR")
+          
+          def report(route, stage, state):
+              print(f"{route}: {stage} {state}", flush=True)
+          
+          def probe(route, host, user, cert):
+              try:
+                  addrs = socket.getaddrinfo(host, 5432, type=socket.SOCK_STREAM)
+              except OSError:
+                  report(route, "DNS", "FAILED")
+                  return "DNS_FAILURE"
+              families = {x[0] for x in addrs}
+              report(route, "DNS", "IPv4+IPv6" if socket.AF_INET in families and socket.AF_INET6 in families else "IPv6" if socket.AF_INET6 in families else "IPv4")
+              reachable = False
+              for family, kind, proto, _, addr in addrs[:6]:
+                  try:
+                      with socket.socket(family, kind, proto) as sock:
+                          sock.settimeout(4)
+                          sock.connect(addr)
+                      reachable = True
+                      break
+                  except OSError:
+                      continue
+              if not reachable:
+                  report(route, "TCP", "UNREACHABLE (IPv6 route may be unavailable for direct connection)")
+                  return "TCP_UNREACHABLE"
+              report(route, "TCP", "REACHABLE")
+          
+              # Ignore inherited libpq settings and keep all passwords out of argv.
+              env = {k:v for k,v in os.environ.items() if not k.startswith("PG")}
+              env.update(LC_ALL="C", PGHOST=host, PGPORT="5432", PGDATABASE="postgres",
+                         PGUSER=user, PGPASSWORD=os.environ["PGPASSWORD"],
+                         PGSSLMODE="verify-full", PGSSLROOTCERT=str(cert),
+                         PGCONNECT_TIMEOUT="10")
+              query = ("BEGIN READ ONLY; SET LOCAL statement_timeout = '10s'; "
+                       "SELECT CASE WHEN current_user = 'rr_release_verifier' "
+                       "AND session_user = 'rr_release_verifier' "
+                       "AND current_setting('transaction_read_only') = 'on' "
+                       "THEN 'verified_login' ELSE 'unexpected_role' END; COMMIT;")
+              try:
+                  p = subprocess.run(["psql", "-X", "-w", "-qAt", "-v", "ON_ERROR_STOP=1", "-c", query],
+                                     env=env, capture_output=True, text=True, errors="replace", timeout=35)
+              except subprocess.TimeoutExpired:
+                  report(route, "AUTH", "TIMEOUT")
+                  return "PSQL_TIMEOUT"
+              except OSError:
+                  report(route, "AUTH", "CLIENT_UNAVAILABLE")
+                  return "CLIENT_UNAVAILABLE"
+              if p.returncode:
+                  category = classify(p.stderr)
+                  report(route, "AUTH", category)
+                  return category
+              if p.stdout.strip() != "verified_login":
+                  report(route, "AUTH", "UNEXPECTED_ROLE_OR_TRANSACTION_MODE")
+                  return "UNEXPECTED_ROLE_OR_TRANSACTION_MODE"
+              report(route, "AUTH", "PASS (verify-full TLS, dedicated role, read-only transaction)")
+              return "PASS"
+          
+          def main():
+              ref = os.environ.get("PROJECT_REF", "")
+              pooler = os.environ.get("POOLER_HOST", "")
+              if not re.fullmatch(r"[a-z0-9]{20}", ref) or not re.fullmatch(r"[a-z0-9.-]+\.pooler\.supabase\.com", pooler):
+                  print("CONFIG: invalid project reference or shared pooler hostname.")
+                  return 1
+              if not os.environ.get("PGPASSWORD"):
+                  print("CONFIG: verifier password secret is absent.")
+                  return 1
+          
+              # Public CA only; temporary files are never included in artifacts.
+              with tempfile.TemporaryDirectory(prefix="rr-db-diag-") as tmp:
+                  pem = os.environ.get("SUPABASE_CA_PEM", "").replace("\r", "")
+                  if pem:
+                      cert = Path(tmp) / "ca.pem"
+                      if "PRIVATE KEY" in pem or not pem.startswith("-----BEGIN CERTIFICATE-----") or "-----END CERTIFICATE-----" not in pem:
+                          print("CA: configured public certificate is malformed.")
+                          return 1
+                      try:
+                          cert.write_text(pem + "\n", encoding="ascii")
+                          for args in (["openssl", "crl2pkcs7", "-nocrl", "-certfile", str(cert), "-out", os.devnull],
+                                       ["openssl", "x509", "-in", str(cert), "-noout", "-checkend", "0"]):
+                              subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=10)
+                      except (subprocess.SubprocessError, OSError, UnicodeError):
+                          print("CA: certificate parse or expiration check failed.")
+                          return 1
+                      print("CA: configured public certificate parsed successfully.")
+                  else:
+                      cert = Path("/etc/ssl/certs/ca-certificates.crt")
+                      if not cert.is_file() or not cert.stat().st_size:
+                          print("CA: system trust bundle is missing.")
+                          return 1
+                      print("CA: using system trust bundle.")
+          
+                  pool = probe("POOLER", pooler, f"rr_release_verifier.{ref}", cert)
+                  direct = probe("DIRECT", f"db.{ref}.supabase.co", "rr_release_verifier", cert)
+                  print(f"RESULT: POOLER={pool}; DIRECT={direct}", flush=True)
+                  if pool != "PASS" and direct == "PASS":
+                      print("INTERPRETATION: same secret works directly; shared pooler path is failing.")
+                  elif pool != "PASS" and direct in ("DNS_FAILURE", "TCP_UNREACHABLE"):
+                      print("INTERPRETATION: direct comparison unavailable from this runner; investigate reported shared pooler category.")
+                  elif pool == "PASS":
+                      print("INTERPRETATION: shared pooler verified; direct result is reported separately.")
+                  else:
+                      print("INTERPRETATION: inspect both reported categories; no credential or schema changes were made.")
+                  return 0 if pool == "PASS" else 1
+          
+          sys.exit(main())
+          PY
