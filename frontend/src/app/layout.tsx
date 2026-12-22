@@ -5,6 +5,7 @@ import { PropertyDiscoveryProvider } from "@/components/PropertyDiscoveryProvide
 import { AuthProvider } from "@/components/AuthProvider";
 import { AppChrome } from "@/components/auth/AppChrome";
 import { LanguageProvider } from "@/components/LanguageProvider";
+import { PwaInstallProvider } from "@/components/PwaInstall";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -37,7 +38,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-canvas font-sans text-slate-900 antialiased selection:bg-brand-100 selection:text-brand-900">
         <AuthProvider>
         <LanguageProvider>
-          <PropertyDiscoveryProvider><AppChrome>{children}</AppChrome></PropertyDiscoveryProvider>
+          <PwaInstallProvider><PropertyDiscoveryProvider><AppChrome>{children}</AppChrome></PropertyDiscoveryProvider></PwaInstallProvider>
         </LanguageProvider>
         </AuthProvider>
       </body>

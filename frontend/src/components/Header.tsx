@@ -8,6 +8,7 @@ import { useAppContext } from "./LanguageProvider";
 import { useDiscovery } from "./PropertyDiscoveryProvider";
 import { clientApiFetch } from "@/lib/api";
 import { BrandMark } from "./BrandMark";
+import { PwaInstall } from "./PwaInstall";
 
 type Destination = { href: string; label: string };
 
@@ -106,6 +107,7 @@ export function Header() {
             </div>
           </nav>
           <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 xl:border-0 xl:pt-0">
+            <PwaInstall variant="nav" />
             <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-semibold">
               {(["en","te"] as const).map(l=><button type="button" key={l} aria-pressed={lang===l} onClick={()=>setLang(l)} className={`min-h-10 rounded-md px-3 ${lang===l?"bg-white text-brand-900 shadow-sm":"text-slate-600"}`}>{l==="en"?"EN":"తెలుగు"}</button>)}
             </div>
