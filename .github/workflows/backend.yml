@@ -2,8 +2,16 @@ name: Backend CI and deployment
 on:
   push:
     branches: [main, feature/aws-lambda-cloudinary-migration, feature/local-rental-discovery, feature/rental-market-intelligence]
+    # GitHub does not evaluate paths filters for tag pushes. An explicit
+    # release tag is the manual entry point while main has no workflow.
+    tags: ['phase2-backend-release-*']
     paths: ['backend/**', '.github/workflows/backend.yml', 'frontend/tests/product_improvements_ui.py']
   workflow_dispatch:
+    inputs:
+      phase2_release:
+        description: 'Request the Phase 2 backend release (not a main deployment)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -107,7 +115,7 @@ jobs:
             -e DATABASE_URL=postgresql+asyncpg://unused:unused@127.0.0.1/unused \
             rental-ci -c "import ssl; from app.lambda_handler import handler; assert callable(handler); assert ssl.create_default_context().check_hostname"
   deploy:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.ENABLE_AWS_DEPLOY == 'true'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.phase2_release != true && vars.ENABLE_AWS_DEPLOY == 'true'
     concurrency:
       group: rayachoti-production-deployment
       cancel-in-progress: false
@@ -146,3 +154,151 @@ jobs:
           cd backend
           python -m scripts.deploy_lambda --function "$FUNCTION" --region ap-south-1 --image "$resolved" --backend "$BACKEND_URL" --site "$FRONTEND_URL" --approved
 
+
+  deploy-phase2:
+    # Explicit dispatch (when the workflow is registered on main) OR an
+    # operator-created, commit-addressed tag. Ordinary branch pushes never deploy.
+    if: >-
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == 'refs/heads/feature/phase-2-rental-operations' &&
+       inputs.phase2_release == true) ||
+      (github.event_name == 'push' && github.ref_type == 'tag' &&
+       startsWith(github.ref_name, 'phase2-backend-release-'))
+    needs: [test, postgres-profile, recovery-rehearsal, lambda-image]
+    concurrency:
+      group: rayachoti-production-deployment
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production-phase2
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ap-south-1
+      AWS_DEFAULT_REGION: ap-south-1
+      AWS_PAGER: ''
+      FUNCTION: rayachoti-rentals-api
+      BACKEND_URL: https://24kvh7nmeoasc3amy32qsuy6te0chuip.lambda-url.ap-south-1.on.aws
+      FRONTEND_URL: https://rcthomerentals.balatech.tech
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Verify approved commit and backup attestation
+        env:
+          ENABLE_RELEASE: ${{ vars.ENABLE_PHASE2_AWS_DEPLOY }}
+          APPROVED_SHA: ${{ vars.PHASE2_APPROVED_SHA }}
+          BACKUP_REFERENCE: ${{ vars.PHASE2_BACKUP_REFERENCE }}
+          ACCOUNT_ID: ${{ vars.PHASE2_AWS_ACCOUNT_ID }}
+          ROLE_ARN: ${{ vars.PHASE2_AWS_ROLE_ARN }}
+          REPOSITORY: ${{ vars.PHASE2_ECR_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          [[ "$ENABLE_RELEASE" == true ]]
+          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ && "$APPROVED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$GITHUB_REF" == "refs/tags/phase2-backend-release-$GITHUB_SHA" ]]
+          fi
+          head=$(git ls-remote --exit-code origin refs/heads/feature/phase-2-rental-operations | cut -f1)
+          [[ "$head" == "$GITHUB_SHA" ]]
+          [[ -n "${BACKUP_REFERENCE//[[:space:]]/}" && "$BACKUP_REFERENCE" != pending ]]
+          [[ "$ACCOUNT_ID" =~ ^[0-9]{12}$ ]]
+          [[ "$ROLE_ARN" == "arn:aws:iam::$ACCOUNT_ID:role/rayachoti-phase2-deployer" ]]
+          [[ "$REPOSITORY" =~ ^[a-z0-9][a-z0-9._/-]*$ ]]
+          echo "Exact branch head and operator backup attestation verified."
+      - name: Prepare PostgreSQL client
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-client
+          fi
+      - name: Verify production migration (read-only, TLS)
+        env:
+          PROJECT_REF: ${{ vars.PHASE2_SUPABASE_PROJECT_REF }}
+          PGHOST: ${{ vars.PHASE2_DB_HOST }}
+          PGPASSWORD: ${{ secrets.PHASE2_DB_VERIFY_PASSWORD }}
+          SUPABASE_CA_PEM: ${{ vars.SUPABASE_CA_PEM }}
+        run: |
+          set -euo pipefail
+          [[ "$PROJECT_REF" =~ ^[a-z0-9]{20}$ && -n "$PGPASSWORD" ]]
+          if [[ "$PGHOST" == "db.$PROJECT_REF.supabase.co" ]]; then
+            export PGUSER=rr_release_verifier
+          elif [[ "$PGHOST" =~ ^[a-z0-9.-]+\.pooler\.supabase\.com$ ]]; then
+            export PGUSER="rr_release_verifier.$PROJECT_REF"
+          else
+            echo "Unrecognized production database host." >&2
+            exit 1
+          fi
+          export PGPORT=5432 PGDATABASE=postgres PGSSLMODE=verify-full PGCONNECT_TIMEOUT=10
+          ca=$(mktemp)
+          trap 'rm -f "$ca"' EXIT
+          if [[ -n "$SUPABASE_CA_PEM" ]]; then
+            printf '%s\n' "$SUPABASE_CA_PEM" > "$ca"
+            export PGSSLROOTCERT="$ca"
+          else
+            export PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt
+          fi
+          # Never echo credentials, connection strings, or database row contents.
+          if ! result=$(psql -X -w -qAt -v ON_ERROR_STOP=1 -f backend/scripts/verify_phase2_schema.sql 2>/dev/null); then
+            echo "Production database verification failed; check read-only login, TLS, and schema." >&2
+            exit 1
+          fi
+          [[ "$result" == verified ]] || { echo "Production schema not at the verified Phase 2 head." >&2; exit 1; }
+          echo "Production schema verified (20261222_0021); no database modifications made."
+      - name: Build candidate image on GitHub runner
+        env:
+          SUPABASE_CA_PEM: ${{ vars.SUPABASE_CA_PEM }}
+          ACCOUNT_ID: ${{ vars.PHASE2_AWS_ACCOUNT_ID }}
+          REPOSITORY: ${{ vars.PHASE2_ECR_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$SUPABASE_CA_PEM" ]]; then
+            printf '%s\n' "$SUPABASE_CA_PEM" > backend/certs/supabase-ca.crt
+          fi
+          image="$ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$REPOSITORY:$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker build --platform linux/amd64 --provenance=false -f backend/Dockerfile.lambda -t "$image" backend
+          docker run --rm --network none --entrypoint python \
+            -e JWT_SECRET_KEY=ci-placeholder-secret-not-for-production \
+            -e DB_SSL_REQUIRE=true \
+            -e DATABASE_URL=postgresql+asyncpg://unused:unused@127.0.0.1/unused \
+            "$image" -c "import ssl; from app.lambda_handler import handler; assert callable(handler); assert ssl.create_default_context().check_hostname"
+          printf 'CANDIDATE_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
+      - name: Obtain short-lived AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # verified v4 commit
+        with:
+          role-to-assume: ${{ vars.PHASE2_AWS_ROLE_ARN }}
+          aws-region: ap-south-1
+          allowed-account-ids: ${{ vars.PHASE2_AWS_ACCOUNT_ID }}
+          role-session-name: phase2-${{ github.run_id }}
+          role-duration-seconds: 1800
+      - name: Verify existing AWS target and publish immutable image
+        env:
+          ACCOUNT_ID: ${{ vars.PHASE2_AWS_ACCOUNT_ID }}
+          REPOSITORY: ${{ vars.PHASE2_ECR_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          [[ "$(aws sts get-caller-identity --query Account --output text)" == "$ACCOUNT_ID" ]]
+          url=$(aws lambda get-function-url-config --function-name "$FUNCTION" --query FunctionUrl --output text)
+          [[ "${url%/}" == "$BACKEND_URL" ]]
+          architecture=$(aws lambda get-function-configuration --function-name "$FUNCTION" --query 'Architectures[0]' --output text)
+          [[ "$architecture" == x86_64 ]]
+          old=$(aws lambda get-function --function-name "$FUNCTION" --query Code.ResolvedImageUri --output text)
+          registry="$ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+          prefix="$registry/$REPOSITORY"
+          [[ "$old" == "$prefix@sha256:"* && "${old##*@}" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$CANDIDATE_IMAGE" == "$prefix:"* ]]
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          docker push "$CANDIDATE_IMAGE"
+          digest=$(aws ecr describe-images --repository-name "$REPOSITORY" --image-ids "imageTag=${CANDIDATE_IMAGE##*:}" --query 'imageDetails[0].imageDigest' --output text)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf 'RELEASE_IMAGE=%s@%s\n' "$prefix" "$digest" >> "$GITHUB_ENV"
+      - name: Deploy code with health checks and revision-safe rollback
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          python3 -m scripts.deploy_lambda --function "$FUNCTION" --region "$AWS_REGION" --image "$RELEASE_IMAGE" --backend "$BACKEND_URL" --site "$FRONTEND_URL" --approved
+          python3 -m scripts.verify_release --backend "$BACKEND_URL" --site "$FRONTEND_URL" --require-ready --attempts 5
+          echo "Phase 2 backend verified; frontend promotion is a separate manual operation."
