@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.database import engine, verify_db_connection
 from app.services.operations import check_release_schema
+from app.routers import rental_operations
 from app.routers import admin, auth, media, payments, properties, legal, rental_requirements, saved_properties, property_visits, notifications, discovery, assistant, market, intelligence, automation
 from app.services.s3_service import LOCAL_UPLOAD_ROOT
 
@@ -106,6 +107,7 @@ async def health_check() -> dict[str, str]:
     }
 
 
+app.include_router(rental_operations.router, prefix=settings.API_V1_PREFIX)
 app.include_router(legal.router, prefix=settings.API_V1_PREFIX)
 app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
 app.include_router(properties.router, prefix=settings.API_V1_PREFIX)
@@ -140,3 +142,4 @@ async def readiness():
     except Exception as exc:
         raise HTTPException(503, "Release not ready") from exc
     return {"status": "ok"}
+

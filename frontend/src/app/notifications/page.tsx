@@ -20,6 +20,16 @@ const texts:Record<string,[string,string]>={
   property_available:["A property you are interested in is available now","మీకు ఆసక్తి ఉన్న ఆస్తి ఇప్పుడు అందుబాటులో ఉంది"],
   new_listing:["New rental matches your alert","మీ అలర్ట్‌కు సరిపోయే కొత్త అద్దె ఆస్తి"],
   rental_request:["A tenant is looking for a rental matching your listing","మీ ఆస్తికి సరిపోయే అద్దె అవసరం వచ్చింది"],
+  lead_followup:["Enquiry follow-up due","విచారణ ఫాలో-అప్ సమయం"],
+  rent_due:["Rent record due","అద్దె చెల్లింపు గడువు"],
+  rental_message:["New rental message","కొత్త అద్దె సందేశం"],
+  rental_offer_response:["Rental offer response","అద్దె ఆఫర్ స్పందన"],
+  tenancy_proposed:["New tenancy proposal","కొత్త అద్దె ప్రతిపాదన"],
+  tenancy_updated:["Tenancy updated","అద్దె నవీకరించబడింది"],
+  rent_invoice:["New rent record","కొత్త అద్దె రికార్డు"],
+  rent_payment_recorded:["Rent payment awaiting confirmation","అద్దె చెల్లింపు నిర్ధారణ వేచి ఉంది"],
+  maintenance_request:["New maintenance request","కొత్త నిర్వహణ అభ్యర్థన"],
+  maintenance_updated:["Maintenance request updated","నిర్వహణ నవీకరించబడింది"],
   rental_offer:["An owner sent an offer for your rental request","మీ అద్దె అభ్యర్థనకు యజమాని ఆఫర్ పంపారు"],
   visit_requested:["New property visit request","కొత్త సందర్శన అభ్యర్థన"],
   visit_confirmed:["Visit confirmed","సందర్శన నిర్ధారించబడింది"],
@@ -80,3 +90,4 @@ function InboxView({tenant}:{tenant:boolean}){
     <div className="flex gap-2">{offset>0&&<button className={visitOutline} onClick={()=>setOffset(n=>n-20)}>{tr("Previous","మునుపటి")}</button>}{inbox?.has_more&&<button className={visitOutline} onClick={()=>setOffset(n=>n+20)}>{tr("Next","తదుపరి")}</button>}</div>
   </section>;
 }
+

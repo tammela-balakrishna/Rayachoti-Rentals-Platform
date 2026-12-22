@@ -17,7 +17,7 @@ type RentalRequest = {
 type RequestPage = { items: RentalRequest[]; has_more: boolean };
 type Match = {
   property_id: string; title: string; slug: string; rent_amount: number;
-  security_deposit: number; neighborhood: string; already_offered: boolean;
+  security_deposit: number; neighborhood: string; already_offered: boolean; offer_id?:string|null; offer_status?:string|null;
 };
 
 const base = "/api/v1/rental-requirements";
@@ -114,6 +114,13 @@ function RequestWorkspace({ owner }: { owner: boolean }) {
     } catch { setError("action"); } finally { setBusy(false); }
   }
 
+  async function respondToOffer(id:string, status:string) {
+    if(busy)return;setBusy(true);setError("");
+    try { await clientApiFetch(base+"/offers/"+id+"/response",{method:"PATCH",body:JSON.stringify({status})});
+      setMatches(old=>old?.map(m=>m.offer_id===id?{...m,offer_status:status}:m)??null);
+    } catch {setError("action")} finally {setBusy(false)}
+  }
+
   const location = (slug: string | null) => {
     const a = RAYACHOTI_NEIGHBORHOODS.find(x => x.slug === slug);
     return a ? lang === "te" ? a.nameTe : a.nameEn : tr("Any area in Rayachoti", "రాయచోటిలో ఏ ప్రాంతమైనా");
@@ -171,9 +178,12 @@ function RequestWorkspace({ owner }: { owner: boolean }) {
         {matchError?<p role="alert" className="text-sm text-red-700">{tr("Unable to load matching properties. Reopen this section to retry.","సరిపోలే ఆస్తులు లోడ్ కాలేదు. మళ్లీ తెరవండి.")}</p>:!matches?<p role="status">{tr("Loading…","లోడ్ అవుతోంది…")}</p>:matches.length===0?<p className="text-sm text-slate-600">{owner?tr("None of your available listings match this request.","మీ అందుబాటులో ఉన్న ఆస్తులు ఈ అవసరానికి సరిపోలడం లేదు."):tr("No matching available responses yet.","ఇంకా సరిపోలే స్పందనలు లేవు.")}</p>:matches.map(m=><div key={m.property_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
           <div className="min-w-0"><p className="break-words font-semibold">{m.title}</p><p className="text-sm text-slate-600">{formatINR(m.rent_amount)} / {tr("month","నెల")} · {tr("Deposit","డిపాజిట్")} {formatINR(m.security_deposit)} · {m.neighborhood}</p></div>
           {owner?<button className={primary} disabled={busy||m.already_offered} onClick={()=>void offer(r.id,m.property_id)}>{m.already_offered?<><CheckCircle2 className="h-4 w-4"/>{tr("Sent","పంపబడింది")}</>:tr("Send listing","ప్రకటన పంపండి")}</button>:<Link className={primary} href={"/properties/"+encodeURIComponent(m.slug)}>{tr("View property","ఆస్తి చూడండి")}</Link>}
+          {m.offer_status&&<span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{m.offer_status}</span>}
+          {m.offer_id&&m.offer_status==="pending"&&r.status==="open"&&(owner?["withdrawn"]:["accepted","declined"]).map(status=><button key={status} className={secondary} disabled={busy} onClick={()=>void respondToOffer(m.offer_id!,status)}>{status==="accepted"?tr("Accept offer","ఆఫర్ అంగీకరించండి"):status==="declined"?tr("Decline offer","ఆఫర్ తిరస్కరించండి"):tr("Withdraw offer","ఆఫర్ ఉపసంహరించండి")}</button>)}
         </div>)}
       </div>}
     </article>)}
     {data && (offset>0||data.has_more) && <div className="flex justify-between gap-2"><button className={secondary} disabled={offset===0||busy} onClick={()=>setOffset(v=>Math.max(0,v-20))}><ChevronLeft className="h-4 w-4"/>{tr("Previous","మునుపటి")}</button><button className={secondary} disabled={!data.has_more||busy} onClick={()=>setOffset(v=>v+20)}>{tr("Next","తదుపరి")}<ChevronRight className="h-4 w-4"/></button></div>}
   </section>;
 }
+

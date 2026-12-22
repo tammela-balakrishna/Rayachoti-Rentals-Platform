@@ -419,6 +419,9 @@ async def confirm_availability(property_id, actor, db, renew_free=False, availab
     now = datetime.now(timezone.utc)
     previous = availability_state(prop, now)
     if availability is not None:
+        from app.models.rental_operations import Tenancy
+        if availability.status != "rented" and await db.scalar(select(Tenancy.id).where(Tenancy.property_id == prop.id, Tenancy.status == "active")):
+            raise HTTPException(409, "End the active tenancy before relisting.")
         today = local_date(now)
         if availability.available_from and not today <= availability.available_from <= today + timedelta(days=180):
             raise HTTPException(422, "Choose a move-in date within the next 180 days.")
@@ -518,6 +521,9 @@ async def reveal_property_contact(
         message=payload.message.strip() if payload.message else None,
     )
     db.add(inquiry)
+    if tenant.role == UserRole.TENANT:
+        from app.services.rental_operations import ensure_lead
+        await ensure_lead(db, prop.id, tenant.id)
     await db.commit()
     await db.refresh(inquiry)
 
@@ -533,3 +539,4 @@ async def reveal_property_contact(
         whatsapp_url=f"https://wa.me/{digits}?text={wa_text}",
         inquiry_id=inquiry.id,
     )
+

@@ -62,6 +62,8 @@ async def availability_reminders(db, now):
 async def dispatch_availability_reminders():
     async with AsyncSessionLocal() as db:
         count = await availability_reminders(db, utc_now())
+        from app.services.rental_operations import rental_reminders
+        count += await rental_reminders(db, utc_now())
         await db.commit()
         return count
 
@@ -86,3 +88,4 @@ async def observed_market_days(db,property_id):
             else:periods.append({"start":start,"end":end})
     return {"observed_days":round(total/86400,2) if events else None,
             "observed_since":events[0].created_at if events else None,"observation_truncated":truncated,"observed_period_count":len(periods),"observed_periods":periods[-30:]}
+

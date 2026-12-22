@@ -12,7 +12,7 @@ from app.database import engine, AsyncSessionLocal
 from app.models.base import utc_now
 from app.models.operations import ScheduledJobHealth
 
-EXPECTED_REVISION = "20261221_0019"
+EXPECTED_REVISION = "20261222_0020"
 JOB_NAMES = ("reminders", "digests", "push")
 
 
@@ -107,3 +107,4 @@ async def operations_snapshot(db: AsyncSession) -> dict:
     return {"checked_at": now, "database": {"status": "healthy", "query_ms": latency},
             "jobs": [job_status(job, by_name.get(job), now) for job in JOB_NAMES],
             "providers": provider_configuration()}
+

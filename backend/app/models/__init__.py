@@ -48,3 +48,6 @@ from app.models.market_intelligence import ProviderUsage
 from app.models.admin_audit import AdminAuditEvent
 
 from app.models.operations import ScheduledJobHealth
+
+
+from app.models import rental_operations

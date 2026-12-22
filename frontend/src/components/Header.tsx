@@ -57,6 +57,7 @@ export function Header() {
     ...(field?[{href:"/admin/verifications",label:t("fieldVerify")}]:[]),
   ];
   const secondary:Destination[]=[
+    ...(tenant||landlord||admin?[{href:"/rental-workspace",label:tr("Rental workspace","అద్దె నిర్వహణ")}]:[]),
     ...(guest||tenant?[{href:"/saved",label:labelWithCount(tr("Saved","సేవ్ చేసినవి"),savedIds.length)}]:[]),
     {href:"/affordability",label:tr("Rent calculator","అద్దె ఖర్చు అంచనా")},
     {href:"/compare",label:labelWithCount(tr("Compare","పోలిక"),comparisonIds.length)},
@@ -125,3 +126,4 @@ export function Header() {
     </nav>}
   </>;
 }
+

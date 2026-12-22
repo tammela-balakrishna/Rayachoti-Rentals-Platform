@@ -26,6 +26,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
+import { RentalOperationsActions } from "@/components/RentalOperationsActions";
 import { ContactRevealCard } from "@/components/ContactRevealCard";
 import { fetchPropertyDetailSSR } from "@/lib/api";
 import { AMENITY_KEYS, formatINR, rentalTypeLabel } from "@/lib/rayachoti";
@@ -276,6 +277,7 @@ export default async function PropertyDetailPage({
             ownerName={property.owner.name}
             isPhoneVerified={property.owner.is_phone_verified}
           />
+          <RentalOperationsActions id={property.id}/>
           <a href="#visit-scheduling" className="rr-button rr-outline hidden w-full lg:flex"><CalendarDays size={17}/><LocalText en="View visit times" te="సందర్శన సమయాలు చూడండి"/></a>
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-950">
             <p className="flex items-center gap-1.5 font-bold">
@@ -296,3 +298,4 @@ export default async function PropertyDetailPage({
     </div>
   );
 }
+

@@ -80,6 +80,8 @@ class ListingMatch(BaseModel):
     security_deposit: int
     neighborhood: str
     already_offered: bool
+    offer_id: uuid.UUID | None = None
+    offer_status: str | None = None
 
 
 def view(req, now):
@@ -110,10 +112,10 @@ def match_conditions(req, now):
     return filters
 
 
-def listing_view(prop, offered):
+def listing_view(prop, offered, offer=None):
     return ListingMatch(property_id=prop.id, title=prop.title, slug=prop.slug,
                         rent_amount=prop.rent_amount, security_deposit=prop.security_deposit,
-                        neighborhood=prop.neighborhood, already_offered=offered)
+                        neighborhood=prop.neighborhood, already_offered=offered, offer_id=offer.id if offer else None, offer_status=offer.status if offer else None)
 
 
 async def own_requirement(db, rid, user, lock=False):
@@ -190,7 +192,8 @@ async def eligible_properties(rid: uuid.UUID, user: User = Depends(owner_role), 
     rows = (await db.execute(select(Property, offered.label("offered")).where(
         Property.owner_id == user.id, *match_conditions(req, now)
     ).order_by(offered, Property.created_at.desc()).limit(100))).all()
-    return [listing_view(prop, sent) for prop, sent in rows]
+    offers = {o.property_id: o for o in (await db.scalars(select(Offer).where(Offer.requirement_id == rid, Offer.property_id.in_([p.id for p, _ in rows])))).all()}
+    return [listing_view(prop, sent, offers.get(prop.id)) for prop, sent in rows]
 
 
 @router.post("/{rid}/offers", response_model=ListingMatch, dependencies=[Depends(require_current_consent)])
@@ -209,13 +212,49 @@ async def send_offer(rid: uuid.UUID, payload: OfferCreate, user: User = Depends(
         db.add(Offer(requirement_id=rid, property_id=prop.id))
         await notify(db, [req.tenant_id], f"offer:{rid}:{prop.id}", "rental_offer", "/requirements")
     await db.commit()
-    return listing_view(prop, True)
+    offer = await db.scalar(select(Offer).where(Offer.requirement_id == rid, Offer.property_id == prop.id))
+    return listing_view(prop, True, offer)
 
 
 @router.get("/{rid}/offers", response_model=list[ListingMatch])
 async def my_offers(rid: uuid.UUID, user: User = Depends(tenant_role), db: AsyncSession = Depends(get_db)):
     req = await own_requirement(db, rid, user)
-    rows = (await db.execute(select(Property).join(Offer, Offer.property_id == Property.id).where(
+    rows = (await db.execute(select(Property, Offer).join(Offer, Offer.property_id == Property.id).where(
         Offer.requirement_id == rid, *match_conditions(req, utc_now())
-    ).order_by(Offer.created_at.desc()).limit(100))).scalars().all()
-    return [listing_view(prop, True) for prop in rows]
+    ).order_by(Offer.created_at.desc()).limit(100))).all()
+    return [listing_view(prop, True, offer) for prop, offer in rows]
+
+
+
+class OfferResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Literal["accepted", "declined", "withdrawn"]
+    note: str | None = Field(None, max_length=500)
+
+
+@router.patch("/offers/{oid}/response", dependencies=[Depends(require_current_consent)])
+async def respond_offer(oid: uuid.UUID, data: OfferResponse, user: User = Depends(require_roles(UserRole.TENANT, UserRole.LANDLORD)), db: AsyncSession = Depends(get_db)):
+    offer = await db.scalar(select(Offer).where(Offer.id == oid))
+    if not offer:
+        raise HTTPException(404, "Offer not found.")
+    req = await db.scalar(select(Requirement).where(Requirement.id == offer.requirement_id).with_for_update())
+    prop = await db.scalar(select(Property).where(Property.id == offer.property_id).with_for_update())
+    offer = await db.scalar(select(Offer).where(Offer.id == oid).with_for_update().execution_options(populate_existing=True))
+    if (user.role == UserRole.TENANT and (req.tenant_id != user.id or data.status == "withdrawn")) or (user.role == UserRole.LANDLORD and (prop.owner_id != user.id or data.status != "withdrawn")):
+        raise HTTPException(404, "Offer not found.")
+    if offer.status == data.status:
+        return {"id": offer.id, "status": offer.status}
+    if offer.status != "pending" or req.closed_at or aware(req.expires_at) <= utc_now():
+        raise HTTPException(409, "Offer is no longer pending.")
+    if data.status == "accepted" and not await db.scalar(select(Property.id).where(Property.id == prop.id, *match_conditions(req, utc_now()))):
+        raise HTTPException(409, "Property no longer matches this request.")
+    offer.status = data.status
+    offer.response_note = data.note
+    offer.responded_at = utc_now()
+    other = prop.owner_id if user.role == UserRole.TENANT else req.tenant_id
+    await notify(db, [other], f"offer-response:{offer.id}", "rental_offer_response", "/requirements")
+    if data.status == "accepted":
+        from app.services.rental_operations import ensure_lead
+        await ensure_lead(db, prop.id, req.tenant_id)
+    await db.commit()
+    return {"id": offer.id, "status": offer.status}
