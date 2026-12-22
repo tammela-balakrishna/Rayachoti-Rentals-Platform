@@ -14,7 +14,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
-  ArrowLeft, ArrowRight,
+  ArrowLeft, ArrowRight, CalendarDays, Wallet, Mic, QrCode, RefreshCw,
 } from "lucide-react";
 import { clearListingDraft, readListingDraft, saveListingDraft } from "@/lib/listing-draft";
 import { listingCompleteness } from "@/lib/rental-estimate";
@@ -66,6 +66,7 @@ function OwnerDashboard() {
   const [listingsReady, setListingsReady] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [listingStep,setListingStep]=useState(0);
+  const [section,setSection]=useState<"home"|"create"|"properties"|"plans">("home");
   const listingForm=useRef<HTMLFormElement>(null);
   const [listingQuery,setListingQuery]=useState("");
   const [listingStatus,setListingStatus]=useState("all");
@@ -113,11 +114,12 @@ function OwnerDashboard() {
     if(!draftUser)return;
     const draft=readListingDraft(draftUser);
     if(draft){
-      setTitle(draft.title);setDescription(draft.description);setExpectedDate(draft.expectedDate>=indiaDate()?draft.expectedDate:"");setRentAmount(draft.rentAmount);setSecurityDeposit(draft.securityDeposit);setBhkType(draft.bhkType);setTargetTenant(draft.targetTenant);setFurnishing(draft.furnishing);setNeighborhood(draft.neighborhood);setLandmark(draft.landmark);setAmenities(draft.amenities);setUploadedImages(draft.uploadedImages);setListingStep(draft.listingStep);setRestoredDraft(true);setDraftReady(true);return;
+      setTitle(draft.title);setDescription(draft.description);setExpectedDate(draft.expectedDate>=indiaDate()?draft.expectedDate:"");setRentAmount(draft.rentAmount);setSecurityDeposit(draft.securityDeposit);setBhkType(draft.bhkType);setTargetTenant(draft.targetTenant);setFurnishing(draft.furnishing);setNeighborhood(draft.neighborhood);setLandmark(draft.landmark);setAmenities(draft.amenities);setUploadedImages(draft.uploadedImages);setListingStep(draft.listingStep);setRestoredDraft(true);setDraftReady(true);if(new URLSearchParams(window.location.search).has("report"))setSection("create");return;
     }
     setDraftReady(true);
     const params=new URLSearchParams(window.location.search);
     if(params.has("report")){
+      setSection("create");
       const locality=RAYACHOTI_NEIGHBORHOODS.find(a=>a.slug===params.get("neighborhood"));
       const type=params.get("kind") as BHKType;
       if(locality)setNeighborhood(locality.nameEn);
@@ -218,6 +220,7 @@ function OwnerDashboard() {
         }),
       });
       resetDraft();
+      setSection("properties");
       setFeedback(
         "Property published! You can edit it anytime or upgrade to Boost/Assisted."
       );
@@ -451,7 +454,7 @@ function OwnerDashboard() {
           {tr("Welcome","స్వాగతం")}, {user.name}
         </h1>
         <p className="mt-1 text-sm text-brand-100">
-          {tr("Publish properties, edit details and photos, monitor tenant leads, and upgrade visibility with Razorpay.","ఆస్తులు ప్రచురించండి, వివరాలు మరియు ఫోటోలు మార్చండి, విచారణలు చూడండి, ప్రకటన ప్లాన్ అప్‌గ్రేడ్ చేయండి.")}
+          {tr("Manage your rental homes easily.","మీ అద్దె ఇళ్లను సులభంగా నిర్వహించండి.")}
         </p>
 
         <div className="mt-5 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
@@ -489,21 +492,32 @@ function OwnerDashboard() {
         </div>
       )}
 
-      <nav aria-label="Owner tools" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <a href="#my-listings" className="flex min-h-11 items-center justify-center rounded-xl border border-brand-700 bg-white px-2 text-center text-sm font-bold text-brand-700">{tr("My listings","నా లిస్టింగ్స్")}</a>
-        <Link href="/market-intelligence" className="flex min-h-11 items-center justify-center rounded-xl border px-2 text-center text-sm font-bold text-emerald-800">{tr("Demand analytics","డిమాండ్ విశ్లేషణ")}</Link><Link href="/reports" className="flex min-h-11 items-center justify-center rounded-xl border px-2 text-center text-sm font-bold text-emerald-800">{tr("Community reports","సమాజ నివేదికలు")}</Link><a href="#post-property" className="flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-2 text-center text-sm font-bold text-white">{tr("Post property","ఇల్లు పోస్ట్ చేయండి")}</a>
+      <nav aria-label={tr("Owner tools","యజమాని సాధనాలు")} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {([["home",tr("Home","హోమ్")],["properties",tr("My properties","నా ఇళ్లు")],["create",tr("Add property","ఇల్లు నమోదు చేయండి")],["plans",tr("Plans & payments","ప్లాన్లు మరియు చెల్లింపులు")]] as const).map(([key,label])=><button key={key} type="button" aria-pressed={section===key} onClick={()=>setSection(key)} className={`rr-button ${section===key?"rr-primary":"rr-outline"}`}>{label}</button>)}
       </nav>
+      {section==="home"&&<section className="space-y-4">
+        <button type="button" onClick={()=>setSection("create")} className="rr-button rr-primary min-h-14 w-full"><PlusCircle size={22}/>{restoredDraft?tr("Resume unfinished property","డ్రాఫ్ట్ కొనసాగించండి"):tr("Add new property","కొత్త ఇల్లు నమోదు చేయండి")}</button>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          {([{label:tr("My properties","నా ఇళ్లు"),icon:Building2,section:"properties"},{label:tr("Update availability","ఇల్లు ఖాళీగా ఉందా?"),icon:RefreshCw,section:"properties"},{label:tr("QR & property tools","QR మరియు ఇంటి సాధనాలు"),icon:QrCode,section:"properties"},{label:tr("Plans & payments","ప్లాన్లు మరియు చెల్లింపులు"),icon:Wallet,section:"plans"}] as const).map(({label,icon:Icon,section:target})=><button key={label} type="button" onClick={()=>{setListingStatus("all");setSection(target)}} className="rr-surface flex flex-col items-center gap-2 p-4 text-center font-semibold"><Icon className="text-brand-700"/>{label}</button>)}
+          <Link href="/requirements" className="rr-surface flex flex-col items-center gap-2 p-4 text-center font-semibold"><MessageSquare className="text-brand-700"/>{tr("Rental requests","అద్దె అభ్యర్థనలు")}</Link>
+          <Link href="/visits" className="rr-surface flex flex-col items-center gap-2 p-4 text-center font-semibold"><CalendarDays className="text-brand-700"/>{tr("Property visits","ఇంటి సందర్శనలు")}</Link>
+        </div>
+        {user.role==="landlord"&&<button type="button" onClick={()=>setSection("create")} className="rr-surface flex w-full items-center gap-3 p-4 text-left"><Mic className="shrink-0 text-brand-700"/><span><strong className="block">{tr("Add property using voice","మాట్లాడి ఇల్లు నమోదు చేయండి")}</strong><span className="text-sm text-slate-600">{tr("Speak in Telugu or English","తెలుగు లేదా ఇంగ్లీషులో మాట్లాడండి")}</span></span></button>}
+        <button type="button" onClick={()=>setSection("plans")} className="rr-surface w-full p-4 text-left"><strong className="block">{tr("Need help adding a property?","ఇల్లు నమోదు చేయడానికి సహాయం కావాలా?")}</strong><span className="text-sm text-slate-600">{tr("Explore the Assisted plan","అసిస్టెడ్ ప్లాన్ చూడండి")}</span></button>
+        <details className="rr-surface p-4"><summary className="cursor-pointer font-semibold">{tr("More owner tools","మరిన్ని యజమాని సాధనాలు")}</summary><div className="mt-3 flex flex-wrap gap-2"><Link href="/market-intelligence" className="rr-button rr-outline">{tr("Demand analytics","డిమాండ్ విశ్లేషణ")}</Link><Link href="/reports" className="rr-button rr-outline">{tr("Community reports","సమాజ నివేదికలు")}</Link></div></details>
+      </section>}
+      {section==="properties"&&<>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[[tr("Active","యాక్టివ్"),listings.filter(p=>p.is_active).length],[tr("Upcoming","రాబోయేవి"),listings.filter(p=>p.availability_state==="upcoming").length],[tr("Rented","అద్దెకు ఇచ్చినవి"),listings.filter(p=>p.rental_status==="rented").length],[tr("Inactive","నిష్క్రియ"),listings.filter(p=>!p.is_active).length]].map(([label,value])=><div key={label} className="rr-surface p-3"><p className="text-sm">{label}</p><p className="text-xl font-bold">{listingsReady?value:"—"}</p></div>)}
       </div>
-      <div className="flex flex-wrap gap-2"><Link href="/dashboard/payments" className="rr-button rr-outline">{tr("Payment history","చెల్లింపు చరిత్ర")}</Link><Link href="/visits" className="rr-button rr-outline">{tr("Manage visits","సందర్శనలు నిర్వహించండి")}</Link><Link href="/requirements" className="rr-button rr-outline">{tr("Tenant requests","అద్దెదారుల అవసరాలు")}</Link></div>
-      <div className="grid min-w-0 gap-5 lg:grid-cols-5 lg:gap-8">
+      </>}
+      <div className="min-w-0">
         <form
           id="post-property"
           ref={listingForm}
           noValidate
           onSubmit={handleCreateProperty}
-          className="rr-surface scroll-mt-24 space-y-4 p-4 sm:p-6 lg:col-span-2"
+          className={section==="create"?"rr-surface mx-auto max-w-3xl scroll-mt-24 space-y-4 p-4 sm:p-6":"hidden"}
         >
           <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
             <PlusCircle className="h-4 w-4 text-brand-600" />
@@ -750,7 +764,7 @@ function OwnerDashboard() {
           </div>
         </form>
 
-        <div id="my-listings" className="min-w-0 scroll-mt-24 space-y-4 lg:col-span-3">
+        <div id="my-listings" className={section==="properties"?"min-w-0 scroll-mt-24 space-y-4":"hidden"}>
           <h2 className="text-lg font-extrabold text-slate-900">
             {tr("Your Listings","మీ లిస్టింగ్స్")} ({listings.length})
           </h2>
@@ -850,7 +864,7 @@ function OwnerDashboard() {
 
                 <div className="mt-3"><AvailabilityLabel property={item}/></div>
                 <Link className="inline-flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold text-emerald-800" href={"/property-tools/"+item.id}>{tr("Property QR & tools","QR మరియు ఆస్తి సాధనాలు")}</Link><RentalAvailabilityControl key={item.id+":"+item.updated_at} property={item} onUpdated={()=>void loadListings()}/>
-                <PropertyHistory key={"history:"+item.id+":"+item.updated_at} id={item.id}/>
+                <details className="mt-3 rounded-xl border p-3"><summary className="cursor-pointer font-semibold">{tr("Rental history","అద్దె చరిత్ర")}</summary><PropertyHistory key={"history:"+item.id+":"+item.updated_at} id={item.id}/></details>
                 {user?.role==="landlord"&&<Link href="/visits" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white">{tr("Manage visits","సందర్శనలు నిర్వహించండి")}</Link>}
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3.5">
                   <button
@@ -910,7 +924,7 @@ function OwnerDashboard() {
         </div>
       </div>
 
-      <OwnerPlansSection plans={plans} inDashboard onRetry={()=>void loadListings()} />
+      {section==="plans"&&<section className="space-y-4"><Link href="/dashboard/payments" className="rr-button rr-outline">{tr("Payment history","చెల్లింపు చరిత్ర")}</Link><OwnerPlansSection plans={plans} inDashboard onRetry={()=>void loadListings()} /></section>}
 
       {editingProperty && (
         <EditPropertyModal
