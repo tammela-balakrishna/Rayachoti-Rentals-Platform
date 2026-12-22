@@ -66,3 +66,9 @@ invoice generation, real-time sockets, moderation of individual chat messages,
 maintenance media attachments and full English/Telugu coverage are follow-on
 work. Existing optional providers require real staging configuration and device
 verification. No production migration, payment or deployment has been performed.
+
+**Completion candidate:** see [Phase 2 rental operations completion](rental-completion-phase2.md)
+for the later additive 0021 migration, opt-in billing, private maintenance media,
+agreement PDFs and bilingual workspace. The above limits describe the original
+0020 candidate; online rent collection and electronic signatures are still
+outside scope.

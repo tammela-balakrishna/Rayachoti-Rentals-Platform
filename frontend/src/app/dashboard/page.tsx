@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { clearListingDraft, readListingDraft, saveListingDraft } from "@/lib/listing-draft";
 import { listingCompleteness } from "@/lib/rental-estimate";
+import { RentalOperationsOverview } from "@/components/RentalOperationsOverview";
 import { RentalImage } from "@/components/RentalImage";
 import { VoiceListing } from "@/components/VoiceListing";
 import { PropertyHistory } from "@/components/PropertyLifecycle";
@@ -496,7 +497,7 @@ function OwnerDashboard() {
         {([["home",tr("Home","హోమ్")],["properties",tr("My properties","నా ఇళ్లు")],["create",tr("Add property","ఇల్లు నమోదు చేయండి")],["plans",tr("Plans & payments","ప్లాన్లు మరియు చెల్లింపులు")]] as const).map(([key,label])=><button key={key} type="button" aria-pressed={section===key} onClick={()=>setSection(key)} className={`rr-button ${section===key?"rr-primary":"rr-outline"}`}>{label}</button>)}
       </nav>
       {section==="home"&&<section className="space-y-4">
-        <Link href="/rental-workspace?tab=leads" className="rr-button rr-outline w-full">{tr("Manage enquiries & tenancies","విచారణలు మరియు అద్దెలు నిర్వహించండి")}</Link>
+        <RentalOperationsOverview/>
         <button type="button" onClick={()=>setSection("create")} className="rr-button rr-primary min-h-14 w-full"><PlusCircle size={22}/>{restoredDraft?tr("Resume unfinished property","డ్రాఫ్ట్ కొనసాగించండి"):tr("Add new property","కొత్త ఇల్లు నమోదు చేయండి")}</button>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           {([{label:tr("My properties","నా ఇళ్లు"),icon:Building2,section:"properties"},{label:tr("Update availability","ఇల్లు ఖాళీగా ఉందా?"),icon:RefreshCw,section:"properties"},{label:tr("QR & property tools","QR మరియు ఇంటి సాధనాలు"),icon:QrCode,section:"properties"},{label:tr("Plans & payments","ప్లాన్లు మరియు చెల్లింపులు"),icon:Wallet,section:"plans"}] as const).map(({label,icon:Icon,section:target})=><button key={label} type="button" onClick={()=>{setListingStatus("all");setSection(target)}} className="rr-surface flex flex-col items-center gap-2 p-4 text-center font-semibold"><Icon className="text-brand-700"/>{label}</button>)}

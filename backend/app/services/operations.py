@@ -12,7 +12,7 @@ from app.database import engine, AsyncSessionLocal
 from app.models.base import utc_now
 from app.models.operations import ScheduledJobHealth
 
-EXPECTED_REVISION = "20261222_0020"
+EXPECTED_REVISION = "20261222_0021"
 JOB_NAMES = ("reminders", "digests", "push")
 
 

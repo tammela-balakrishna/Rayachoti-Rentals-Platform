@@ -44,3 +44,39 @@ async def verify_upload(user_id, public_id, kind):
     if asset.get("bytes", 0) > LIMITS[kind] or asset.get("format") not in FORMATS[kind].values():
         raise HTTPException(422, "Uploaded asset exceeds media restrictions.")
     return {key: asset[key] for key in ("public_id", "secure_url", "resource_type", "format", "bytes")}
+
+
+
+def sign_maintenance_upload(public_id: str, content_type: str, size: int):
+    """Maintenance images must never share the publicly delivered listing namespace."""
+    configure()
+    if content_type not in FORMATS["image"] or not 0 < size <= LIMITS["image"]:
+        raise HTTPException(422, "Unsupported image type or size.")
+    params = {"timestamp": int(time.time()), "public_id": public_id,
+              "overwrite": "false", "type": "authenticated",
+              "allowed_formats": ",".join(FORMATS["image"].values())}
+    signature = cloudinary.utils.api_sign_request(params, settings.CLOUDINARY_API_SECRET)
+    return {"upload_url": f"https://api.cloudinary.com/v1_1/{settings.CLOUDINARY_CLOUD_NAME}/image/upload",
+            "fields": {**params, "api_key": settings.CLOUDINARY_API_KEY, "signature": signature}}
+
+
+async def verify_maintenance_upload(public_id: str):
+    configure()
+    try:
+        asset = await asyncio.to_thread(cloudinary.api.resource, public_id,
+                                        resource_type="image", type="authenticated")
+    except cloudinary.exceptions.NotFound:
+        raise HTTPException(404, "Uploaded image not found.")
+    if (asset.get("public_id") != public_id or asset.get("resource_type") != "image"
+            or asset.get("type") != "authenticated" or asset.get("format") not in FORMATS["image"].values()
+            or not 0 < asset.get("bytes", 0) <= LIMITS["image"]):
+        raise HTTPException(422, "Uploaded image does not meet private media requirements.")
+    return {"format": asset["format"], "bytes": asset["bytes"]}
+
+
+def maintenance_download_url(public_id: str, image_format: str):
+    configure()
+    # Cloudinary's authenticated download API produces a short-lived signed URL.
+    # Never return a permanent CDN URL, API secret, or unrestricted public ID.
+    return cloudinary.utils.private_download_url(public_id, image_format,
+        resource_type="image", type="authenticated", expires_at=int(time.time()) + 300, attachment=False)

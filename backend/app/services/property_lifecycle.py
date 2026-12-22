@@ -62,7 +62,8 @@ async def availability_reminders(db, now):
 async def dispatch_availability_reminders():
     async with AsyncSessionLocal() as db:
         count = await availability_reminders(db, utc_now())
-        from app.services.rental_operations import rental_reminders
+        from app.services.rental_operations import generate_monthly_invoices, rental_reminders
+        count += await generate_monthly_invoices(db, utc_now())
         count += await rental_reminders(db, utc_now())
         await db.commit()
         return count

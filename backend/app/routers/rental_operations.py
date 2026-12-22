@@ -15,13 +15,13 @@ from app.models.user import User, UserRole
 from app.models.rental_operations import (
     RentalLead, LeadEvent, Conversation, Message, PropertyReport, Tenancy,
     RentInvoice, RentPayment, Maintenance, MaintenanceEvent, OwnerDraft,
-    Building, BuildingUnit, RentalReview,
+    Building, BuildingUnit, RentalReview, MaintenanceAttachment,
 )
 from app.routers.legal import require_current_consent
 from app.services.notification_service import notify
 from app.services.property_service import discoverable_conditions, local_date, record_lifecycle, close_future_visits
 from app.services.auth_rate_limit import rate_limit
-from app.services.rental_operations import ensure_lead
+from app.services.rental_operations import ensure_lead, ensure_rent_invoice, agreement_facts
 from app.utils.deps import require_roles
 
 router = APIRouter(prefix="/rental-operations", tags=["Rental operations"])
@@ -241,10 +241,11 @@ class TenancyInput(Strict):
     end_date:date|None=None
     due_day:int=Field(ge=1,le=28)
     terms:str|None=Field(None,max_length=4000)
+    auto_invoice_enabled:bool=False
 
 
 def tenancy_view(row):
-    return view(row,"property_id","owner_id","tenant_id","monthly_rent_paise","deposit_paise","start_date","end_date","due_day","status","tenant_confirmed_at","end_requested_at","terms")
+    return view(row,"property_id","owner_id","tenant_id","monthly_rent_paise","deposit_paise","start_date","end_date","due_day","status","tenant_confirmed_at","end_requested_at","terms","auto_invoice_enabled")
 
 
 @router.post("/tenancies",dependencies=consent)
@@ -254,7 +255,7 @@ async def create_tenancy(data:TenancyInput,user:User=Depends(owner),db:AsyncSess
     if data.start_date<local_date(utc_now()) or (data.end_date and data.end_date<data.start_date): raise HTTPException(422,"Invalid tenancy dates.")
     existing=await db.scalar(select(Tenancy.id).where(Tenancy.property_id==prop.id,Tenancy.status.in_(["active","pending"])).limit(1))
     if existing: conflict("Resolve the existing tenancy first.")
-    row=Tenancy(property_id=prop.id,tenant_id=lead.tenant_id,owner_id=user.id,monthly_rent_paise=data.monthly_rent_paise,deposit_paise=data.deposit_paise,start_date=data.start_date,end_date=data.end_date,due_day=data.due_day,terms=data.terms,status="pending")
+    row=Tenancy(property_id=prop.id,tenant_id=lead.tenant_id,owner_id=user.id,monthly_rent_paise=data.monthly_rent_paise,deposit_paise=data.deposit_paise,start_date=data.start_date,end_date=data.end_date,due_day=data.due_day,terms=data.terms,status="pending",auto_invoice_enabled=data.auto_invoice_enabled)
     db.add(row);await db.flush()
     await notify(db,[row.tenant_id],f"tenancy:{row.id}","tenancy_proposed","/rental-workspace?tab=tenancies")
     await db.commit()
@@ -281,6 +282,7 @@ async def tenancy_action(ident:UUID,data:TenancyAction,user:User=Depends(partici
         if prop.owner_id!=row.owner_id or not prop.is_active or prop.rental_status!="available": conflict("Listing is no longer available.")
         if await db.scalar(select(Tenancy.id).where(Tenancy.property_id==prop.id,Tenancy.status=="active")): conflict("Property already has an active tenancy.")
         row.status="active";row.tenant_confirmed_at=utc_now()
+        row.agreement_snapshot=await agreement_facts(db,row,prop)
         prop.rental_status="rented";prop.is_active=False;prop.available_from=None;prop.availability_upcoming=False
         await close_future_visits(db,utc_now(),property_id=prop.id)
         record_lifecycle(db,prop,user,"availability_changed")
@@ -309,11 +311,7 @@ async def create_invoice(data:InvoiceInput,user:User=Depends(owner),db:AsyncSess
     row=await one(db,Tenancy,data.tenancy_id,Tenancy.owner_id==user.id,lock=True)
     month=data.billing_month.replace(day=1)
     if row.status!="active" or month<row.start_date.replace(day=1) or (row.end_date and month>row.end_date.replace(day=1)): conflict("Month is outside the active tenancy.")
-    invoice=await db.scalar(select(RentInvoice).where(RentInvoice.tenancy_id==row.id,RentInvoice.billing_month==month))
-    if invoice is None:
-        invoice=RentInvoice(tenancy_id=row.id,billing_month=month,due_date=month.replace(day=row.due_day),amount_paise=row.monthly_rent_paise)
-        db.add(invoice);await db.flush()
-        await notify(db,[row.tenant_id],f"rent:{invoice.id}","rent_invoice","/rental-workspace?tab=rent")
+    invoice,_=await ensure_rent_invoice(db,row,month)
     await db.commit()
     return view(invoice,"tenancy_id","billing_month","due_date","amount_paise")
 
@@ -529,3 +527,125 @@ async def public_reviews(pid:UUID,offset:int=Query(0,ge=0,le=10000),db:AsyncSess
     await one(db,Property,pid,*discoverable_conditions(utc_now()))
     rows,more=await page(db,select(RentalReview).join(Tenancy,Tenancy.id==RentalReview.tenancy_id).where(Tenancy.property_id==pid,RentalReview.status=="published"),RentalReview,offset)
     return {"items":[view(row,"rating","comment") for row in rows],"has_more":more}
+
+
+class AutoInvoiceSettings(Strict):
+    enabled: bool
+
+
+@router.patch("/tenancies/{ident}/automatic-invoices", dependencies=consent)
+async def set_auto_invoice(ident: UUID, data: AutoInvoiceSettings, user: User=Depends(owner), db: AsyncSession=Depends(get_db)):
+    row=await one(db,Tenancy,ident,Tenancy.owner_id==user.id,Tenancy.status=="active",lock=True)
+    if row.auto_invoice_enabled != data.enabled:
+        row.auto_invoice_enabled=data.enabled
+        await notify(db,[row.tenant_id],f"rent-auto:{row.id}:{uuid.uuid4()}","rent_auto_updated","/rental-workspace?tab=tenancies")
+    await db.commit()
+    return tenancy_view(row)
+
+
+@router.get("/tenancies/{ident}/agreement")
+async def tenancy_agreement(ident: UUID, user: User=Depends(participant), db: AsyncSession=Depends(get_db)):
+    row=await one(db,Tenancy,ident,participant_filter(Tenancy,user))
+    if row.status not in ("active","ended") or not row.tenant_confirmed_at:
+        conflict("Only mutually confirmed tenancies have an agreement record.")
+    return {"facts":row.agreement_snapshot or await agreement_facts(db,row),
+            "source":"confirmation_snapshot" if row.agreement_snapshot else "current_record",
+            "status":row.status,"current_end_date":row.end_date}
+
+
+async def maintenance_for_actor(db, ident, user, lock=False):
+    return await one(db, Maintenance, ident, Maintenance.tenancy_id.in_(
+        select(Tenancy.id).where(participant_filter(Tenancy,user))), lock=lock)
+
+
+class MaintenancePhotoInput(Strict):
+    content_type: Literal["image/jpeg","image/png","image/webp"]
+    file_size_bytes: int=Field(gt=0,le=5*1024**2)
+
+
+def attachment_view(row):
+    return view(row,"format","size_bytes")
+
+
+@router.post("/maintenance/{ident}/attachments/sign", dependencies=consent)
+async def sign_maintenance_attachment(ident: UUID, data: MaintenancePhotoInput, user: User=Depends(participant), db: AsyncSession=Depends(get_db)):
+    from app.services import cloudinary_service
+    from app.config import settings
+    # Authenticate membership before signing; rate_limit commits, so re-lock afterward.
+    await maintenance_for_actor(db,ident,user)
+    await rate_limit(db,"maintenance-upload",str(user.id),12)
+    request=await maintenance_for_actor(db,ident,user,lock=True)
+    if request.status=="resolved":
+        conflict("Resolved maintenance requests cannot receive new attachments.")
+    now=utc_now()
+    count=await db.scalar(select(func.count(MaintenanceAttachment.id)).where(
+        MaintenanceAttachment.request_id==ident,
+        or_(MaintenanceAttachment.status=="ready",MaintenanceAttachment.created_at>=now-timedelta(minutes=65))))
+    if count>=5: conflict("A maximum of five photos is allowed per maintenance request.")
+    attachment_id=uuid.uuid4()
+    public_id=f"{settings.CLOUDINARY_FOLDER}/maintenance/{ident}/{user.id}/{attachment_id.hex}"
+    signed=cloudinary_service.sign_maintenance_upload(public_id,data.content_type,data.file_size_bytes)
+    db.add(MaintenanceAttachment(id=attachment_id,request_id=ident,uploader_id=user.id,public_id=public_id,status="pending"))
+    await db.commit()
+    return {**signed,"attachment_id":attachment_id}
+
+
+@router.post("/maintenance/{ident}/attachments/{aid}/confirm", dependencies=consent)
+async def confirm_maintenance_attachment(ident: UUID, aid: UUID, user: User=Depends(participant), db: AsyncSession=Depends(get_db)):
+    from app.services import cloudinary_service
+    from app.services.property_service import aware
+    request=await maintenance_for_actor(db,ident,user,lock=True)
+    row=await one(db,MaintenanceAttachment,aid,MaintenanceAttachment.request_id==ident,
+                  MaintenanceAttachment.uploader_id==user.id,lock=True)
+    if row.status=="ready":
+        return attachment_view(row)
+    if request.status=="resolved" or aware(row.created_at)<utc_now()-timedelta(minutes=65):
+        conflict("Upload expired or request resolved.")
+    asset=await cloudinary_service.verify_maintenance_upload(row.public_id)
+    row.format=asset["format"];row.size_bytes=asset["bytes"];row.status="ready"
+    tenancy=await db.get(Tenancy,request.tenancy_id)
+    other=tenancy.owner_id if user.role==UserRole.TENANT else tenancy.tenant_id
+    await notify(db,[other],f"maintenance-photo:{row.id}","maintenance_updated","/rental-workspace?tab=maintenance")
+    await db.commit()
+    return attachment_view(row)
+
+
+@router.get("/maintenance/{ident}/attachments")
+async def list_maintenance_attachments(ident: UUID, user: User=Depends(participant), db: AsyncSession=Depends(get_db)):
+    await maintenance_for_actor(db,ident,user)
+    rows=(await db.scalars(select(MaintenanceAttachment).where(
+        MaintenanceAttachment.request_id==ident,MaintenanceAttachment.status=="ready"
+    ).order_by(MaintenanceAttachment.created_at).limit(5))).all()
+    return {"items":[attachment_view(row) for row in rows]}
+
+
+@router.get("/maintenance/{ident}/attachments/{aid}/download")
+async def download_maintenance_attachment(ident: UUID, aid: UUID, user: User=Depends(participant), db: AsyncSession=Depends(get_db)):
+    from app.services import cloudinary_service
+    await maintenance_for_actor(db,ident,user)
+    row=await one(db,MaintenanceAttachment,aid,MaintenanceAttachment.request_id==ident,MaintenanceAttachment.status=="ready")
+    return {"url":cloudinary_service.maintenance_download_url(row.public_id,row.format),"expires_in":300}
+
+
+@router.get("/overview")
+async def rental_overview(user: User=Depends(participant), db: AsyncSession=Depends(get_db)):
+    """Role-scoped counts; no private messages, addresses or financial identifiers."""
+    scope=participant_filter(Tenancy,user)
+    async def count(stmt):
+        return int(await db.scalar(stmt) or 0)
+    active=await count(select(func.count(Tenancy.id)).where(scope,Tenancy.status=="active"))
+    pending=await count(select(func.count(Tenancy.id)).where(scope,Tenancy.status=="pending"))
+    unread=await count(select(func.count(Message.id)).join(Conversation,Conversation.id==Message.conversation_id).where(
+        participant_filter(Conversation,user),Message.sender_id!=user.id,Message.read_at.is_(None)))
+    open_maintenance=await count(select(func.count(Maintenance.id)).join(Tenancy,Tenancy.id==Maintenance.tenancy_id).where(
+        scope,Maintenance.status!="resolved"))
+    paid=select(func.coalesce(func.sum(RentPayment.amount_paise),0)).where(
+        RentPayment.invoice_id==RentInvoice.id,RentPayment.status=="confirmed").correlate(RentInvoice).scalar_subquery()
+    outstanding=await count(select(func.count(RentInvoice.id)).join(Tenancy,Tenancy.id==RentInvoice.tenancy_id).where(
+        scope,paid<RentInvoice.amount_paise))
+    result={"active_tenancies":active,"pending_tenancies":pending,"unread_messages":unread,
+            "open_maintenance":open_maintenance,"outstanding_invoices":outstanding}
+    if user.role==UserRole.LANDLORD:
+        result["open_enquiries"]=await count(select(func.count(RentalLead.id)).join(Property,Property.id==RentalLead.property_id).where(
+            Property.owner_id==user.id,RentalLead.status.not_in(["converted","closed"])))
+    return result

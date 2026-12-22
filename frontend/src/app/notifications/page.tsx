@@ -26,6 +26,7 @@ const texts:Record<string,[string,string]>={
   rental_offer_response:["Rental offer response","అద్దె ఆఫర్ స్పందన"],
   tenancy_proposed:["New tenancy proposal","కొత్త అద్దె ప్రతిపాదన"],
   tenancy_updated:["Tenancy updated","అద్దె నవీకరించబడింది"],
+  rent_auto_updated:["Automatic rent invoice settings changed","ఆటోమేటిక్ అద్దె బిల్లు సెట్టింగ్‌లు మారాయి"],
   rent_invoice:["New rent record","కొత్త అద్దె రికార్డు"],
   rent_payment_recorded:["Rent payment awaiting confirmation","అద్దె చెల్లింపు నిర్ధారణ వేచి ఉంది"],
   maintenance_request:["New maintenance request","కొత్త నిర్వహణ అభ్యర్థన"],

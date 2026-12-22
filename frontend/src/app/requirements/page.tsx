@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { rentalStatus } from "@/lib/rental-operations-i18n";
 import { useEffect, useState, type FormEvent } from "react";
 import { Home, MapPin, CalendarDays, CheckCircle2, Send, ChevronLeft, ChevronRight } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
@@ -178,7 +179,7 @@ function RequestWorkspace({ owner }: { owner: boolean }) {
         {matchError?<p role="alert" className="text-sm text-red-700">{tr("Unable to load matching properties. Reopen this section to retry.","సరిపోలే ఆస్తులు లోడ్ కాలేదు. మళ్లీ తెరవండి.")}</p>:!matches?<p role="status">{tr("Loading…","లోడ్ అవుతోంది…")}</p>:matches.length===0?<p className="text-sm text-slate-600">{owner?tr("None of your available listings match this request.","మీ అందుబాటులో ఉన్న ఆస్తులు ఈ అవసరానికి సరిపోలడం లేదు."):tr("No matching available responses yet.","ఇంకా సరిపోలే స్పందనలు లేవు.")}</p>:matches.map(m=><div key={m.property_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
           <div className="min-w-0"><p className="break-words font-semibold">{m.title}</p><p className="text-sm text-slate-600">{formatINR(m.rent_amount)} / {tr("month","నెల")} · {tr("Deposit","డిపాజిట్")} {formatINR(m.security_deposit)} · {m.neighborhood}</p></div>
           {owner?<button className={primary} disabled={busy||m.already_offered} onClick={()=>void offer(r.id,m.property_id)}>{m.already_offered?<><CheckCircle2 className="h-4 w-4"/>{tr("Sent","పంపబడింది")}</>:tr("Send listing","ప్రకటన పంపండి")}</button>:<Link className={primary} href={"/properties/"+encodeURIComponent(m.slug)}>{tr("View property","ఆస్తి చూడండి")}</Link>}
-          {m.offer_status&&<span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{m.offer_status}</span>}
+          {m.offer_status&&<span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{rentalStatus(m.offer_status,lang)}</span>}
           {m.offer_id&&m.offer_status==="pending"&&r.status==="open"&&(owner?["withdrawn"]:["accepted","declined"]).map(status=><button key={status} className={secondary} disabled={busy} onClick={()=>void respondToOffer(m.offer_id!,status)}>{status==="accepted"?tr("Accept offer","ఆఫర్ అంగీకరించండి"):status==="declined"?tr("Decline offer","ఆఫర్ తిరస్కరించండి"):tr("Withdraw offer","ఆఫర్ ఉపసంహరించండి")}</button>)}
         </div>)}
       </div>}

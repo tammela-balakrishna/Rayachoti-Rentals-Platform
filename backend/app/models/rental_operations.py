@@ -1,7 +1,7 @@
 """Phase 2 private rental operations."""
 import uuid
 from datetime import date, datetime
-from sqlalchemy import Uuid, String, Text, Integer, Date, DateTime, JSON, ForeignKey, UniqueConstraint, CheckConstraint, Index, text
+from sqlalchemy import Boolean, Uuid, String, Text, Integer, Date, DateTime, JSON, ForeignKey, UniqueConstraint, CheckConstraint, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 from app.models.base import utc_now
@@ -77,6 +77,8 @@ class Tenancy(Base):
     due_day: Mapped[int] = mapped_column(Integer(), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False)
     end_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    auto_invoice_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"), nullable=False)
+    agreement_snapshot: Mapped[dict | None] = mapped_column(JSON(), nullable=True)
     tenant_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     terms: Mapped[str | None] = mapped_column(Text(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
@@ -172,3 +174,20 @@ class RentalReview(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
 Index("uq_active_tenancy_property", Tenancy.property_id, unique=True, postgresql_where=text("status = 'active'"), sqlite_where=text("status = 'active'"))
+
+
+class MaintenanceAttachment(Base):
+    __tablename__ = "maintenance_attachments"
+    __table_args__ = (
+        UniqueConstraint("public_id", name="uq_maintenance_attachment_public_id"),
+        CheckConstraint("status IN ('pending','ready')", name="ck_maintenance_attachment_status"),
+        CheckConstraint("size_bytes IS NULL OR (size_bytes > 0 AND size_bytes <= 5242880)", name="ck_maintenance_attachment_size"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("maintenance_requests.id", ondelete="RESTRICT"), index=True)
+    uploader_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
+    public_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False)
+    format: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    size_bytes: Mapped[int | None] = mapped_column(Integer(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)

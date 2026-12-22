@@ -5,6 +5,7 @@ import {useEffect,useState} from "react";
 import {ArrowRight,Bell,CalendarDays,ClipboardList,Heart,Mail,MapPin,Search,RefreshCw} from "lucide-react";
 import {useAuth} from "@/components/AuthProvider";
 import {useAppContext} from "@/components/LanguageProvider";
+import {RentalOperationsOverview} from "@/components/RentalOperationsOverview";
 import {RecentlyViewed} from "@/components/RecentlyViewed";
 import {clientApiFetch} from "@/lib/api";
 import { visitButton, visitOutline, visitTime } from "@/lib/visit-ui";
@@ -46,6 +47,8 @@ export default function TenantWorkspace(){
     {failed?<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm">{t("Activity totals could not load. Your rental tools are still available.","కార్యకలాపాల లెక్కలు లోడ్ కాలేదు. మీ సాధనాలు అందుబాటులో ఉన్నాయి.")}</p>:!data?<p role="status" className="text-sm text-slate-600">{t("Loading activity…","కార్యకలాపాలు లోడ్ అవుతున్నాయి…")}</p>:<div className="flex flex-wrap gap-3 text-sm"><Link href="/notifications" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 font-semibold text-emerald-900">{data.unread_notifications} {t("unread updates","చదవని అలర్ట్లు")}</Link><span className="rounded-xl bg-white border px-3 py-2">{t("New listing alerts","కొత్త ప్రకటనల అలర్ట్లు")}: {data.listing_alerts_enabled?t("On","ఆన్"):t("Off","ఆఫ్")}</span>{data.digest_enabled&&data.next_digest_at&&<span className="rounded-xl bg-white border px-3 py-2">{t("Next digest","తదుపరి సమాచారం")}: {visitTime(data.next_digest_at,lang)}</span>}</div>}
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{cards.map(({icon:Icon,title,description,value,href})=><Link key={href} href={href} className="group min-w-0 flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-sm hover:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-700">
       <div className="flex items-center justify-between gap-2"><span className="rounded-xl bg-emerald-50 p-3 text-emerald-700"><Icon size={23} aria-hidden="true"/></span>{value!==undefined&&<strong className="text-2xl tabular-nums text-emerald-900">{value}</strong>}</div><h3 className="text-base font-bold">{title}</h3><p className="text-sm text-slate-600 flex-1">{description}</p><span className="flex items-center gap-2 text-sm font-semibold text-emerald-800">{t("Open","తెరవండి")} <ArrowRight size={16} aria-hidden="true"/></span></Link>)}</div>
+    <RentalOperationsOverview/>
     <RecentlyViewed key={id}/>
   </section>;
 }
+
