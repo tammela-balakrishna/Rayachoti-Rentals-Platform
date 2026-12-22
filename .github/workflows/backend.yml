@@ -25,6 +25,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Validate Phase 2 verification shell syntax
+        working-directory: .
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess
+          from textwrap import dedent
+          workflow = Path(".github/workflows/backend.yml").read_text()
+          block = workflow.split("      - name: Verify production migration (read-only, TLS)\n", 1)[1]
+          block = block.split("      - name: Build candidate image on GitHub runner\n", 1)[0]
+          script = dedent(block.split("        run: |\n", 1)[1])
+          subprocess.run(["bash", "-n"], input=script, text=True, check=True)
+          print("Phase 2 verification shell syntax passed")
+          PY
       - run: pip install -r requirements.txt
       - run: pytest -q
   postgres-profile:
@@ -223,30 +238,88 @@ jobs:
           SUPABASE_CA_PEM: ${{ vars.SUPABASE_CA_PEM }}
         run: |
           set -euo pipefail
-          [[ "$PROJECT_REF" =~ ^[a-z0-9]{20}$ && -n "$PGPASSWORD" ]]
+          # Fixed messages only: never print raw PostgreSQL stderr, credentials or row data.
+          export LC_ALL=C
+          fail() { printf '::error::%s\n' "$1" >&2; exit 1; }
+          [[ "$PROJECT_REF" =~ ^[a-z0-9]{20}$ ]] || fail "CONFIG: invalid Supabase project reference."
+          [[ -n "$PGPASSWORD" ]] || fail "CONFIG: verifier password secret is missing."
           if [[ "$PGHOST" == "db.$PROJECT_REF.supabase.co" ]]; then
             export PGUSER=rr_release_verifier
           elif [[ "$PGHOST" =~ ^[a-z0-9.-]+\.pooler\.supabase\.com$ ]]; then
             export PGUSER="rr_release_verifier.$PROJECT_REF"
           else
-            echo "Unrecognized production database host." >&2
-            exit 1
+            fail "CONFIG: unrecognized production database host."
           fi
           export PGPORT=5432 PGDATABASE=postgres PGSSLMODE=verify-full PGCONNECT_TIMEOUT=10
-          ca=$(mktemp)
-          trap 'rm -f "$ca"' EXIT
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          err="$work/psql.stderr"
           if [[ -n "$SUPABASE_CA_PEM" ]]; then
-            printf '%s\n' "$SUPABASE_CA_PEM" > "$ca"
-            export PGSSLROOTCERT="$ca"
+            # Accept Windows line endings, but never trust malformed PEM or private keys.
+            printf '%s\n' "$SUPABASE_CA_PEM" | tr -d '\r' > "$work/ca.pem"
+            if grep -q 'PRIVATE KEY' "$work/ca.pem"; then
+              fail "CA: expected a public certificate, not a private key."
+            fi
+            grep -q '^-----BEGIN CERTIFICATE-----$' "$work/ca.pem" &&
+              grep -q '^-----END CERTIFICATE-----$' "$work/ca.pem" &&
+              openssl crl2pkcs7 -nocrl -certfile "$work/ca.pem" -out /dev/null 2>/dev/null &&
+              openssl x509 -in "$work/ca.pem" -noout -checkend 0 >/dev/null 2>&1 ||
+              fail "CA: malformed or expired configured certificate."
+            export PGSSLROOTCERT="$work/ca.pem"
+            echo "CA: configured certificate parsed successfully."
           else
             export PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt
+            [[ -s "$PGSSLROOTCERT" && -r "$PGSSLROOTCERT" ]] ||
+              fail "CA: system trust bundle is missing or unreadable."
+            echo "CA: using system trust bundle."
           fi
-          # Never echo credentials, connection strings, or database row contents.
-          if ! result=$(psql -X -w -qAt -v ON_ERROR_STOP=1 -f backend/scripts/verify_phase2_schema.sql 2>/dev/null); then
-            echo "Production database verification failed; check read-only login, TLS, and schema." >&2
-            exit 1
+          timeout 12s getent ahosts "$PGHOST" >/dev/null 2>&1 ||
+            fail "DNS: database hostname could not be resolved from the runner."
+          echo "DNS: hostname resolved."
+          timeout 20s python3 -c 'import os,socket; socket.create_connection((os.environ["PGHOST"], int(os.environ["PGPORT"])), timeout=5).close()' >/dev/null 2>&1 ||
+            fail "TCP: database port 5432 unreachable from runner; check network restrictions."
+          echo "TCP: port 5432 reachable."
+
+          classify_psql_error() {
+            local stage="$1" status="$2"
+            if [[ "$status" == 124 || "$status" == 137 ]]; then
+              fail "$stage: PostgreSQL command timed out."
+            elif grep -Eqi 'certificate|SSL error|SSL SYSCALL|TLS|server does not support SSL|sslmode|root cert' "$err"; then
+              fail "$stage: TLS/certificate verification failed; check the trusted CA and hostname."
+            elif grep -Eqi 'EAUTHQUERY|unsupported or invalid secret format|password authentication failed|no password supplied|SASL|SCRAM|authentication failed|invalid authorization|role .* does not exist|tenant or user not found' "$err"; then
+              fail "$stage: authentication or pooler role lookup failed; check the verifier secret and pooler credentials."
+            elif grep -Eqi 'permission denied|insufficient privilege|not permitted|must be owner' "$err"; then
+              fail "$stage: insufficient database permissions or network access policy."
+            elif grep -Eqi 'no pg_hba.conf entry|not allowed|network restriction|IP address.*(denied|blocked)' "$err"; then
+              fail "$stage: database access rejected; check connection restrictions."
+            elif grep -Eqi 'could not translate host|name or service not known|temporary failure in name resolution' "$err"; then
+              fail "$stage: DNS resolution failed."
+            elif grep -Eqi 'connection refused|connection timed out|timeout expired|no route to host|network is unreachable|server closed the connection|connection reset|could not connect' "$err"; then
+              fail "$stage: connection failed; check database availability and network restrictions."
+            elif grep -Eqi 'too many connections|remaining connection slots|max clients|connection limit' "$err"; then
+              fail "$stage: database or pooler connection limit reached."
+            elif grep -Eqi 'relation .* does not exist|column .* does not exist|undefined table|undefined column|syntax error|statement timeout|read-only transaction' "$err"; then
+              fail "$stage: SQL/schema execution failed; review the expected revision and catalog access."
+            else
+              fail "$stage: PostgreSQL failed (unclassified error; raw output suppressed)."
+            fi
+          }
+
+          # Separate login, TLS and role checks from the full schema query.
+          if result=$(timeout 35s psql -X -w -qAt -v ON_ERROR_STOP=1 \
+              -c "BEGIN READ ONLY; SET LOCAL statement_timeout = '10s'; SELECT CASE WHEN current_user = 'rr_release_verifier' AND session_user = 'rr_release_verifier' AND current_setting('transaction_read_only') = 'on' THEN 'connected' ELSE 'wrong_role' END; COMMIT;" 2>"$err"); then
+            [[ "$result" == connected ]] || fail "AUTH: unexpected database role or transaction mode."
+          else
+            classify_psql_error "AUTH" "$?"
           fi
-          [[ "$result" == verified ]] || { echo "Production schema not at the verified Phase 2 head." >&2; exit 1; }
+          echo "AUTH: strict TLS login and read-only verifier role confirmed."
+          if result=$(timeout 35s psql -X -w -qAt -v ON_ERROR_STOP=1 \
+              -f backend/scripts/verify_phase2_schema.sql 2>"$err"); then
+            [[ "$result" == verified ]] || fail "SCHEMA: revision, schema or permission verification failed."
+          else
+            classify_psql_error "SCHEMA" "$?"
+          fi
           echo "Production schema verified (20261222_0021); no database modifications made."
       - name: Build candidate image on GitHub runner
         env:
