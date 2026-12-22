@@ -1,7 +1,8 @@
 -- Fails on missing relationships, recorded identifiers, revision, or audit privileges.
 DO $$
 BEGIN
-  IF (SELECT version_num FROM alembic_version) <> '20261221_0019' THEN
+  IF (SELECT array_agg(version_num::text ORDER BY version_num) FROM public.alembic_version)
+     IS DISTINCT FROM ARRAY['20261222_0021']::text[] THEN
     RAISE EXCEPTION 'Unexpected migration revision';
   END IF;
   IF NOT EXISTS (
@@ -31,4 +32,30 @@ BEGIN
     OR has_table_privilege('anon','scheduled_job_health','SELECT,INSERT,UPDATE,DELETE')
     OR has_table_privilege('authenticated','scheduled_job_health','SELECT,INSERT,UPDATE,DELETE')
   THEN RAISE EXCEPTION 'Scheduler heartbeat missing or exposed'; END IF;
-END $$;
+  -- Exercise Phase 2 schema and privacy checks both before and after archive restoration.
+  IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relkind='r'
+        AND c.relname IN ('rental_leads','rental_lead_events','rental_conversations',
+          'rental_messages','property_reports','tenancies','rent_invoices',
+          'rent_payment_records','maintenance_requests','maintenance_events',
+          'owner_listing_drafts','rental_buildings','rental_building_units',
+          'rental_reviews','maintenance_attachments')) <> 15
+  THEN RAISE EXCEPTION 'Phase 2 tables missing'; END IF;
+  IF (SELECT count(*) FROM pg_attribute
+      WHERE attrelid='public.tenancies'::regclass AND NOT attisdropped
+        AND ((attname='auto_invoice_enabled' AND atttypid='boolean'::regtype AND attnotnull)
+          OR (attname='agreement_snapshot' AND atttypid='json'::regtype))) <> 2
+  THEN RAISE EXCEPTION 'Phase 2 tenancy fields missing'; END IF;
+  IF EXISTS (
+      SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relkind='r'
+        AND c.relname IN ('rental_leads','rental_lead_events','rental_conversations',
+          'rental_messages','property_reports','tenancies','rent_invoices',
+          'rent_payment_records','maintenance_requests','maintenance_events',
+          'owner_listing_drafts','rental_buildings','rental_building_units',
+          'rental_reviews','maintenance_attachments')
+        AND (NOT c.relrowsecurity
+          OR has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+          OR has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
+  ) THEN RAISE EXCEPTION 'Phase 2 tables must be private'; END IF;
+END $;
