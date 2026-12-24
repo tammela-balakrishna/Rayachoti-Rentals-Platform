@@ -157,7 +157,7 @@ def state(image, revision):
 
 
 def test_successful_rollout(monkeypatch):
-    monkeypatch.setattr(deploy_lambda,"describe",Mock(side_effect=[state(OLD,"old"),state(NEW,"new")]))
+    monkeypatch.setattr(deploy_lambda,"describe",Mock(side_effect=[state(OLD,"old"),state(NEW,"new"),state(NEW,"new")]))
     update=Mock(return_value="new")
     monkeypatch.setattr(deploy_lambda,"update",update)
     monkeypatch.setattr(deploy_lambda,"wait",Mock())
@@ -167,7 +167,7 @@ def test_successful_rollout(monkeypatch):
 
 
 def test_failed_candidate_rolls_back_only_its_revision(monkeypatch):
-    monkeypatch.setattr(deploy_lambda,"describe",Mock(side_effect=[state(OLD,"old"),state(NEW,"new"),state(NEW,"new"),state(OLD,"restored")]))
+    monkeypatch.setattr(deploy_lambda,"describe",Mock(side_effect=[state(OLD,"old"),state(NEW,"new"),state(NEW,"new"),state(OLD,"restored"),state(OLD,"restored")]))
     update=Mock(side_effect=["new","restored"])
     monkeypatch.setattr(deploy_lambda,"update",update)
     monkeypatch.setattr(deploy_lambda,"wait",Mock())
@@ -176,15 +176,82 @@ def test_failed_candidate_rolls_back_only_its_revision(monkeypatch):
     assert update.call_args_list[1].args==("rental","ap-south-1",OLD,"new")
 
 
-def test_never_rollback_concurrent_deployment(monkeypatch):
+def test_stable_candidate_with_different_revision_verified_read_only(monkeypatch):
     monkeypatch.setattr(deploy_lambda,"describe",Mock(side_effect=[state(OLD,"old"),state(NEW,"other"),state(NEW,"other")]))
     update=Mock(return_value="ours")
     monkeypatch.setattr(deploy_lambda,"update",update)
     monkeypatch.setattr(deploy_lambda,"wait",Mock())
-    monkeypatch.setattr(deploy_lambda,"smoke",Mock())
+    smoke=Mock()
+    monkeypatch.setattr(deploy_lambda,"smoke",smoke)
+    assert deploy_lambda.rollout("rental","ap-south-1",NEW,BASE,SITE)
+    assert smoke.call_args_list[-1].args==(BASE,SITE,True)
+    update.assert_called_once_with("rental","ap-south-1",NEW,"old")
+
+
+def test_update_returning_old_revision_cannot_authorize_rollback(monkeypatch):
+    monkeypatch.setattr(deploy_lambda,"describe",Mock(side_effect=[state(OLD,"old"),state(NEW,"old")]))
+    update=Mock(return_value="old")
+    monkeypatch.setattr(deploy_lambda,"update",update)
+    monkeypatch.setattr(deploy_lambda,"wait",Mock())
+    monkeypatch.setattr(deploy_lambda,"smoke",Mock(side_effect=[None,RuntimeError("smoke")]))
+    with pytest.raises(deploy_lambda.DeploymentStopped,match="no rollback attempted"):
+        deploy_lambda.rollout("rental","ap-south-1",NEW,BASE,SITE)
+    update.assert_called_once_with("rental","ap-south-1",NEW,"old")
+
+
+@pytest.mark.parametrize("observed,final,smoke_error", [
+    (state(NEW,"other"),state(NEW,"other"),RuntimeError("private upstream payload")),
+    (state(NEW,"other"),state(NEW,"later"),None),
+    (state(NEW,"other"),state(OLD,"later"),None),
+    (state(OLD,"other"),state(OLD,"other"),None),
+    ({**state(NEW,"other"),"Update":"InProgress"},state(NEW,"other"),None),
+    (state(NEW,"ours"),state(NEW,"later"),None),
+])
+def test_never_rollback_uncertain_or_concurrent_deployment(monkeypatch,observed,final,smoke_error):
+    monkeypatch.setattr(deploy_lambda,"describe",Mock(side_effect=[state(OLD,"old"),observed,final]))
+    update=Mock(return_value="ours")
+    monkeypatch.setattr(deploy_lambda,"update",update)
+    monkeypatch.setattr(deploy_lambda,"wait",Mock())
+    monkeypatch.setattr(deploy_lambda,"smoke",Mock(side_effect=[None,smoke_error]))
     with pytest.raises(RuntimeError,match="Manual review"):
         deploy_lambda.rollout("rental","ap-south-1",NEW,BASE,SITE)
     assert update.call_count==1
+
+
+def test_already_active_candidate_is_verified_without_update(monkeypatch):
+    monkeypatch.setattr(deploy_lambda,"describe",Mock(side_effect=[state(NEW,"existing"),state(NEW,"existing")]))
+    update=Mock()
+    monkeypatch.setattr(deploy_lambda,"update",update)
+    monkeypatch.setattr(deploy_lambda,"smoke",Mock())
+    assert deploy_lambda.rollout("rental","ap-south-1",NEW,BASE,SITE)
+    update.assert_not_called()
+
+
+def test_candidate_smoke_failure_after_concurrent_write_does_not_rollback(monkeypatch):
+    monkeypatch.setattr(deploy_lambda,"describe",Mock(side_effect=[state(OLD,"old"),state(NEW,"ours"),state(NEW,"other")]))
+    update=Mock(return_value="ours")
+    monkeypatch.setattr(deploy_lambda,"update",update)
+    monkeypatch.setattr(deploy_lambda,"wait",Mock())
+    monkeypatch.setattr(deploy_lambda,"smoke",Mock(side_effect=[None,RuntimeError("private payload")]))
+    with pytest.raises(deploy_lambda.DeploymentStopped,match="no rollback attempted"):
+        deploy_lambda.rollout("rental","ap-south-1",NEW,BASE,SITE)
+    assert update.call_count==1
+
+
+@pytest.mark.parametrize("error,expected", [
+    (deploy_lambda.DeploymentStopped("Candidate image mismatch. Manual review required."),"Candidate image mismatch"),
+    (RuntimeError("private provider payload"),"RuntimeError"),
+])
+def test_deployment_cli_diagnostics_are_sanitized(monkeypatch,capsys,error,expected):
+    monkeypatch.setattr("sys.argv",[
+        "deploy_lambda","--function","rental","--region","ap-south-1",
+        "--image",NEW,"--backend",BASE,"--site",SITE,"--approved",
+    ])
+    monkeypatch.setattr(deploy_lambda,"rollout",Mock(side_effect=error))
+    assert deploy_lambda.main()==1
+    output=capsys.readouterr().out
+    assert expected in output
+    assert "private provider payload" not in output
 
 
 def test_restore_drill_rejects_non_archive_without_docker(tmp_path, monkeypatch):

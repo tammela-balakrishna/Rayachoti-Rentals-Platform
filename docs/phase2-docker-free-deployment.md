@@ -72,7 +72,9 @@ aws iam get-open-id-connect-provider --open-id-connect-provider-arn $provider
 Use the same PowerShell session. Protect the environment and release tag
 creation before enabling this role. AWS supports GitHub OIDC ref, workflow
 and repository ID conditions; restrict both the subject and the permitted
-refs. Never replace them with a repository-wide wildcard.
+refs. Never replace them with a repository-wide wildcard. This repository uses
+GitHub's immutable OIDC subject format. Confirm `use_immutable_subject` and
+`sub_claim_prefix` with `gh api repos/tammela-balakrishna/Rayachoti-Rentals-Platform/actions/oidc/customization/sub`.
 
 ```powershell
 $trust = @{
@@ -84,7 +86,7 @@ $trust = @{
         Condition = @{
             StringEquals = @{
                 "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-                "token.actions.githubusercontent.com:sub" = "repo:tammela-balakrishna/Rayachoti-Rentals-Platform:environment:production-phase2"
+                "token.actions.githubusercontent.com:sub" = "repo:tammela-balakrishna@175537805/Rayachoti-Rentals-Platform@1491109238:environment:production-phase2"
                 "token.actions.githubusercontent.com:repository_id" = "1491109238"
                 "token.actions.githubusercontent.com:workflow" = "Backend CI and deployment"
             }
@@ -201,6 +203,15 @@ before retrying. The existing deployment script verifies /live, /health,
 rollback with compare-and-swap revision safety on candidate failure. If a
 rollback cannot be verified, inspect the Lambda revision manually. Never undo
 a production migration automatically.
+
+If the update response and final Lambda revision differ, the script does not
+assume it owns the final revision. It can verify the desired candidate read-only
+when the exact image digest is active, the update is successful, all readiness
+checks pass, and a second observation confirms the same revision and state.
+It logs the ownership uncertainty and never rolls back using an observed
+revision. An unexpected digest, unstable update, failed health check or a
+revision change during verification requires manual review. A successful
+read-only verification proves the desired live state, not who installed it.
 
 Confirm https://24kvh7nmeoasc3amy32qsuy6te0chuip.lambda-url.ap-south-1.on.aws/ready
 returns status ok. Only then separately stage and promote the Vercel frontend
