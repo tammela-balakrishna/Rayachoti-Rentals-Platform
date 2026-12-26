@@ -2,7 +2,7 @@
 DO $$
 BEGIN
   IF (SELECT array_agg(version_num::text ORDER BY version_num) FROM public.alembic_version)
-     IS DISTINCT FROM ARRAY['20261222_0021']::text[] THEN
+     IS DISTINCT FROM ARRAY['20261226_0022']::text[] THEN
     RAISE EXCEPTION 'Unexpected migration revision';
   END IF;
   IF NOT EXISTS (
@@ -39,7 +39,7 @@ BEGIN
           'rental_messages','property_reports','tenancies','rent_invoices',
           'rent_payment_records','maintenance_requests','maintenance_events',
           'owner_listing_drafts','rental_buildings','rental_building_units',
-          'rental_reviews','maintenance_attachments')) <> 15
+          'rental_reviews','maintenance_attachments','external_listings')) <> 16
   THEN RAISE EXCEPTION 'Phase 2 tables missing'; END IF;
   IF (SELECT count(*) FROM pg_attribute
       WHERE attrelid='public.tenancies'::regclass AND NOT attisdropped
@@ -53,9 +53,11 @@ BEGIN
           'rental_messages','property_reports','tenancies','rent_invoices',
           'rent_payment_records','maintenance_requests','maintenance_events',
           'owner_listing_drafts','rental_buildings','rental_building_units',
-          'rental_reviews','maintenance_attachments')
+          'rental_reviews','maintenance_attachments','external_listings')
         AND (NOT c.relrowsecurity
           OR has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
           OR has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
   ) THEN RAISE EXCEPTION 'Phase 2 tables must be private'; END IF;
-END $$;
+  IF NOT EXISTS (SELECT 1 FROM external_listings WHERE source_key='synthetic-recovery-reference' AND monthly_rent_inr=7200 AND NOT published AND deposit_inr IS NULL)
+  THEN RAISE EXCEPTION 'External reference draft missing after recovery'; END IF;
+END; $$;

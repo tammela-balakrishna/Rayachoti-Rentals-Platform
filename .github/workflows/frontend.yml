@@ -1,7 +1,7 @@
 name: Frontend build
 on:
   push:
-    branches: [main, feature/aws-lambda-cloudinary-migration, feature/local-rental-discovery, feature/rental-market-intelligence]
+    branches: [main, feature/aws-lambda-cloudinary-migration, feature/local-rental-discovery, feature/rental-market-intelligence, feature/phase-2-rental-operations]
     paths: ['frontend/**', '.github/workflows/frontend.yml']
   workflow_dispatch:
 jobs:
@@ -57,4 +57,5 @@ jobs:
           name: frontend-ui-screenshots
           path: ${{ runner.temp }}/rr-auth-screens/
           if-no-files-found: ignore
+
 

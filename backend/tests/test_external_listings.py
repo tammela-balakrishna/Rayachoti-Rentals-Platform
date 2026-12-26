@@ -4,8 +4,20 @@ import pytest
 from sqlalchemy import select, func
 from app.models.external_listing import ExternalListing
 from app.models.property import Property
-from app.models.user import UserRole
-from test_admin_audit import identity, HEADERS
+from app.models.user import User, UserRole
+HEADERS = {"Authorization": "Bearer external-listing-test-session"}
+
+async def identity(db, monkeypatch, role=UserRole.ADMIN, mfa=True):
+    auth_id = uuid.uuid4()
+    actor = User(name="Synthetic external listing manager", email="external@example.test", phone="+918000000001", role=role, auth_user_id=auth_id, password_hash="!supabase-only")
+    db.add(actor)
+    await db.commit()
+    claims = {"aal": "aal2" if mfa else "aal1", "amr":[{"method":"password"}] + ([{"method":"totp"}] if mfa else [])}
+    async def verified(token):
+        assert token == "external-listing-test-session"
+        return auth_id, claims
+    monkeypatch.setattr("app.utils.deps.verified_session_claims", verified)
+    return actor, claims
 
 ROOT = "/api/v1/admin/external-listings"
 PUBLIC = "/api/v1/external-listings"
