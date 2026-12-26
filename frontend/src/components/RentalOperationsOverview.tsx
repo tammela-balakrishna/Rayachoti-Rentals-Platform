@@ -8,13 +8,13 @@ import {clientApiFetch} from "@/lib/api";
 type Overview={open_enquiries?:number;active_tenancies:number;pending_tenancies:number;unread_messages:number;open_maintenance:number;outstanding_invoices:number};
 export function RentalOperationsOverview({onTabChange,refreshKey=0}:{onTabChange?:(tab:"leads"|"messages"|"tenancies"|"rent"|"maintenance")=>void;refreshKey?:number}={}){
  const {user,lang}=useAppContext();const t=(en:string,te:string)=>lang==="te"?te:en;
- const id=user&&["tenant","landlord"].includes(user.role)?user.id:null;
+ const id=user&&["tenant","landlord","admin"].includes(user.role)?user.id:null;
  const [snapshot,setSnapshot]=useState<{id:string;data:Overview|null;error:boolean}|null>(null);
  useEffect(()=>{if(!id)return;const c=new AbortController();const load=()=>clientApiFetch<Overview>("/api/v1/rental-operations/overview",{signal:c.signal}).then(data=>{if(!c.signal.aborted)setSnapshot({id,data,error:false})}).catch(()=>{if(!c.signal.aborted)setSnapshot({id,data:null,error:true})});void load();window.addEventListener("focus",load);return()=>{c.abort();window.removeEventListener("focus",load)}},[id,refreshKey]);
  if(!id)return null;
  const data=snapshot?.id===id?snapshot.data:null,error=snapshot?.id===id&&snapshot.error;
  const cards=[
-  ...(user?.role==="landlord"?[{icon:ClipboardList,label:t("Open enquiries","తెరిచిన విచారణలు"),value:data?.open_enquiries,tab:"leads"}]:[]),
+  ...((user?.role==="landlord"||user?.role==="admin")?[{icon:ClipboardList,label:t("Open enquiries","తెరిచిన విచారణలు"),value:data?.open_enquiries,tab:"leads"}]:[]),
   {icon:House,label:t("Active tenancies","క్రియాశీల అద్దె ఒప్పందాలు"),value:data?.active_tenancies,tab:"tenancies"},
   {icon:MessagesSquare,label:t("Unread messages","చదవని సందేశాలు"),value:data?.unread_messages,tab:"messages"},
   {icon:Wallet,label:t("Outstanding rent records","చెల్లించాల్సిన అద్దె రికార్డులు"),value:data?.outstanding_invoices,tab:"rent"},

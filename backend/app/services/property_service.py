@@ -132,7 +132,7 @@ def _priority_rank_expr(now: datetime):
 
 
 async def create_property(
-    owner: User, payload: PropertyCreate, db: AsyncSession
+    owner: User, payload: PropertyCreate, db: AsyncSession, *, active=True, commit=True, actor=None
 ) -> Property:
     """Create a new property listing while enforcing free-tier anti-spam quota."""
     if owner.role not in {UserRole.LANDLORD, UserRole.ADMIN}:
@@ -141,8 +141,10 @@ async def create_property(
             detail="Only landlords or admins can publish property listings.",
         )
 
+    if active and payload.title.strip().casefold().startswith("[test]"):
+        raise HTTPException(422, "Test listings must remain private.")
     validate_media(PlanTier.FREE, payload.images, payload.video_url)
-    if owner.role != UserRole.ADMIN:
+    if active and owner.role != UserRole.ADMIN:
         await check_free_quota(db, owner.id)
     now = datetime.now(timezone.utc)
 
@@ -169,18 +171,20 @@ async def create_property(
         amenities=payload.amenities,
         plan_tier=PlanTier.FREE,
         is_verified=False,
-        is_active=True,
+        is_active=active,
         plan_expires_at=now + timedelta(days=settings.FREE_PLAN_DURATION_DAYS),
         available_from=payload.available_from,
         availability_upcoming=bool(payload.available_from and payload.available_from > local_date(now)),
-        availability_confirmed_at=now,
-        availability_expires_at=now + timedelta(days=settings.AVAILABILITY_CONFIRMATION_DAYS),
+        availability_confirmed_at=now if active else None,
+        availability_expires_at=now + timedelta(days=settings.AVAILABILITY_CONFIRMATION_DAYS) if active else None,
     )
     db.add(prop)
     await db.flush()
-    record_lifecycle(db, prop, owner, "created")
-    if not prop.availability_upcoming:
+    record_lifecycle(db, prop, actor or owner, "created")
+    if active and not prop.availability_upcoming:
         await notify_listing(db, prop)
+    if not commit:
+        return prop
     await db.commit()
 
     stmt = (
@@ -364,7 +368,7 @@ async def update_property(
     property_id: uuid.UUID,
     payload: PropertyUpdate,
     actor: User,
-    db: AsyncSession,
+    db: AsyncSession, *, commit=True,
 ) -> Property:
     """Update a property owned by actor (or any property for admins)."""
     stmt = (
@@ -384,6 +388,8 @@ async def update_property(
         # An expired paid plan confers no new paid media rights; owners can reduce media.
         effective = PlanTier.FREE if expired(prop.plan_expires_at, now) else prop.plan_tier
         validate_media(effective, updates.get("images", prop.images), updates.get("video_url", prop.video_url))
+    if updates.get("is_active", prop.is_active) and updates.get("title", prop.title).strip().casefold().startswith("[test]"):
+        raise HTTPException(422, "Test listings must remain private.")
     if updates.get("is_active") is True and not prop.is_active:
         if prop.rental_status != "available":
             raise HTTPException(409, "Mark the rental available first.")
@@ -404,16 +410,21 @@ async def update_property(
         record_lifecycle(db, prop, actor, "activated" if prop.is_active else "deactivated", prop.owner.is_active)
     if updates.get("is_active") is False:
         await close_future_visits(db, now, property_id=prop.id)
-    await db.commit()
+    if commit:
+        await db.commit()
+    else:
+        await db.flush()
     return (await db.execute(stmt)).scalar_one()
 
 
-async def confirm_availability(property_id, actor, db, renew_free=False, availability=None):
+async def confirm_availability(property_id, actor, db, renew_free=False, availability=None, *, commit=True):
     prop = (await db.execute(select(Property).options(selectinload(Property.owner)).where(Property.id == property_id).with_for_update())).scalar_one_or_none()
     if prop is None:
         raise HTTPException(404, "Property listing not found.")
     if prop.owner_id != actor.id and actor.role != UserRole.ADMIN:
         raise HTTPException(403, "Not authorized to confirm this listing.")
+    if prop.title.strip().casefold().startswith("[test]"):
+        raise HTTPException(422, "Test listings must remain private.")
     if not prop.owner.is_active:
         raise HTTPException(403, "Owner account suspended.")
     now = datetime.now(timezone.utc)
@@ -435,7 +446,10 @@ async def confirm_availability(property_id, actor, db, renew_free=False, availab
             prop.is_active = False
             await close_future_visits(db, now, property_id=prop.id)
             record_lifecycle(db, prop, actor, "availability_changed")
-            await db.commit()
+            if commit:
+                await db.commit()
+            else:
+                await db.flush()
             return prop
         renew_free = availability.renew_free
     elif prop.rental_status != "available":
@@ -464,7 +478,10 @@ async def confirm_availability(property_id, actor, db, renew_free=False, availab
             prop.availability_cycle += 1
         await notify_listing(db, prop)
     record_lifecycle(db, prop, actor, "availability_confirmed")
-    await db.commit()
+    if commit:
+        await db.commit()
+    else:
+        await db.flush()
     return prop
 
 

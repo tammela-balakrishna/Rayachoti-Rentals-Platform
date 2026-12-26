@@ -101,7 +101,6 @@ export default async function HomePage({
       <div className="mt-5"><RecentlyViewed/></div>
       </section>
 
-      <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6"><h2 className="text-lg font-bold"><LocalText en="Externally sourced rental references" te="ఇతర వేదికల అద్దె సమాచారం"/></h2><p className="mt-1 text-sm text-slate-600"><LocalText en="Admin-curated references; availability has not been confirmed." te="అడ్మిన్ సేకరించిన సమాచారం; అందుబాటు నిర్ధారించలేదు."/></p><Link href="/external-listings" className="rr-button rr-outline mt-3"><LocalText en="Browse rental references" te="అద్దె సమాచారం చూడండి"/></Link></div>
       <LocalityExplorer />
       <div className="mt-4 flex flex-wrap gap-2">
         <Link href="/reports" className="rr-button rr-outline"><Flag size={16} aria-hidden="true"/><LocalText en="Report a vacancy" te="ఖాళీ ఆస్తిని నివేదించండి"/></Link>

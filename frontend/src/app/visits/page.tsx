@@ -14,11 +14,11 @@ export default function VisitsPage(){
   const tr=(en:string,te:string)=>lang==="te"?te:en;
   if(loading)return <p role="status" className="p-6 text-center">{tr("Loading…","లోడ్ అవుతోంది…")}</p>;
   if(!user)return <section className="mx-auto max-w-lg space-y-4 rounded-3xl border bg-white p-6 text-center"><h1 className="text-2xl font-bold">{tr("My visits","నా సందర్శనలు")}</h1><Link href="/login?next=%2Fvisits" className={visitButton}>{tr("Sign in","లాగిన్ చేయండి")}</Link></section>;
-  if(user.role!=="tenant"&&user.role!=="landlord")return <p className="p-6">{tr("Visit scheduling is available to tenant and landlord accounts.","అద్దెదారులు మరియు యజమానులు మాత్రమే సందర్శనలు నిర్వహించగలరు.")}</p>;
-  return <VisitManager key={user.id} owner={user.role==="landlord"}/>;
+  if(user.role!=="tenant"&&user.role!=="landlord"&&user.role!=="admin")return <p className="p-6">{tr("Visit scheduling is available to tenant and landlord accounts.","అద్దెదారులు మరియు యజమానులు మాత్రమే సందర్శనలు నిర్వహించగలరు.")}</p>;
+  return <VisitManager key={user.id} owner={user.role==="landlord"||user.role==="admin"} userId={user.id}/>;
 }
 
-function VisitManager({owner}:{owner:boolean}){
+function VisitManager({owner,userId}:{owner:boolean;userId:string}){
   const {lang}=useAppContext();const tr=(en:string,te:string)=>lang==="te"?te:en;
   const [listings,setListings]=useState<OwnerPropertyStats[]>([]);
   const [slots,setSlots]=useState<Slot[]>([]);
@@ -32,9 +32,9 @@ function VisitManager({owner}:{owner:boolean}){
       const b=await clientApiFetch<{items:Booking[];has_more:boolean}>(BASE+"/bookings?offset="+offset,{signal,cache:"no-store"});
       if(signal?.aborted)return;
       setBookings(b.items||[]);setMore(b.has_more);
-      if(owner){const [p,s]=await Promise.all([clientApiFetch<OwnerPropertyStats[]>("/api/v1/properties/me/listings",{signal,cache:"no-store"}),clientApiFetch<Slot[]>(BASE+"/slots",{signal,cache:"no-store"})]);if(!signal?.aborted){setListings(p);setSlots(s);}}
+      if(owner){const [p,s]=await Promise.all([clientApiFetch<OwnerPropertyStats[]>("/api/v1/properties/me/listings",{signal,cache:"no-store"}),clientApiFetch<Slot[]>(BASE+"/slots",{signal,cache:"no-store"})]);if(!signal?.aborted){setListings(p.filter(row=>row.owner_id===userId));setSlots(s);}}
     } catch(e){if(!signal?.aborted)setError(e instanceof Error?e.message:"Could not load visits.");}finally{if(!signal?.aborted)setLoading(false);}
-  },[owner,offset]);
+  },[owner,offset,userId]);
   useEffect(()=>{const c=new AbortController();void load(c.signal);return()=>c.abort();},[load]);
   const mutate=async(path:string,method:string,body?:object)=>{
     setBusy(true);setError("");setNotice("");
@@ -69,3 +69,4 @@ function VisitManager({owner}:{owner:boolean}){
     })}<div className="flex flex-wrap gap-2">{offset>0&&<button className={visitOutline} disabled={loading||busy} onClick={()=>setOffset(n=>Math.max(0,n-20))}>{tr("Previous","మునుపటి")}</button>}{more&&<button className={visitOutline} disabled={loading||busy} onClick={()=>setOffset(n=>n+20)}>{tr("Next","తదుపరి")}</button>}</div></section>
   </section>;
 }
+

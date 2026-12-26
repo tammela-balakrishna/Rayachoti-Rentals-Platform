@@ -22,8 +22,8 @@ from app.utils.deps import require_roles
 
 router = APIRouter(prefix="/property-visits", tags=["Property visits"])
 tenant = require_roles(UserRole.TENANT)
-landlord = require_roles(UserRole.LANDLORD)
-participant = require_roles(UserRole.TENANT, UserRole.LANDLORD)
+landlord = require_roles(UserRole.LANDLORD, UserRole.ADMIN)
+participant = require_roles(UserRole.TENANT, UserRole.LANDLORD, UserRole.ADMIN)
 active = ("pending", "confirmed")
 IST = timezone(timedelta(hours=5, minutes=30))
 DURATION = timedelta(minutes=30)
@@ -196,7 +196,7 @@ async def request_visit(payload: BookingInput, response: Response, user: User = 
 async def my_bookings(response: Response, offset: int = Query(0, ge=0, le=10000),
                       user: User = Depends(participant), db: AsyncSession = Depends(get_db)):
     private(response)
-    owner = user.role == UserRole.LANDLORD
+    owner = user.role in {UserRole.LANDLORD, UserRole.ADMIN}
     stmt = select(Booking, Slot, Property, User.name).join(Slot, Slot.id == Booking.slot_id).join(
         Property, Property.id == Slot.property_id).join(User, User.id == Booking.tenant_id)
     stmt = stmt.where(Property.owner_id == user.id if owner else Booking.tenant_id == user.id)
@@ -217,7 +217,7 @@ async def change_booking(bid: uuid.UUID, payload: ActionInput, response: Respons
         raise HTTPException(404, "Visit not found.")
     prop, slot = await lock_slot(db, sid)
     b = await db.scalar(select(Booking).where(Booking.id == bid).with_for_update())
-    owner = user.role == UserRole.LANDLORD and prop.owner_id == user.id
+    owner = user.role in {UserRole.LANDLORD, UserRole.ADMIN} and prop.owner_id == user.id
     if not owner and not (user.role == UserRole.TENANT and b.tenant_id == user.id):
         raise HTTPException(404, "Visit not found.")
     now = utc_now()
@@ -237,3 +237,4 @@ async def change_booking(bid: uuid.UUID, payload: ActionInput, response: Respons
     await notify(db, [b.tenant_id if owner else prop.owner_id], f"visit:{bid}:{b.status}", "visit_" + b.status, "/visits")
     await db.commit()
     return booking_out(b, slot, prop, owner=owner, public=public)
+

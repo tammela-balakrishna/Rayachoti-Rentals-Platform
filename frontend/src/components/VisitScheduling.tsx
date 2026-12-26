@@ -66,6 +66,7 @@ export function VisitSchedulingCard({ property }: { property: PropertySummary })
     </>}
     {message&&<p role="status" className="break-words text-sm font-semibold">{message}</p>}
     {requested&&<Link className={visitOutline} href="/visits">{tr("My visits","నా సందర్శనలు")}</Link>}
-    {user?.role==="landlord"&&user.id===property.owner_id&&<Link className={visitButton} href="/visits">{tr("Manage visit times","సందర్శన సమయాలు నిర్వహించండి")}</Link>}
+    {(user?.role==="landlord"||user?.role==="admin")&&user.id===property.owner_id&&<Link className={visitButton} href="/visits">{tr("Manage visit times","సందర్శన సమయాలు నిర్వహించండి")}</Link>}
   </section>;
 }
+

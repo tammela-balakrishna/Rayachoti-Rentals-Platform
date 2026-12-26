@@ -2,7 +2,7 @@
 DO $$
 BEGIN
   IF (SELECT array_agg(version_num::text ORDER BY version_num) FROM public.alembic_version)
-     IS DISTINCT FROM ARRAY['20261226_0023']::text[] THEN
+     IS DISTINCT FROM ARRAY['20261226_0024']::text[] THEN
     RAISE EXCEPTION 'Unexpected migration revision';
   END IF;
   IF NOT EXISTS (
@@ -39,7 +39,7 @@ BEGIN
           'rental_messages','property_reports','tenancies','rent_invoices',
           'rent_payment_records','maintenance_requests','maintenance_events',
           'owner_listing_drafts','rental_buildings','rental_building_units',
-          'rental_reviews','maintenance_attachments','external_listings')) <> 16
+          'rental_reviews','maintenance_attachments','external_listings','property_import_batches','property_import_keys')) <> 18
   THEN RAISE EXCEPTION 'Phase 2 tables missing'; END IF;
   IF (SELECT count(*) FROM pg_attribute
       WHERE attrelid='public.tenancies'::regclass AND NOT attisdropped
@@ -53,7 +53,7 @@ BEGIN
           'rental_messages','property_reports','tenancies','rent_invoices',
           'rent_payment_records','maintenance_requests','maintenance_events',
           'owner_listing_drafts','rental_buildings','rental_building_units',
-          'rental_reviews','maintenance_attachments','external_listings')
+          'rental_reviews','maintenance_attachments','external_listings','property_import_batches','property_import_keys')
         AND (NOT c.relrowsecurity
           OR has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
           OR has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))

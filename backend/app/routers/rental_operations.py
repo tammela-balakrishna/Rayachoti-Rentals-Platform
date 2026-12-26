@@ -25,8 +25,8 @@ from app.services.rental_operations import ensure_lead, ensure_rent_invoice, agr
 from app.utils.deps import require_roles
 
 router = APIRouter(prefix="/rental-operations", tags=["Rental operations"])
-participant = require_roles(UserRole.TENANT, UserRole.LANDLORD)
-owner = require_roles(UserRole.LANDLORD)
+participant = require_roles(UserRole.TENANT, UserRole.LANDLORD, UserRole.ADMIN)
+owner = require_roles(UserRole.LANDLORD, UserRole.ADMIN)
 tenant = require_roles(UserRole.TENANT)
 admin = require_roles(UserRole.ADMIN)
 consent = [Depends(require_current_consent)]
@@ -289,8 +289,8 @@ async def tenancy_action(ident:UUID,data:TenancyAction,user:User=Depends(partici
         lead=await db.scalar(select(RentalLead).where(RentalLead.property_id==prop.id,RentalLead.tenant_id==row.tenant_id))
         if lead: lead.status="converted"
     elif action=="decline" and user.role==UserRole.TENANT and row.status=="pending": row.status="declined"
-    elif action=="withdraw" and user.role==UserRole.LANDLORD and row.status=="pending": row.status="withdrawn"
-    elif action=="end_request" and user.role==UserRole.LANDLORD and row.status=="active":
+    elif action=="withdraw" and user.role in {UserRole.LANDLORD, UserRole.ADMIN} and row.status=="pending": row.status="withdrawn"
+    elif action=="end_request" and user.role in {UserRole.LANDLORD, UserRole.ADMIN} and row.status=="active":
         row.end_requested_at=utc_now()
     elif action=="confirm_end" and user.role==UserRole.TENANT and row.status=="active" and row.end_requested_at:
         row.status="ended";row.end_date=max(row.start_date,local_date(utc_now()))
@@ -394,12 +394,12 @@ async def maintenance_update(ident:UUID,data:MaintenanceAction,user:User=Depends
     row=await one(db,Maintenance,ident,Maintenance.tenancy_id.in_(select(Tenancy.id).where(participant_filter(Tenancy,user))),lock=True)
     if data.status:
         allowed={"open":"acknowledged","acknowledged":"in_progress","in_progress":"resolved"}
-        if user.role!=UserRole.LANDLORD or allowed.get(row.status)!=data.status: conflict("Invalid status transition.")
+        if user.role not in {UserRole.LANDLORD, UserRole.ADMIN} or allowed.get(row.status)!=data.status: conflict("Invalid status transition.")
         row.status=data.status
     event=MaintenanceEvent(request_id=row.id,actor_id=user.id,event_type=data.status or "comment",note=data.note)
     db.add(event);await db.flush()
     tenancy=await db.get(Tenancy,row.tenancy_id)
-    await notify(db,[tenancy.tenant_id if user.role==UserRole.LANDLORD else tenancy.owner_id],f"maintenance-event:{event.id}","maintenance_updated","/rental-workspace?tab=maintenance")
+    await notify(db,[tenancy.tenant_id if user.role in {UserRole.LANDLORD, UserRole.ADMIN} else tenancy.owner_id],f"maintenance-event:{event.id}","maintenance_updated","/rental-workspace?tab=maintenance")
     await db.commit()
     return view(row,"status","description","category")
 
@@ -645,7 +645,7 @@ async def rental_overview(user: User=Depends(participant), db: AsyncSession=Depe
         scope,paid<RentInvoice.amount_paise))
     result={"active_tenancies":active,"pending_tenancies":pending,"unread_messages":unread,
             "open_maintenance":open_maintenance,"outstanding_invoices":outstanding}
-    if user.role==UserRole.LANDLORD:
+    if user.role in {UserRole.LANDLORD, UserRole.ADMIN}:
         result["open_enquiries"]=await count(select(func.count(RentalLead.id)).join(Property,Property.id==RentalLead.property_id).where(
             Property.owner_id==user.id,RentalLead.status.not_in(["converted","closed"])))
     return result

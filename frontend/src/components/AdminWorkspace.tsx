@@ -11,7 +11,7 @@ export function AdminWorkspace({children}:{children:ReactNode}){
  if(!user||!["admin","field_agent"].includes(user.role))return <>{children}</>;
  const links=user.role==="admin"?[
  {href:"/admin",label:t("Users & operations","వినియోగదారులు"),icon:Users},
- {href:"/admin/properties",label:t("External properties","ఇతర వేదికల ఆస్తులు"),icon:Building2},
+ {href:"/admin/properties",label:t("Properties","ఆస్తులు"),icon:Building2},
  {href:"/admin/verifications",label:t("Field verifications","ఫీల్డ్ తనిఖీలు"),icon:ShieldCheck},
  {href:"/admin/operations",label:t("System health & audit","సిస్టమ్ స్థితి, ఆడిట్"),icon:Activity},
  {href:"/admin/grievances",label:t("Grievances","ఫిర్యాదులు"),icon:MessageSquare},
