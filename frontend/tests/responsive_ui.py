@@ -1,5 +1,6 @@
 """Populated, local-only responsive checks across the public and staff application."""
 import os
+import faulthandler
 import threading
 from pathlib import Path
 from http.server import ThreadingHTTPServer
@@ -72,8 +73,11 @@ for port in (54321,8000):
     threading.Thread(target=srv.serve_forever,daemon=True).start()
 
 passed=failed=0
+# Emit a diagnostic stack before the CI process timeout if the browser transport stalls.
+faulthandler.dump_traceback_later(120, repeat=True)
 def run(label, fn):
     global passed,failed
+    print("START",label,flush=True)
     try:
         fn();passed+=1;print("PASS",label,flush=True)
     except Exception as exc:
@@ -145,11 +149,23 @@ with sync_playwright() as p:
                 'footer img[src="/brand/rayachoti-rentals-mark-inverse.svg"]',
             ):
                 mark=page.locator(selector)
-                expect(mark).to_be_visible()
-                assert mark.evaluate("(el)=>el.decode().then(()=>el.naturalWidth > 0)")
+                print("CHECK brand image",selector,flush=True)
+                expect(mark).to_be_visible(timeout=10000)
+                mark.scroll_into_view_if_needed(timeout=10000)
+                page.wait_for_function(
+                    """selector => {
+                        const image = document.querySelector(selector);
+                        return Boolean(image && image.complete && image.naturalWidth > 0);
+                    }""",
+                    arg=selector,
+                    polling=100,
+                    timeout=10000,
+                )
             icon=page.locator('link[rel="icon"][href^="/icon.svg"]').first
             href=icon.get_attribute("href")
-            response=page.request.get(BASE+href)
+            print("CHECK favicon",flush=True)
+            assert href and href.startswith("/icon.svg"), href
+            response=page.request.get(BASE+href,timeout=10000)
             assert response.ok and "image/svg+xml" in response.headers["content-type"]
             width_check(page)
         run(f"{width} SVG branding and favicon",branding)
@@ -316,5 +332,6 @@ with sync_playwright() as p:
         run(f"{width}x{height} additional viewport",additional_viewport)
         ctx.close()
     browser.close()
+faulthandler.cancel_dump_traceback_later()
 print(f"RESPONSIVE RESULTS {passed} passed, {failed} failed",flush=True)
 raise SystemExit(bool(failed))
