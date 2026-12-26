@@ -320,7 +320,7 @@ jobs:
           else
             classify_psql_error "SCHEMA" "$?"
           fi
-          echo "Production schema verified (20261222_0021); no database modifications made."
+          echo "Production schema verified (20261226_0022); no database modifications made."
       - name: Build candidate image on GitHub runner
         env:
           SUPABASE_CA_PEM: ${{ vars.SUPABASE_CA_PEM }}

@@ -51,3 +51,5 @@ from app.models.operations import ScheduledJobHealth
 
 
 from app.models import rental_operations
+
+from app.models.external_listing import ExternalListing

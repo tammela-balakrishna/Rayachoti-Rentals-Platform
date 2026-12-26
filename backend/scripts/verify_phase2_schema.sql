@@ -4,7 +4,7 @@ BEGIN READ ONLY;
 SET LOCAL statement_timeout = '10s';
 SELECT CASE WHEN
     (SELECT array_agg(version_num::text ORDER BY version_num)
-     FROM public.alembic_version) = ARRAY['20261222_0021']::text[]
+     FROM public.alembic_version) = ARRAY['20261226_0022']::text[]
     AND (SELECT count(*) FROM pg_catalog.pg_class c
          JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
          WHERE n.nspname = 'public' AND c.relkind = 'r'
@@ -23,5 +23,10 @@ SELECT CASE WHEN
     AND NOT has_table_privilege('authenticated', 'public.maintenance_attachments', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
     AND NOT has_table_privilege(current_user, 'public.tenancies', 'SELECT,INSERT,UPDATE,DELETE')
     AND NOT has_table_privilege(current_user, 'public.users', 'SELECT,INSERT,UPDATE,DELETE')
+    AND EXISTS (SELECT 1 FROM pg_catalog.pg_class
+                WHERE oid = 'public.external_listings'::regclass AND relrowsecurity)
+    AND NOT has_table_privilege('anon', 'public.external_listings', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+    AND NOT has_table_privilege('authenticated', 'public.external_listings', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+    AND NOT has_table_privilege(current_user, 'public.external_listings', 'SELECT,INSERT,UPDATE,DELETE')
     THEN 'verified' ELSE 'not_verified' END;
 COMMIT;
