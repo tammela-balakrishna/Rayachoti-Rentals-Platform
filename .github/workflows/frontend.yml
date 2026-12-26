@@ -7,6 +7,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 18
     env:
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test_placeholder_not_real
@@ -36,19 +37,33 @@ jobs:
       - run: pip install playwright==1.55.0
       - run: python -m playwright install --with-deps chromium
       - name: Isolated authentication and responsive browser tests
+        timeout-minutes: 12
         env:
           RR_SCREEN_DIR: ${{ runner.temp }}/rr-auth-screens
         run: |
           npm run start -- --hostname 127.0.0.1 --port 3098 > /tmp/rr-next.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3098/login >/dev/null && break; sleep 1; done
-          curl -fsS -D /tmp/rr-response-headers -o /dev/null http://127.0.0.1:3098/login
+          for i in $(seq 1 30); do curl --connect-timeout 2 --max-time 5 -fsS http://127.0.0.1:3098/login >/dev/null && break; sleep 1; done
+          curl --connect-timeout 2 --max-time 10 -fsS -D /tmp/rr-response-headers -o /dev/null http://127.0.0.1:3098/login
           grep -qi '^content-security-policy-report-only:.*connect-src.*http://127.0.0.1:8000.*http://127.0.0.1:54321' /tmp/rr-response-headers
           grep -qi "^content-security-policy: base-uri 'self'; object-src 'none'; frame-ancestors 'none'" /tmp/rr-response-headers
           failed=0
           for test in tests/public_read_test.py tests/auth_ui.py tests/auth_roles.py tests/responsive_ui.py tests/requirements_ui.py tests/saved_comparison_ui.py tests/visits_ui.py tests/alerts_discovery_ui.py tests/rag_ui.py tests/signature_lifecycle_ui.py tests/market_features_ui.py tests/signature_polish_ui.py tests/tenant_workspace_ui.py tests/admin_operations_ui.py tests/product_improvements_ui.py; do
-            python "$test" || failed=1
+            echo "START $test"
+            started=$SECONDS
+            if timeout --kill-after=10s 150s python -u "$test"; then
+              echo "PASS $test ($((SECONDS-started))s)"
+            else
+              status=$?
+              if [[ "$status" == 124 || "$status" == 137 ]]; then
+                echo "::error::Browser suite timed out: $test (exit $status)"
+              else
+                echo "::error::Browser suite failed: $test (exit $status)"
+              fi
+              echo "FAIL $test ($((SECONDS-started))s)"
+              failed=1
+            fi
           done
           exit "$failed"
       - uses: actions/upload-artifact@v4
