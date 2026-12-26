@@ -44,7 +44,7 @@ export default function NotificationsPage(){
   const {user,loading}=useAuth();const {lang}=useAppContext();const tr=(a:string,b:string)=>lang==="te"?b:a;
   if(loading)return <p role="status">{tr("Loading…","లోడ్ అవుతోంది…")}</p>;
   if(!user)return <section className="mx-auto max-w-lg space-y-4 rounded-3xl border bg-white p-6 text-center"><Bell className="mx-auto h-9 w-9 text-emerald-700"/><h1 className="text-2xl font-bold">{tr("Notifications","నోటిఫికేషన్లు")}</h1><Link className={visitButton} href="/login?next=%2Fnotifications">{tr("Sign in","లాగిన్ చేయండి")}</Link></section>;
-  if(!["tenant","landlord"].includes(user.role))return <p>{tr("Notifications are for tenant and landlord accounts.","అద్దెదారులు మరియు యజమానుల కోసం నోటిఫికేషన్లు.")}</p>;
+  if(!["tenant","landlord","admin"].includes(user.role))return <p>{tr("Notifications are for tenant and landlord accounts.","అద్దెదారులు మరియు యజమానుల కోసం నోటిఫికేషన్లు.")}</p>;
   return <InboxView key={user.id} tenant={user.role==="tenant"}/>;
 }
 function InboxView({tenant}:{tenant:boolean}){

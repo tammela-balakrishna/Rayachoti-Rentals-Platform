@@ -34,7 +34,7 @@ export function Header() {
   },[menuOpen,moreOpen]);
   const [unread,setUnread]=useState<{id:string;count:number}|null>(null);
   useEffect(()=>{
-    if(!user||!["tenant","landlord"].includes(user.role))return;
+    if(!user||!["tenant","landlord","admin"].includes(user.role))return;
     const c=new AbortController();
     const load=()=>clientApiFetch<{unread:number}>("/api/v1/notifications/unread-count",{cache:"no-store",signal:c.signal}).then(r=>{
       if(!c.signal.aborted)setUnread({id:user.id,count:typeof r.unread==="number"?r.unread:0});
@@ -62,7 +62,7 @@ export function Header() {
     {href:"/affordability",label:tr("Rent calculator","అద్దె ఖర్చు అంచనా")},
     {href:"/compare",label:labelWithCount(tr("Compare","పోలిక"),comparisonIds.length)},
     {href:"/assistant",label:tr("Ask AI","అసిస్టెంట్")},
-    ...(tenant||landlord?[{href:"/notifications",label:labelWithCount(tr("Alerts","అలర్ట్లు"),unreadCount)},{href:"/visits",label:tr("Visits","సందర్శనలు")}]:[]),
+    ...(tenant||landlord||admin?[{href:"/notifications",label:labelWithCount(tr("Alerts","అలర్ట్లు"),unreadCount)},{href:"/visits",label:tr("Visits","సందర్శనలు")}]:[]),
     ...(landlord||admin?[{href:"/dashboard#owner-plans",label:t("ownerPlans")},{href:"/dashboard/payments",label:tr("Payment history","చెల్లింపు చరిత్ర")},{href:"/market-intelligence",label:tr("Market intelligence","మార్కెట్ విశ్లేషణ")}]:[]),
     ...(admin?[{href:"/admin/verifications",label:t("fieldVerify")},{href:"/admin/operations",label:tr("System health","సిస్టమ్ స్థితి")},{href:"/admin/grievances",label:tr("Grievances","ఫిర్యాదులు")},{href:"/account/security",label:tr("Account security","ఖాతా భద్రత")}]:[]),
     {href:"/reports",label:tr("Report vacancy","ఖాళీ ఆస్తి నివేదిక")},

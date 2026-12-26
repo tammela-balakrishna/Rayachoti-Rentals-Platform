@@ -58,6 +58,9 @@ BEGIN
           OR has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
           OR has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
   ) THEN RAISE EXCEPTION 'Phase 2 tables must be private'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM property_import_batches WHERE id='80000000-0000-0000-0000-000000000001' AND imported=1)
+    OR NOT EXISTS (SELECT 1 FROM property_import_keys WHERE fingerprint=repeat('a',64) AND property_id='30000000-0000-0000-0000-000000000001')
+  THEN RAISE EXCEPTION 'Native import records missing after recovery'; END IF;
   IF NOT EXISTS (SELECT 1 FROM external_listings WHERE source_key='synthetic-recovery-reference' AND monthly_rent_inr=7200 AND NOT published AND deposit_inr IS NULL)
   THEN RAISE EXCEPTION 'External reference draft missing after recovery'; END IF;
   IF NOT EXISTS (SELECT 1 FROM external_listings WHERE source_key='synthetic-published-reference' AND published AND rights_confirmed AND source_url IS NULL)

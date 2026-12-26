@@ -85,3 +85,39 @@ async def test_csv_template_and_other_owner(client,db_session,monkeypatch):
     result=await client.post(ROOT+"/import",headers=HEADERS,json={"format":"csv","content":template.json()["content"],"owner_id":str(owner.id),"confirm_authority":True})
     assert result.status_code==200,result.text
     assert (await db_session.scalar(select(Property))).owner_id==owner.id
+
+@pytest.mark.asyncio
+async def test_admin_own_rental_and_visit_scope(client,db_session,monkeypatch):
+    actor=await identity(db_session,monkeypatch)
+    other=User(name="Other landlord",phone="+918000000003",role=UserRole.LANDLORD,password_hash="!supabase-only")
+    db_session.add(other);await db_session.commit()
+    assert (await client.post(ROOT+"/import",headers=HEADERS,json=request([row(1)],publish=True,confirm_availability=True))).status_code==200
+    assert (await client.post(ROOT+"/import",headers=HEADERS,json=request([row(2)],owner_id=str(other.id),publish=True,confirm_availability=True))).status_code==200
+    own=await db_session.scalar(select(Property).where(Property.owner_id==actor.id))
+    foreign=await db_session.scalar(select(Property).where(Property.owner_id==other.id))
+    from datetime import datetime,timezone,timedelta
+    start=(datetime.now(timezone.utc)+timedelta(days=2)).replace(hour=5,minute=30,second=0,microsecond=0)
+    url="/api/v1/property-visits/properties/"
+    denied=await client.post(url+str(foreign.id)+"/slots",headers=HEADERS,json={"starts_at":start.isoformat()})
+    assert denied.status_code==403,denied.text
+    allowed=await client.post(url+str(own.id)+"/slots",headers=HEADERS,json={"starts_at":start.isoformat()})
+    assert allowed.status_code in (200,201),allowed.text
+    assert (await client.get("/api/v1/rental-operations/tenancies",headers=HEADERS)).status_code==200
+    assert (await client.get("/api/v1/notifications",headers=HEADERS)).status_code==200
+
+def test_exact_sample_supports_30_drafts():
+    from pathlib import Path
+    from app.routers.property_import import ImportRequest, parse_rows, fingerprint, test_data
+    sample=Path(__file__).resolve().parents[2]/"docs/examples/native-property-test-import.json"
+    rows=parse_rows(ImportRequest(format="json",content=sample.read_text()))
+    assert len(rows)==30 and all(test_data(r) and not r.images for r in rows)
+    assert len({fingerprint("owner",r) for r in rows})==30
+
+@pytest.mark.asyncio
+async def test_landlord_quota_failure_rolls_back_entire_batch(client,db_session,monkeypatch):
+    await identity(db_session,monkeypatch)
+    owner=User(name="Free landlord",phone="+918000000004",role=UserRole.LANDLORD,password_hash="!supabase-only")
+    db_session.add(owner);await db_session.commit()
+    response=await client.post(ROOT+"/import",headers=HEADERS,json=request([row(1),row(2)],owner_id=str(owner.id),publish=True,confirm_availability=True))
+    assert response.status_code==402,response.text
+    assert await db_session.scalar(select(func.count(Property.id)))==0

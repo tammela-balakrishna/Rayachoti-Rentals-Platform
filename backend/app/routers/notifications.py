@@ -16,7 +16,7 @@ from app.services.property_service import aware
 from app.utils.deps import require_roles
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
-participant = require_roles(UserRole.TENANT, UserRole.LANDLORD)
+participant = require_roles(UserRole.TENANT, UserRole.LANDLORD, UserRole.ADMIN)
 tenant = require_roles(UserRole.TENANT)
 
 
@@ -150,3 +150,4 @@ async def unregister_all(response: Response, user: User = Depends(participant), 
     await db.execute(delete(PushDevice).where(PushDevice.user_id == user.id))
     await db.commit()
     return {"ok": True}
+
