@@ -54,6 +54,7 @@ def workspace(page,width):
 
 def owner(page,width):
     login(page,"/dashboard","landlord")
+    page.get_by_role("button",name="Add property using voice",exact=False).click()
     details=page.locator("details").filter(has_text="Create a listing by voice").first
     details.locator("summary").first.click()
     details.get_by_label("Property description").fill("2BHK in Masapeta rent 8500")
@@ -109,3 +110,4 @@ if __name__=="__main__":
         browser.close()
     print("TENANT WORKSPACE UI RESULTS",passed,"passed",failed,"failed",flush=True)
     raise SystemExit(bool(failed))
+
