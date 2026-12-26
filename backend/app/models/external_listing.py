@@ -12,7 +12,7 @@ class ExternalListing(TimestampMixin, Base):
         CheckConstraint("monthly_rent_inr > 0", name="ck_external_rent_positive"),
         CheckConstraint("area_sqft IS NULL OR area_sqft > 0", name="ck_external_area_positive"),
         CheckConstraint("deposit_inr IS NULL OR deposit_inr >= 0", name="ck_external_deposit_nonnegative"),
-        CheckConstraint("NOT published OR (rights_confirmed AND source_url IS NOT NULL)", name="ck_external_publish_rights"),
+        CheckConstraint("NOT published OR rights_confirmed", name="ck_external_publish_rights"),
     )
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     manager_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)

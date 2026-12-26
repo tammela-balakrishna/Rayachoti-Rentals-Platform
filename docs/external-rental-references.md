@@ -1,17 +1,17 @@
-# Admin-managed external rental references
+# Admin-managed rental references
 
-These records are references collected from third-party rental platforms, not owner-verified inventory. The supplied 15-row dataset is stored in a normalized JSON fixture without individual contact names or detailed street addresses. The import is private, repeatable, and does not overwrite admin edits. Missing deposits and areas remain null.
+Administrator-collected rental references are distinct from verified rental inventory. No fixed seed dataset or seed import route is shipped; import your actual CSV or JSON data in the admin portal. Existing seed-imported records are preserved.
 
 ## Admin workflow
 
-1. After a reviewed migration and coordinated backend/frontend deployment, sign in as an administrator using the existing MFA flow.
-2. Open Admin → External properties and choose **Import 15 collected listings**. Confirm 15 private drafts were created. Repeating the import skips existing records.
-3. For each property, verify that the original listing is current, add its individual HTTPS source URL, and confirm permission to republish the information. Do not infer the property's actual ownership or availability.
-4. Upload a properly licensed or generated illustrative photo using the existing Cloudinary signed upload workflow. The site always labels it as representative, not an actual photo. An image is optional; an unavailable photo is displayed honestly.
-5. Publish or hide the reference using the checkbox. Public records are separately displayed at /external-listings and are never bookable or included in owner-confirmed property listings, payments, tenancy records or market intelligence.
+1. Sign in as an administrator with MFA and open Admin → Properties.
+2. Upload or paste CSV/JSON with up to 100 rows. Optional preview shows errors and duplicate rows. The import itself always validates the data.
+3. Choose **Import as drafts** or confirm permission for the whole batch and choose **Import and publish all**. There is no individual property verification or source-link requirement. Do not claim ownership or availability is confirmed; public references explicitly state those are unconfirmed.
+4. Photos are optional. Use the signed Cloudinary uploader or authorized Cloudinary asset URLs; illustrative photos are always labeled representative.
+5. Select existing rows to publish or unpublish them together. Public references appear at /external-listings, not in owner-confirmed listing, booking, payment, tenancy or market workflows.
 
-No records are imported by the migration. No existing property or account is modified. Public API projections exclude admin identifiers and permission flags. The actual owner can register and create a genuine property listing after verification; hide the old reference to avoid duplication.
+The migration does not import, delete or update any record. RLS and client grant restrictions remain enabled. Public API projections exclude admin identifiers and permission flags.
 
 ## Release
 
-Deploy only after the branch CI is green, a current backup is restored successfully in an isolated environment, and the new Alembic revision is reviewed. This migration adds a protected table with RLS enabled and client grants revoked. Exact schema readiness advances from 20261222_0021 to 20261226_0022; coordinate the migration and backend deployment in a maintenance window because the previous backend's readiness check expects the old revision. Do not stamp or downgrade production, and do not reuse an old release tag. Recheck the release verifier and health endpoints before frontend promotion.
+Review and apply forward migration 20261226_0022 → 20261226_0023 only after a current backup has been recovered in an isolated environment. The migration replaces the publication check constraint only: published references require permission but not an original URL. Coordinate schema and backend promotion in a maintenance window because the old backend expects the previous revision. Do not stamp, downgrade, reset or deploy before readiness and CI checks pass.

@@ -105,10 +105,12 @@ jobs:
           run_sql rr_recovery -c 'CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;'
           alembic upgrade 20261221_0017
           run_sql rr_recovery < tests/recovery_fixture.sql
-          alembic upgrade head
+          alembic upgrade 20261226_0022
           run_sql rr_recovery -c "INSERT INTO admin_audit_events (id,actor_id,actor_role,target_id,action,fields) VALUES ('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','admin','10000000-0000-0000-0000-000000000001','user_updated','[\"role\"]')"
           run_sql rr_recovery -c "INSERT INTO scheduled_job_health (job,status,observed_at,last_success_at,duration_ms) VALUES ('digests','success',now(),now(),12)"
           run_sql rr_recovery -c "INSERT INTO external_listings (id,manager_id,source_key,source_platform,locality,configuration,monthly_rent_inr) VALUES ('70000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','synthetic-recovery-reference','OLX India','Synthetic locality','2 BHK',7200)"
+          alembic upgrade head
+          run_sql rr_recovery -c "INSERT INTO external_listings (id,manager_id,source_key,source_platform,locality,configuration,monthly_rent_inr,published,rights_confirmed) VALUES ('70000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','synthetic-published-reference','Admin collected','Synthetic locality','1 BHK',6200,true,true)"
           run_sql rr_recovery < tests/recovery_verify.sql
           run_sql rr_recovery -c 'CREATE DATABASE rr_restored'
           archive=$(mktemp)
@@ -321,7 +323,7 @@ jobs:
           else
             classify_psql_error "SCHEMA" "$?"
           fi
-          echo "Production schema verified (20261226_0022); no database modifications made."
+          echo "Production schema verified (20261226_0023); no database modifications made."
       - name: Build candidate image on GitHub runner
         env:
           SUPABASE_CA_PEM: ${{ vars.SUPABASE_CA_PEM }}

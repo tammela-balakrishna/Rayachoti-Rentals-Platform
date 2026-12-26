@@ -1,9 +1,7 @@
 """Admin-managed references, kept outside verified rental stock and booking workflows."""
 import asyncio
-import json
 import re
 import uuid
-from pathlib import Path
 from urllib.parse import urlsplit, unquote
 from typing import Literal
 
@@ -26,12 +24,11 @@ from app.utils.deps import require_roles
 router = APIRouter(tags=["Externally sourced rentals"])
 admin = require_roles(UserRole.ADMIN)
 PLATFORMS = {"OLX India": "olx.in", "Housing.com": "housing.com", "MagicBricks": "magicbricks.com", "99acres": "99acres.com"}
-SEED = Path(__file__).resolve().parent.parent / "data" / "external_rentals_seed.json"
 
 
 class ListingInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    source_platform: Literal["OLX India", "Housing.com", "MagicBricks", "99acres"]
+    source_platform: Literal["OLX India", "Housing.com", "MagicBricks", "99acres", "Admin collected"]
     locality: str = Field(min_length=2, max_length=100)
     configuration: str = Field(min_length=1, max_length=40)
     property_type: str | None = Field(default=None, max_length=40)
@@ -49,14 +46,16 @@ class ListingInput(BaseModel):
     @model_validator(mode="after")
     def validate_source(self):
         if self.source_url:
-            host = PLATFORMS[self.source_platform]
+            host = PLATFORMS.get(self.source_platform)
+            if not host:
+                raise ValueError("Choose a supported source platform to include a source link.")
             url = urlsplit(self.source_url)
             if (url.scheme != "https" or url.hostname not in (host, "www."+host)
                     or url.username or url.password or url.port not in (None, 443)
                     or not url.path.strip("/")):
                 raise ValueError("Use an HTTPS source listing URL on the selected platform.")
-        if self.published and not (self.rights_confirmed and self.source_url):
-            raise ValueError("Source URL and permission confirmation are required before publishing.")
+        if self.published and not self.rights_confirmed:
+            raise ValueError("Permission to publish is required.")
         if self.deposit_approximate and self.deposit_inr is None:
             raise ValueError("Approximation requires a reported amount.")
         return self
@@ -103,10 +102,10 @@ async def validated_image(url, user):
 
 
 @router.get("/external-listings")
-async def public_list(db: AsyncSession = Depends(get_db)):
+async def public_list(db: AsyncSession = Depends(get_db), offset: int = Query(0, ge=0)):
+    # Paging keeps the public feed usable with repeated bulk imports.
     rows = (await db.scalars(select(ExternalListing).where(
-        ExternalListing.published.is_(True), ExternalListing.rights_confirmed.is_(True),
-        ExternalListing.source_url.is_not(None)).order_by(ExternalListing.monthly_rent_inr, ExternalListing.id).limit(100))).all()
+        ExternalListing.published.is_(True), ExternalListing.rights_confirmed.is_(True)).order_by(ExternalListing.monthly_rent_inr, ExternalListing.id).offset(offset).limit(100))).all()
     return {"items": [view(row) for row in rows]}
 
 
@@ -117,25 +116,6 @@ async def admin_list(user: User = Depends(admin), db: AsyncSession = Depends(get
                             .offset(offset).limit(limit))).all()
     total = await db.scalar(select(func.count(ExternalListing.id)))
     return {"items": [view(row, True) for row in rows], "total": total}
-
-
-@router.post("/admin/external-listings/import")
-async def import_seed(user: User = Depends(admin), db: AsyncSession = Depends(get_db)):
-    # Idempotent, atomic and non-destructive; existing admin edits always win.
-    data = json.loads(SEED.read_text(encoding="utf8"))
-    factory = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
-    count = 0
-    for item in data:
-        key = "rayachoti-source-20261226-" + item["source_key"]
-        fields = ListingInput.model_validate({k: v for k, v in item.items() if k != "source_key"})
-        ident = uuid.uuid4()
-        stmt = factory(ExternalListing).values(id=ident, manager_id=user.id, source_key=key, **fields.model_dump())
-        result = await db.execute(stmt.on_conflict_do_nothing(index_elements=["source_key"]).returning(ExternalListing.id))
-        if result.scalar_one_or_none():
-            audit(db, user, ident, "external_listing_imported")
-            count += 1
-    await db.commit()
-    return {"created": count, "skipped": len(data)-count}
 
 
 BULK_AUDIT = "external_bulk_import"
@@ -152,7 +132,7 @@ async def prepare_bulk(payload, user, db):
     for index, item in enumerate(raw, 1):
         row = {"row": index, "status": "invalid", "errors": [], "data": None}
         try:
-            fields, external_id, extras = normalize(item)
+            fields, external_id, extras = normalize(item, publish=payload.publish)
             ignored.update(extras)
             if index in payload.images:
                 fields["representative_image_url"] = payload.images[index]
@@ -242,14 +222,14 @@ async def bulk_import(payload: BulkRequest, user: User = Depends(admin), db: Asy
         stmt = factory(ExternalListing).values(id=ident, manager_id=user.id, source_key=row["key"], **fields)
         result = await db.execute(stmt.on_conflict_do_nothing(index_elements=["source_key"]).returning(ExternalListing.id))
         if result.scalar_one_or_none():
-            audit(db, user, ident, "external_listing_imported")
+            audit(db, user, ident, "external_listing_published" if payload.publish else "external_listing_imported")
             count += 1
     skipped = len(rows) - count
     batch_id = uuid.uuid4()
     db.add(AdminAuditEvent(actor_id=user.id, actor_role=user.role.value, target_id=batch_id,
-                           action=BULK_AUDIT, fields=[str(len(rows)), str(count), str(skipped)]))
+                           action=BULK_AUDIT, fields=[str(len(rows)), str(count), str(skipped), str(count if payload.publish else 0)]))
     await db.commit()
-    return {"batch_id": batch_id, "created": count, "skipped": skipped}
+    return {"batch_id": batch_id, "created": count, "skipped": skipped, "published": count if payload.publish else 0}
 
 
 @router.get("/admin/external-listings/bulk/history")
@@ -257,8 +237,40 @@ async def bulk_history(user: User = Depends(admin), db: AsyncSession = Depends(g
     events = (await db.scalars(select(AdminAuditEvent).where(AdminAuditEvent.action == BULK_AUDIT)
                               .order_by(AdminAuditEvent.created_at.desc(), AdminAuditEvent.id.desc()).limit(50))).all()
     return {"items": [{"batch_id": e.target_id, "created_at": e.created_at, "actor_id": e.actor_id,
-                       "total": int(e.fields[0]), "created": int(e.fields[1]), "skipped": int(e.fields[2])}
+                       "total": int(e.fields[0]), "created": int(e.fields[1]), "skipped": int(e.fields[2]), "published": int(e.fields[3]) if len(e.fields) > 3 else 0}
                       for e in events]}
+
+
+class BulkPublishRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
+    publish: bool
+    confirm_rights: bool = False
+
+    @model_validator(mode="after")
+    def check_permission(self):
+        if self.publish and not self.confirm_rights:
+            raise ValueError("Confirm permission to publish the selected references.")
+        return self
+
+
+@router.post("/admin/external-listings/bulk/publish")
+async def bulk_publish(payload: BulkPublishRequest, user: User = Depends(admin), db: AsyncSession = Depends(get_db)):
+    ids = set(payload.ids)
+    rows = (await db.scalars(select(ExternalListing).where(ExternalListing.id.in_(ids))
+                              .order_by(ExternalListing.id).with_for_update())).all()
+    if len(rows) != len(ids):
+        raise HTTPException(404, "One or more selected references no longer exist.")
+    count = 0
+    for row in rows:
+        if row.published != payload.publish:
+            row.published = payload.publish
+            if payload.publish:
+                row.rights_confirmed = True
+            audit(db, user, row.id, "external_listing_published" if payload.publish else "external_listing_unpublished")
+            count += 1
+    await db.commit()
+    return {"updated": count, "published": payload.publish}
 
 
 @router.post("/admin/external-listings", status_code=201)

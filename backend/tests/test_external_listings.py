@@ -24,44 +24,49 @@ PUBLIC = "/api/v1/external-listings"
 
 
 @pytest.mark.asyncio
-async def test_import_is_idempotent_private_and_preserves_real_inventory(client, db_session, monkeypatch):
+async def test_bulk_publish_is_atomic_and_preserves_real_inventory(client, db_session, monkeypatch):
+    import json
     actor, claims = await identity(db_session, monkeypatch)
     assert (await client.get(ROOT)).status_code == 401
-    assert (await client.post(ROOT+"/import", headers=HEADERS)).json() == {"created":15,"skipped":0}
-    assert (await client.get(PUBLIC)).json() == {"items":[]}
+    assert (await client.post(ROOT+"/import", headers=HEADERS)).status_code in (404, 405)
+    data = [{"listing_id": f"synthetic-{i}", "locality": "Kothapeta",
+             "configuration": "2 BHK", "monthly_rent_inr": 5000+i}
+            for i in range(15)]
+    payload = {"format": "json", "data": json.dumps(data), "publish": True}
+    assert (await client.post(BULK+"/import", headers=HEADERS, json=payload)).status_code == 422
+    assert await db_session.scalar(select(func.count(ExternalListing.id))) == 0
+    payload["confirm_rights"] = True
+    preview = await client.post(BULK+"/preview", headers=HEADERS, json=payload)
+    assert preview.status_code == 200 and preview.json()["valid"] == 15
+    assert await db_session.scalar(select(func.count(ExternalListing.id))) == 0
+    response = await client.post(BULK+"/import", headers=HEADERS, json=payload)
+    assert response.status_code == 200, response.text
+    assert response.json()["created"] == response.json()["published"] == 15
+    assert (await client.post(BULK+"/import", headers=HEADERS, json=payload)).json()["skipped"] == 15
+    public = (await client.get(PUBLIC)).json()["items"]
+    assert len(public) == 15 and all(r["source_url"] is None for r in public)
+    assert all("manager_id" not in r and "rights_confirmed" not in r for r in public)
     rows = (await client.get(ROOT, headers=HEADERS)).json()["items"]
-    assert len(rows)==15 and all(r["manager_id"]==str(actor.id) and not r["published"] for r in rows)
-    assert sum(r["deposit_inr"] is None for r in rows)==12
-    assert sum(r["area_sqft"] is None for r in rows)==3
-    assert await db_session.scalar(select(func.count(Property.id)))==0
-    row=next(r for r in rows if r["source_key"].endswith("R-01"))
-    payload={k:v for k,v in row.items() if k not in ("id","source_key","manager_id")}
-    payload["monthly_rent_inr"]=5100
-    resp=await client.put(ROOT+"/"+row["id"],headers=HEADERS,json=payload)
-    assert resp.status_code==200,resp.text
-    assert (await client.post(ROOT+"/import",headers=HEADERS)).json()=={"created":0,"skipped":15}
-    assert (await db_session.scalar(select(ExternalListing).where(ExternalListing.id==uuid.UUID(row["id"])))).monthly_rent_inr==5100
-    payload["published"]=True
-    assert (await client.put(ROOT+"/"+row["id"],headers=HEADERS,json=payload)).status_code==422
-    payload.update(rights_confirmed=True,source_url="https://example.org/listing/123")
-    assert (await client.put(ROOT+"/"+row["id"],headers=HEADERS,json=payload)).status_code==422
-    payload["source_url"]="https://www.olx.in/item/example-test"
-    assert (await client.put(ROOT+"/"+row["id"],headers=HEADERS,json=payload)).status_code==200
-    public=(await client.get(PUBLIC)).json()["items"]
-    assert len(public)==1 and public[0]["monthly_rent_inr"]==5100
-    assert "manager_id" not in public[0] and "rights_confirmed" not in public[0]
-    payload["published"]=False
-    assert (await client.put(ROOT+"/"+row["id"],headers=HEADERS,json=payload)).status_code==200
-    assert (await client.get(PUBLIC)).json()=={"items":[]}
-    claims["aal"]="aal1"
-    assert (await client.get(ROOT,headers=HEADERS)).status_code==403
+    assert all(r["manager_id"] == str(actor.id) and r["published"] for r in rows)
+    assert await db_session.scalar(select(func.count(Property.id))) == 0
+    selected = [r["id"] for r in rows]
+    assert (await client.post(BULK+"/publish", headers=HEADERS, json={"ids":selected,"publish":False})).json()["updated"] == 15
+    assert (await client.get(PUBLIC)).json() == {"items":[]}
+    assert (await client.post(BULK+"/publish", headers=HEADERS, json={"ids":selected,"publish":True})).status_code == 422
+    assert (await client.post(BULK+"/publish", headers=HEADERS, json={"ids":selected+[str(uuid.uuid4())],"publish":True,"confirm_rights":True})).status_code == 404
+    assert (await client.get(PUBLIC)).json() == {"items":[]}
+    assert (await client.post(BULK+"/publish", headers=HEADERS, json={"ids":selected,"publish":True,"confirm_rights":True})).json()["updated"] == 15
+    assert len((await client.get(PUBLIC)).json()["items"]) == 15
+    claims["aal"] = "aal1"
+    assert (await client.post(BULK+"/publish", headers=HEADERS, json={"ids":selected,"publish":False})).status_code == 403
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("role",[UserRole.TENANT,UserRole.LANDLORD,UserRole.FIELD_AGENT])
 async def test_nonadmin_cannot_import(client,db_session,monkeypatch,role):
     await identity(db_session,monkeypatch,role,False)
-    assert (await client.post(ROOT+"/import",headers=HEADERS)).status_code==403
+    assert (await client.post(BULK+"/import",headers=HEADERS,json={"format":"json","data":"[]"})).status_code==403
+    assert (await client.post(BULK+"/publish",headers=HEADERS,json={"ids":[str(uuid.uuid4())],"publish":False})).status_code==403
     assert (await client.get(ROOT,headers=HEADERS)).status_code==403
 
 
@@ -135,3 +140,34 @@ async def test_bulk_limited_and_rejects_malformed_data(client, db_session, monke
     await identity(db_session, monkeypatch)
     for fmt, data in [("json","{}"),("json",json.dumps([VALID_ROW]*101)),("csv","locality,locality\nA,B"),("csv","source_platform,locality,configuration,monthly_rent_inr\n\"broken")]:
         assert (await client.post(BULK+"/preview",headers=HEADERS,json={"format":fmt,"data":data})).status_code == 422
+
+@pytest.mark.asyncio
+async def test_bulk_publish_rejects_invalid_rows_and_source_links(client, db_session, monkeypatch):
+    import json
+    await identity(db_session, monkeypatch)
+    rows = [VALID_ROW, dict(VALID_ROW, listing_id="other", source_url="https://example.org/listing/123")]
+    payload = {"format":"json", "data":json.dumps(rows), "publish":True, "confirm_rights":True}
+    assert (await client.post(BULK+"/import", headers=HEADERS, json=payload)).status_code == 422
+    assert await db_session.scalar(select(func.count(ExternalListing.id))) == 0
+    payload["data"] = json.dumps([VALID_ROW])
+    result = await client.post(BULK+"/import",headers=HEADERS,json=payload)
+    assert result.json()["created"] == 1
+    existing = (await client.get(ROOT,headers=HEADERS)).json()["items"][0]
+    manual = {k:v for k,v in existing.items() if k not in ("id","source_key","manager_id")}
+    manual["rights_confirmed"] = False
+    assert (await client.put(ROOT+"/"+existing["id"],headers=HEADERS,json=manual)).status_code == 422
+    manual["rights_confirmed"] = True
+    manual["source_url"] = "https://www.olx.in/item/example-test"
+    assert (await client.put(ROOT+"/"+existing["id"],headers=HEADERS,json=manual)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_csv_direct_publish_without_source_or_individual_review(client, db_session, monkeypatch):
+    await identity(db_session, monkeypatch)
+    payload = {"format":"csv", "data":"locality,configuration,monthly_rent_inr\nKothapeta,1 BHK,5500\nMasapeta,2 BHK,7500\n",
+               "publish":True, "confirm_rights":True}
+    # No preview or individual edits are needed.
+    out = await client.post(BULK+"/import",headers=HEADERS,json=payload)
+    assert out.status_code == 200, out.text
+    assert out.json()["published"] == 2
+    assert all(row["source_platform"]=="Admin collected" for row in (await client.get(PUBLIC)).json()["items"])

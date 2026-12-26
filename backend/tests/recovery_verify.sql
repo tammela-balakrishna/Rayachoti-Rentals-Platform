@@ -2,7 +2,7 @@
 DO $$
 BEGIN
   IF (SELECT array_agg(version_num::text ORDER BY version_num) FROM public.alembic_version)
-     IS DISTINCT FROM ARRAY['20261226_0022']::text[] THEN
+     IS DISTINCT FROM ARRAY['20261226_0023']::text[] THEN
     RAISE EXCEPTION 'Unexpected migration revision';
   END IF;
   IF NOT EXISTS (
@@ -60,4 +60,11 @@ BEGIN
   ) THEN RAISE EXCEPTION 'Phase 2 tables must be private'; END IF;
   IF NOT EXISTS (SELECT 1 FROM external_listings WHERE source_key='synthetic-recovery-reference' AND monthly_rent_inr=7200 AND NOT published AND deposit_inr IS NULL)
   THEN RAISE EXCEPTION 'External reference draft missing after recovery'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM external_listings WHERE source_key='synthetic-published-reference' AND published AND rights_confirmed AND source_url IS NULL)
+  THEN RAISE EXCEPTION 'Published unverified reference missing after recovery'; END IF;
+  BEGIN
+    UPDATE external_listings SET rights_confirmed=false WHERE source_key='synthetic-published-reference';
+    RAISE EXCEPTION 'Published reference without permission accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
 END; $$;
