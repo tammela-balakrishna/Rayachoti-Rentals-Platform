@@ -35,15 +35,16 @@ export default function ComparePage() {
   const current=result?.key===key && result.revision===revision ? result : null;
   const items=current?.items;
   const props=items?.flatMap(entry=>entry.property?[entry.property]:[])??[];
-  const minCost=props.length>1?Math.min(...props.map(p=>p.rent_amount+p.security_deposit)):null;
+  const costs=props.flatMap(p=>p.security_deposit===null?[]:[p.rent_amount+p.security_deposit]);
+  const minCost=costs.length>1?Math.min(...costs):null;
   const yes=tr("Yes","ఉంది"),no=tr("No","లేదు"),unknown=tr("Not specified","తెలియదు");
-  const furnish=(p:PropertySummary)=>lang==="en"?p.furnishing:({"Unfurnished":"ఖాళీ ఇల్లు","Semi-Furnished":"కొంత ఫర్నిచర్","Fully Furnished":"పూర్తి ఫర్నిచర్"}[p.furnishing]);
-  const target=(p:PropertySummary)=>lang==="en"?p.target_tenant:({Any:"ఎవరైనా",Family:"కుటుంబం",Bachelors:"అవివాహితులు",Students:"విద్యార్థులు"}[p.target_tenant]);
+  const furnish=(p:PropertySummary)=>p.furnishing===null?unknown:lang==="en"?p.furnishing:({"Unfurnished":"ఖాళీ ఇల్లు","Semi-Furnished":"కొంత ఫర్నిచర్","Fully Furnished":"పూర్తి ఫర్నిచర్"}[p.furnishing]);
+  const target=(p:PropertySummary)=>p.target_tenant===null?unknown:lang==="en"?p.target_tenant:({Any:"ఎవరైనా",Family:"కుటుంబం",Bachelors:"అవివాహితులు",Students:"విద్యార్థులు"}[p.target_tenant]);
   const rows:{label:string;value:(p:PropertySummary)=>ReactNode}[]=[
     {label:tr("Availability","అందుబాటు"),value:p=><AvailabilityLabel property={p}/>},
     {label:tr("Monthly rent","నెల అద్దె"),value:p=><strong className="text-emerald-800">{formatINR(p.rent_amount)}</strong>},
-    {label:tr("Security deposit","డిపాజిట్"),value:p=>formatINR(p.security_deposit)},
-    {label:tr("First month + deposit","మొదటి నెల అద్దె + డిపాజిట్"),value:p=><div className="font-bold">{formatINR(p.rent_amount+p.security_deposit)}{minCost===p.rent_amount+p.security_deposit&&<span className="mt-1 block text-xs font-semibold text-emerald-700">{tr("Lowest among selected","ఎంచుకున్న వాటిలో తక్కువ")}</span>}</div>},
+    {label:tr("Security deposit","డిపాజిట్"),value:p=>p.security_deposit===null?unknown:formatINR(p.security_deposit)},
+    {label:tr("First month + deposit","మొదటి నెల అద్దె + డిపాజిట్"),value:p=>p.security_deposit===null?unknown:<div className="font-bold">{formatINR(p.rent_amount+p.security_deposit)}{minCost===p.rent_amount+p.security_deposit&&<span className="mt-1 block text-xs font-semibold text-emerald-700">{tr("Lowest among selected","ఎంచుకున్న వాటిలో తక్కువ")}</span>}</div>},
     {label:tr("Property type","ఆస్తి రకం"),value:p=>rentalTypeLabel(p.bhk_type,lang)},
     {label:tr("Locality","ప్రాంతం"),value:p=>p.neighborhood},
     {label:tr("Landmark","గుర్తింపు స్థలం"),value:p=>p.landmark||unknown},
@@ -82,3 +83,4 @@ export default function ComparePage() {
     </>}
   </section>;
 }
+

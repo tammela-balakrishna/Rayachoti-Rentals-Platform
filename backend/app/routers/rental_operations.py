@@ -252,6 +252,7 @@ def tenancy_view(row):
 async def create_tenancy(data:TenancyInput,user:User=Depends(owner),db:AsyncSession=Depends(get_db)):
     lead=await one(db,RentalLead,data.lead_id,RentalLead.property_id.in_(select(Property.id).where(Property.owner_id==user.id)))
     prop=await property_for_owner(db,lead.property_id,user,lock=True)
+    if not prop.full_address: raise HTTPException(422,"Confirm the property address before proposing a tenancy.")
     if data.start_date<local_date(utc_now()) or (data.end_date and data.end_date<data.start_date): raise HTTPException(422,"Invalid tenancy dates.")
     existing=await db.scalar(select(Tenancy.id).where(Tenancy.property_id==prop.id,Tenancy.status.in_(["active","pending"])).limit(1))
     if existing: conflict("Resolve the existing tenancy first.")
@@ -280,6 +281,7 @@ async def tenancy_action(ident:UUID,data:TenancyAction,user:User=Depends(partici
     action=data.action
     if action=="accept" and user.role==UserRole.TENANT and row.status=="pending":
         if prop.owner_id!=row.owner_id or not prop.is_active or prop.rental_status!="available": conflict("Listing is no longer available.")
+        if not prop.full_address: conflict("Confirm the property address before accepting a tenancy.")
         if await db.scalar(select(Tenancy.id).where(Tenancy.property_id==prop.id,Tenancy.status=="active")): conflict("Property already has an active tenancy.")
         row.status="active";row.tenant_confirmed_at=utc_now()
         row.agreement_snapshot=await agreement_facts(db,row,prop)

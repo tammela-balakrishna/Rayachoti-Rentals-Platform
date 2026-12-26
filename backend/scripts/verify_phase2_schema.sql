@@ -4,7 +4,7 @@ BEGIN READ ONLY;
 SET LOCAL statement_timeout = '10s';
 SELECT CASE WHEN
     (SELECT array_agg(version_num::text ORDER BY version_num)
-     FROM public.alembic_version) = ARRAY['20261226_0024']::text[]
+     FROM public.alembic_version) = ARRAY['20261226_0025']::text[]
     AND (SELECT count(*) FROM pg_catalog.pg_class c
          JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
          WHERE n.nspname = 'public' AND c.relkind = 'r'
@@ -39,5 +39,6 @@ SELECT CASE WHEN
            AND c.relrowsecurity AND NOT has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE')
            AND NOT has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE')
            AND NOT has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE')) = 2
+    AND (SELECT count(*) FROM pg_attribute WHERE attrelid='public.properties'::regclass AND attname IN ('security_deposit','target_tenant','furnishing','full_address') AND NOT attnotnull AND NOT attisdropped) = 4
     THEN 'verified'  ELSE 'not_verified' END;
 COMMIT;

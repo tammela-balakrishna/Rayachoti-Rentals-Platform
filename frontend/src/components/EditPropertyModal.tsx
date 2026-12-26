@@ -61,13 +61,13 @@ export function EditPropertyModal({
   const [bhkType, setBhkType] = useState<BHKType>(property.bhk_type);
   const [rentAmount, setRentAmount] = useState(String(property.rent_amount));
   const [securityDeposit, setSecurityDeposit] = useState(
-    String(property.security_deposit)
+    property.security_deposit===null?"":String(property.security_deposit)
   );
-  const [targetTenant, setTargetTenant] = useState<TargetTenant>(
-    property.target_tenant
+  const [targetTenant, setTargetTenant] = useState<TargetTenant | "">(
+    property.target_tenant??""
   );
-  const [furnishing, setFurnishing] = useState<FurnishingType>(
-    property.furnishing
+  const [furnishing, setFurnishing] = useState<FurnishingType | "">(
+    property.furnishing??""
   );
   const [landmark, setLandmark] = useState(property.landmark || "");
   const [fullAddress, setFullAddress] = useState(property.full_address || "");
@@ -173,11 +173,11 @@ export function EditPropertyModal({
             neighborhood,
             bhk_type: bhkType,
             rent_amount: Number(rentAmount),
-            security_deposit: Number(securityDeposit),
-            target_tenant: targetTenant,
-            furnishing,
+            ...(securityDeposit!==""?{security_deposit:Number(securityDeposit)}:{}),
+            ...(targetTenant?{target_tenant:targetTenant}:{}),
+            ...(furnishing?{furnishing}:{}),
             landmark: landmark.trim() || null,
-            full_address: fullAddress.trim(),
+            ...(fullAddress.trim()?{full_address:fullAddress.trim()}:{}),
             ...(mapChanged?{latitude:mapPoint?.lat??null,longitude:mapPoint?.lon??null}:{}),
             description: description.trim() || null,
             amenities,
@@ -297,6 +297,7 @@ export function EditPropertyModal({
                   }
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
                 >
+                  {property.furnishing===null&&<option value="">Not specified</option>}
                   {FURNISHING_OPTIONS.map((f) => (
                     <option key={f} value={f}>
                       {f}
@@ -326,7 +327,7 @@ export function EditPropertyModal({
                 </label>
                 <input
                   type="number"
-                  required
+                  required={property.security_deposit!==null}
                   min={0}
                   value={securityDeposit}
                   onChange={(e) => setSecurityDeposit(e.target.value)}
@@ -344,6 +345,7 @@ export function EditPropertyModal({
                   }
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
                 >
+                  {property.target_tenant===null&&<option value="">Not specified</option>}
                   {TARGET_TENANT_OPTIONS.map((tt) => (
                     <option key={tt} value={tt}>
                       {tt}
@@ -372,7 +374,7 @@ export function EditPropertyModal({
                 </label>
                 <input
                   type="text"
-                  required
+                  required={property.full_address!==null}
                   minLength={5}
                   value={fullAddress}
                   onChange={(e) => setFullAddress(e.target.value)}
@@ -599,3 +601,4 @@ export function EditPropertyModal({
     </ResponsiveDialog>
   );
 }
+

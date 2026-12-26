@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
-from app.models.property import Property, PlanTier
+from app.models.property import Property, PlanTier, TargetTenant, FurnishingType
 from app.models.property_import import PropertyImportBatch, PropertyImportKey
 from app.models.user import User, UserRole
 from app.models.admin_audit import AdminAuditEvent
@@ -34,6 +34,11 @@ LIMIT = 100
 
 class NativeCreate(PropertyCreate):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    # Unknown facts must be stored as NULL, rather than invented defaults.
+    security_deposit: int | None = Field(default=None, ge=0, le=2000000)
+    target_tenant: TargetTenant | None = None
+    furnishing: FurnishingType | None = None
+    full_address: str | None = Field(default=None, min_length=5, max_length=1000)
 
 class NativeUpdate(PropertyUpdate):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
@@ -99,7 +104,7 @@ def parse_rows(data):
 
 def fingerprint(owner_id, row):
     def norm(x):
-        return " ".join(x.casefold().split())
+        return " ".join((x or "").casefold().split())
     return hashlib.sha256(json.dumps([str(owner_id), norm(row.title), norm(row.neighborhood), norm(row.full_address), row.bhk_type.value], ensure_ascii=False).encode()).hexdigest()
 
 def test_data(row):
@@ -179,8 +184,10 @@ async def import_properties(data: ImportRequest, actor: User = Depends(admin), d
         raise HTTPException(422,"Confirm ownership or authority, actual photos and availability before publishing.")
     owner=await get_owner(db,actor,data.owner_id)
     rows=parse_rows(data)
-    if data.publish and (not owner.phone or any(test_data(r) for r in rows)):
-        raise HTTPException(422,"Publishing requires a real owner contact and non-test properties.")
+    if data.publish and not owner.phone:
+        raise HTTPException(422,"Add the managing owner’s real contact phone before publishing.")
+    if data.publish and any(test_data(r) for r in rows):
+        raise HTTPException(422,"[TEST] listings stay private. Use the original real property title and null for unknown details.")
     # Resolve media before taking the owner lock. Bound remote work per request.
     if sum(len(r.images) for r in rows)>30:
         raise HTTPException(422,"At most 30 uploaded photos per import; split the batch.")

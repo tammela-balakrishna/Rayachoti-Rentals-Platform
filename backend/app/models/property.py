@@ -112,26 +112,26 @@ class Property(TimestampMixin, Base):
     title: Mapped[str] = mapped_column(String(180), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     rent_amount: Mapped[int] = mapped_column(Integer, nullable=False)
-    security_deposit: Mapped[int] = mapped_column(Integer, nullable=False)
+    security_deposit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     bhk_type: Mapped[BHKType] = mapped_column(
         pg_enum(BHKType, "bhk_type_enum"),
         nullable=False,
     )
-    target_tenant: Mapped[TargetTenant] = mapped_column(
+    target_tenant: Mapped[TargetTenant | None] = mapped_column(
         pg_enum(TargetTenant, "target_tenant_enum"),
         default=TargetTenant.ANY,
         server_default=TargetTenant.ANY.value,
-        nullable=False,
+        nullable=True,
     )
-    furnishing: Mapped[FurnishingType] = mapped_column(
+    furnishing: Mapped[FurnishingType | None] = mapped_column(
         pg_enum(FurnishingType, "furnishing_enum"),
         default=FurnishingType.UNFURNISHED,
         server_default=FurnishingType.UNFURNISHED.value,
-        nullable=False,
+        nullable=True,
     )
     neighborhood: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
     landmark: Mapped[str | None] = mapped_column(String(160), nullable=True)
-    full_address: Mapped[str] = mapped_column(Text, nullable=False)
+    full_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     images: Mapped[list[str]] = mapped_column(
@@ -202,3 +202,4 @@ class Property(TimestampMixin, Base):
         back_populates="property",
         cascade="all, delete-orphan",
     )
+

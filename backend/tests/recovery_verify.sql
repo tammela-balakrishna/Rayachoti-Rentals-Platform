@@ -2,8 +2,11 @@
 DO $$
 BEGIN
   IF (SELECT array_agg(version_num::text ORDER BY version_num) FROM public.alembic_version)
-     IS DISTINCT FROM ARRAY['20261226_0024']::text[] THEN
+     IS DISTINCT FROM ARRAY['20261226_0025']::text[] THEN
     RAISE EXCEPTION 'Unexpected migration revision';
+  END IF;
+  IF (SELECT count(*) FROM pg_attribute WHERE attrelid='public.properties'::regclass AND attname IN ('security_deposit','target_tenant','furnishing','full_address') AND NOT attnotnull AND NOT attisdropped) <> 4 THEN
+    RAISE EXCEPTION 'Unknown property detail columns must accept NULL';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM users u

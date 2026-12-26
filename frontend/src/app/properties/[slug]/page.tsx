@@ -47,7 +47,7 @@ export async function generateMetadata({
     title: `${property.title} — ${formatINR(property.rent_amount)}/mo`,
     alternates:{canonical:"/properties/"+encodeURIComponent(property.slug)},
     openGraph:{title:property.title,description:`${property.bhk_type} · ${property.neighborhood} · ${formatINR(property.rent_amount)}/month`,images:property.images.filter(url=>/^https:\/\/res\.cloudinary\.com\//.test(url)).slice(0,1)},
-    description: `${property.bhk_type} for rent in ${property.neighborhood}, Rayachoti. Deposit ${formatINR(property.security_deposit)}. Preferred: ${property.target_tenant}.`,
+    description: `${property.bhk_type} for rent in ${property.neighborhood}, Rayachoti. Deposit ${property.security_deposit===null?"not specified":formatINR(property.security_deposit)}. Preferred: ${property.target_tenant??"not specified"}.`,
   };
 }
 
@@ -184,7 +184,7 @@ export default async function PropertyDetailPage({
                   <LocalText en="Deposit" te="డిపాజిట్"/>
                 </p>
                 <p className="mt-1 break-words text-base sm:text-lg font-extrabold text-slate-900">
-                  {formatINR(property.security_deposit)}
+                  {property.security_deposit===null?<LocalText en="Contact owner" te="యజమానిని సంప్రదించండి"/>:formatINR(property.security_deposit)}
                 </p>
               </div>
               <div className="min-w-0 rounded-2xl border border-stone-100 bg-canvas p-3 sm:p-4">
@@ -192,7 +192,7 @@ export default async function PropertyDetailPage({
                   <Users className="h-3 w-3 text-brand-600" /> <LocalText en="Tenant" te="అద్దెదారు"/>
                 </p>
                 <p className="mt-1 text-sm font-bold text-slate-900">
-                  {property.target_tenant}
+                  {property.target_tenant??<LocalText en="Not specified" te="తెలియదు"/>}
                 </p>
               </div>
               <div className="min-w-0 rounded-2xl border border-stone-100 bg-canvas p-3 sm:p-4">
@@ -200,18 +200,18 @@ export default async function PropertyDetailPage({
                   <Layers className="h-3 w-3 text-brand-600" /> <LocalText en="Furnishing" te="ఫర్నిచర్"/>
                 </p>
                 <p className="mt-1 text-sm font-bold text-slate-900">
-                  {property.furnishing}
+                  {property.furnishing??<LocalText en="Not specified" te="తెలియదు"/>}
                 </p>
               </div>
             </div>
 
             <div className="mt-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
               <p className="text-xs font-semibold text-emerald-900"><LocalText en="Estimated initial rent + deposit" te="మొదటి నెల అద్దె + డిపాజిట్ అంచనా" /></p>
-              <p data-testid="owner-move-in-estimate" className="mt-1 text-xl font-extrabold text-emerald-950">{formatINR(property.rent_amount + property.security_deposit)}</p>
+              <p data-testid="owner-move-in-estimate" className="mt-1 text-xl font-extrabold text-emerald-950">{property.security_deposit===null?<LocalText en="Not specified" te="తెలియదు"/>:formatINR(property.rent_amount + property.security_deposit)}</p>
               <p className="mt-1 text-xs text-emerald-800"><LocalText en="Includes one month of rent and the stated deposit only. Confirm any additional charges with the owner." te="ఒక నెల అద్దె, పేర్కొన్న డిపాజిట్ మాత్రమే. ఇతర ఛార్జీలను యజమానితో నిర్ధారించుకోండి." /></p>
             </div>
 
-            <details className="mt-4 rounded-xl border p-3"><summary className="min-h-11 cursor-pointer font-semibold text-brand-900"><LocalText en="Estimate your total rental costs" te="మొత్తం అద్దె ఖర్చు అంచనా"/></summary><RentalAffordability rent={property.rent_amount} deposit={property.security_deposit}/></details>
+            <details className="mt-4 rounded-xl border p-3"><summary className="min-h-11 cursor-pointer font-semibold text-brand-900"><LocalText en="Estimate your total rental costs" te="మొత్తం అద్దె ఖర్చు అంచనా"/></summary>{property.security_deposit===null?<p><LocalText en="Confirm the deposit with the owner before estimating total costs." te="మొత్తం ఖర్చు అంచనా ముందు డిపాజిట్‌ను నిర్ధారించండి."/></p>:<RentalAffordability rent={property.rent_amount} deposit={property.security_deposit}/>}</details>
 
             {property.description && (
               <div className="mt-7 border-t border-stone-100 pt-6">

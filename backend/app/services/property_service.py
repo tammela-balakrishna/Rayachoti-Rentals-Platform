@@ -7,7 +7,7 @@ import urllib.parse
 import uuid
 
 from fastapi import HTTPException, status
-from sqlalchemy import String, and_, case, cast, func, or_, select
+from sqlalchemy import String, and_, case, cast, func, null, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -159,11 +159,11 @@ async def create_property(
         rent_amount=payload.rent_amount,
         security_deposit=payload.security_deposit,
         bhk_type=payload.bhk_type,
-        target_tenant=payload.target_tenant,
-        furnishing=payload.furnishing,
+        target_tenant=payload.target_tenant if payload.target_tenant is not None else null(),
+        furnishing=payload.furnishing if payload.furnishing is not None else null(),
         neighborhood=payload.neighborhood.strip(),
         landmark=payload.landmark.strip() if payload.landmark else None,
-        full_address=payload.full_address.strip(),
+        full_address=payload.full_address.strip() if payload.full_address else None,
         latitude=payload.latitude,
         longitude=payload.longitude,
         images=payload.images,
@@ -305,7 +305,7 @@ async def search_properties(
         "rent_desc": (Property.rent_amount.desc(), priority_expr.asc()),
         "newest": (Property.created_at.desc(),),
         "confirmed_recently": (Property.availability_confirmed_at.desc(),),
-        "move_in_asc": ((Property.rent_amount + Property.security_deposit).asc(), priority_expr.asc()),
+        "move_in_asc": ((Property.rent_amount + Property.security_deposit).asc().nulls_last(), priority_expr.asc()),
     }[sort_by]
 
     offset = (page - 1) * page_size

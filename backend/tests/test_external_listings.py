@@ -121,3 +121,30 @@ async def test_landlord_quota_failure_rolls_back_entire_batch(client,db_session,
     response=await client.post(ROOT+"/import",headers=HEADERS,json=request([row(1),row(2)],owner_id=str(owner.id),publish=True,confirm_availability=True))
     assert response.status_code==402,response.text
     assert await db_session.scalar(select(func.count(Property.id)))==0
+
+@pytest.mark.asyncio
+async def test_real_admin_import_unknown_details_are_not_defaults(client,db_session,monkeypatch):
+    actor=await identity(db_session,monkeypatch)
+    listing=dict(row(),title="Managed rental in Kothapeta",security_deposit=None,
+                 target_tenant=None,furnishing=None,full_address=None)
+    data=request([listing],publish=True,confirm_availability=True)
+    preview=await client.post(ROOT+"/preview",headers=HEADERS,json=data)
+    assert preview.status_code==200,preview.text
+    result=await client.post(ROOT+"/import",headers=HEADERS,json=data)
+    assert result.status_code==200,result.text
+    prop=await db_session.scalar(select(Property))
+    assert prop.owner_id==actor.id and prop.is_active and not prop.is_verified
+    assert prop.security_deposit is None and prop.full_address is None
+    assert prop.target_tenant is None and prop.furnishing is None
+    public=await search_properties(db_session)
+    assert public.total==1 and public.items[0].security_deposit is None
+    assert public.items[0].furnishing is None and public.items[0].target_tenant is None
+    assert (await search_properties(db_session,max_move_in=10000)).total==0
+    assert (await client.post(ROOT+"/import",headers=HEADERS,json=data)).json()["skipped"]==1
+
+
+def test_owner_create_still_requires_confirmed_deposit_and_address():
+    from app.schemas.property import PropertyCreate
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        PropertyCreate.model_validate(dict(row(),security_deposit=None,full_address=None))

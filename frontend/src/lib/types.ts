@@ -36,10 +36,10 @@ export interface PropertySummary {
   slug: string;
   title: string;
   rent_amount: number;
-  security_deposit: number;
+  security_deposit: number | null;
   bhk_type: BHKType;
-  target_tenant: TargetTenant;
-  furnishing: FurnishingType;
+  target_tenant: TargetTenant | null;
+  furnishing: FurnishingType | null;
   neighborhood: string;
   landmark: string | null;
   images: string[];
@@ -65,7 +65,7 @@ export interface PublicPropertyDetail extends PropertySummary {
 }
 
 export interface PropertyDetail extends PublicPropertyDetail {
-  full_address: string;
+  full_address: string | null;
   latitude: number | null;
   longitude: number | null;
   updated_at: string;
@@ -138,3 +138,4 @@ export interface AdminOverview {
   verified_properties: number;
   pending_verifications: number;
 }
+

@@ -98,7 +98,7 @@ def public_card(prop):
     return {"id": str(prop.id), "slug": prop.slug, "title": prop.title,
             "rent_amount": prop.rent_amount, "security_deposit": prop.security_deposit,
             "bhk_type": prop.bhk_type.value, "neighborhood": prop.neighborhood,
-            "furnishing": prop.furnishing.value, "is_verified": prop.is_verified,
+            "furnishing": prop.furnishing.value if prop.furnishing else None, "is_verified": prop.is_verified,
             "available_from": prop.available_from.isoformat() if prop.available_from else None}
 
 
@@ -161,3 +161,4 @@ async def answer_chat(db, payload: ChatInput, use_ai: bool, reserve_ai=None):
         "answer":tr("Here are matching rentals from the current database. Check the listing and confirm availability with the owner.",
          "ప్రస్తుత డేటాబేస్‌లో సరిపోయే ఆస్తులు ఇవి. ఆస్తి వివరాలు చూసి యజమానితో లభ్యతను నిర్ధారించండి."),
         "listings":cards[:4]}
+

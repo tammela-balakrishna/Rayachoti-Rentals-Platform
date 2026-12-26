@@ -9,8 +9,8 @@ import { formatINR, RAYACHOTI_NEIGHBORHOODS } from "@/lib/rayachoti";
 
 type Filters = Record<string, string | number | boolean | string[]>;
 type Rental = {
-  id: string; slug: string; title: string; rent_amount: number; security_deposit: number;
-  bhk_type: string; neighborhood: string; furnishing: string; is_verified: boolean; available_from: string | null;
+  id: string; slug: string; title: string; rent_amount: number; security_deposit: number | null;
+  bhk_type: string; neighborhood: string; furnishing: string | null; is_verified: boolean; available_from: string | null;
 };
 type Answer = {
   kind: "search" | "help" | "clarify"; source: "gemini" | "retrieval";
@@ -134,9 +134,9 @@ export function RentalChat({compact=false,active=true,windowControls}: {compact?
           <p className="text-xs font-semibold text-slate-600">{turn.answer.total} {tr("matching listings","సరిపోయే ఆస్తులు")}</p>
           {turn.answer.listings.map(rental=><article key={rental.id} className="space-y-1.5 rounded-xl border bg-white p-3">
             <div className="flex flex-wrap items-start justify-between gap-1"><h3 className="min-w-0 break-words font-bold text-slate-900">{rental.title}</h3>{rental.is_verified&&<span className="flex items-center gap-1 text-xs font-semibold text-emerald-700"><ShieldCheck className="h-4 w-4"/>{tr("Verified","ధృవీకరించినది")}</span>}</div>
-            <p className="break-words text-sm text-slate-600">{rental.bhk_type} · {rental.neighborhood} · {rental.furnishing}</p>
+            <p className="break-words text-sm text-slate-600">{rental.bhk_type} · {rental.neighborhood} · {rental.furnishing??tr("Not specified","తెలియదు")}</p>
             <p className="font-bold text-emerald-900">{formatINR(rental.rent_amount)}<span className="text-xs font-normal"> / {tr("month","నెల")}</span></p>
-            <p className="text-xs text-slate-600">{tr("Deposit","డిపాజిట్")}: {formatINR(rental.security_deposit)}{rental.available_from?" · "+tr("Available from","లభ్యం")+": "+rental.available_from:""}</p>
+            <p className="text-xs text-slate-600">{tr("Deposit","డిపాజిట్")}: {rental.security_deposit===null?tr("Not specified","తెలియదు"):formatINR(rental.security_deposit)}{rental.available_from?" · "+tr("Available from","లభ్యం")+": "+rental.available_from:""}</p>
             <Link className={buttonClass} href={"/properties/"+encodeURIComponent(rental.slug)}>{tr("View rental","ఆస్తి చూడండి")}<ArrowUpRight className="h-4 w-4"/></Link>
           </article>)}
           <div className="flex flex-wrap gap-2"><Link className={buttonClass} href={searchLink(turn.answer.filters)}>{tr("Browse matching rentals","సరిపోయే ఆస్తులు చూడండి")}</Link>{turn.answer.total===0&&<Link className={buttonClass} href="/notifications">{tr("Set an alert","అలర్ట్ పెట్టండి")}</Link>}</div></>}
@@ -157,4 +157,5 @@ export function RentalChat({compact=false,active=true,windowControls}: {compact?
     </form>
   </section>;
 }
+
 

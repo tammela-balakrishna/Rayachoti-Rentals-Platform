@@ -73,7 +73,7 @@ async def passport_view(db,prop,passport):
         "verified_at":passport.verified_at if valid else None,
         "inspection_verified_at":latest if prop.is_verified else None,
         "rent_amount":prop.rent_amount,"security_deposit":prop.security_deposit,
-        "furnishing":prop.furnishing.value}
+        "furnishing":prop.furnishing.value if prop.furnishing else None}
 
 
 @router.get("/passport/{pid}")
@@ -200,3 +200,4 @@ async def listing_review(response:Response,scope:Literal["all","needs_review"]="
             "verified":r.is_verified,"confirmed_at":r.availability_confirmed_at,
             "expected_date":r.available_from,"confirmation_expires_at":r.availability_expires_at}
             for r in rows[:limit]],"has_more":len(rows)>limit}
+

@@ -89,10 +89,10 @@ class PropertySummary(BaseModel):
     slug: str
     title: str
     rent_amount: int
-    security_deposit: int
+    security_deposit: int | None
     bhk_type: BHKType
-    target_tenant: TargetTenant
-    furnishing: FurnishingType
+    target_tenant: TargetTenant | None
+    furnishing: FurnishingType | None
     neighborhood: str
     landmark: str | None
     images: list[str]
@@ -116,7 +116,7 @@ class PropertyDetailResponse(PropertySummary):
     """Full SSR property detail payload."""
 
     description: str | None
-    full_address: str
+    full_address: str | None
     latitude: float | None
     longitude: float | None
     updated_at: datetime
@@ -176,3 +176,4 @@ class RentalAvailabilityUpdate(BaseModel):
         if self.status == "upcoming" and self.available_from is None:
             raise ValueError("Expected availability date is required.")
         return self
+

@@ -77,7 +77,7 @@ class ListingMatch(BaseModel):
     title: str
     slug: str
     rent_amount: int
-    security_deposit: int
+    security_deposit: int | None
     neighborhood: str
     already_offered: bool
     offer_id: uuid.UUID | None = None
