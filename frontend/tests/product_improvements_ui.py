@@ -37,6 +37,7 @@ def check_calculator(page,width):
 
 def check_owner(page,width):
  login(page,"/dashboard","landlord")
+ page.get_by_role("navigation",name="Owner tools").get_by_role("button",name="Add property",exact=True).click()
  page.get_by_label("Property title",exact=True).fill("Reload-safe rental")
  page.get_by_label("Rental type",exact=True).select_option("2BHK")
  page.get_by_role("button",name="Continue",exact=True).click()
@@ -45,6 +46,8 @@ def check_owner(page,width):
  assert "PRIVATE-ADDRESS-TEST" not in page.evaluate("JSON.stringify(sessionStorage)")
  page.get_by_label("Private full address",exact=True).fill("")
  page.reload()
+ page.get_by_role("button",name="Resume unfinished property",exact=True).click()
+ expect(page.get_by_label("Private full address",exact=True)).to_be_visible()
  expect(page.get_by_label("Property title",exact=True)).to_have_value("Reload-safe rental")
  expect(page.get_by_label("Private full address",exact=True)).to_have_value("")
  expect(page.get_by_text("Draft restored.",exact=False)).to_be_visible()
@@ -81,3 +84,4 @@ if __name__=="__main__":
   sitemap=ctx.request.get(BASE+"/sitemap.xml");assert sitemap.ok and "/rentals/rayachoti/masapeta" in sitemap.text() and "/dashboard" not in sitemap.text()
   passed+=1;ctx.close();browser.close()
  print(f"PRODUCT IMPROVEMENTS UI RESULTS {passed} passed 0 failed",flush=True)
+
