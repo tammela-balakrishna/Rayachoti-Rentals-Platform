@@ -1,4 +1,5 @@
 """Admin-managed references, kept outside verified rental stock and booking workflows."""
+import asyncio
 import json
 import re
 import uuid
@@ -6,9 +7,9 @@ from pathlib import Path
 from urllib.parse import urlsplit, unquote
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +20,7 @@ from app.models.external_listing import ExternalListing
 from app.models.admin_audit import AdminAuditEvent
 from app.models.user import User, UserRole
 from app.services.cloudinary_service import verify_upload
+from app.services.external_bulk_import import BulkRequest, parse_rows, normalize, fingerprint, source_key
 from app.utils.deps import require_roles
 
 router = APIRouter(tags=["Externally sourced rentals"])
@@ -75,7 +77,7 @@ def audit(db, user, row_id, action):
                            target_id=row_id, action=action, fields=[]))
 
 
-async def validated_image(url, user):
+def image_public_id(url, user):
     if not url:
         return None
     parts = urlsplit(url)
@@ -89,7 +91,14 @@ async def validated_image(url, user):
     expected_prefix = f"{settings.CLOUDINARY_FOLDER}/{user.id}/image/"
     if not re.fullmatch(re.escape(expected_prefix) + r"[a-f0-9]{32}", match.group(1)):
         raise HTTPException(422, "Invalid image ownership.")
-    result = await verify_upload(user.id, match.group(1), "image")
+    return match.group(1)
+
+
+async def validated_image(url, user):
+    public_id = image_public_id(url, user)
+    if not public_id:
+        return None
+    result = await verify_upload(user.id, public_id, "image")
     return result["secure_url"]
 
 
@@ -102,9 +111,12 @@ async def public_list(db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/admin/external-listings")
-async def admin_list(user: User = Depends(admin), db: AsyncSession = Depends(get_db)):
-    rows = (await db.scalars(select(ExternalListing).order_by(ExternalListing.created_at, ExternalListing.id).limit(200))).all()
-    return {"items": [view(row, True) for row in rows]}
+async def admin_list(user: User = Depends(admin), db: AsyncSession = Depends(get_db),
+                     offset: int = Query(0, ge=0), limit: int = Query(200, ge=1, le=200)):
+    rows = (await db.scalars(select(ExternalListing).order_by(ExternalListing.created_at.desc(), ExternalListing.id.desc())
+                            .offset(offset).limit(limit))).all()
+    total = await db.scalar(select(func.count(ExternalListing.id)))
+    return {"items": [view(row, True) for row in rows], "total": total}
 
 
 @router.post("/admin/external-listings/import")
@@ -124,6 +136,129 @@ async def import_seed(user: User = Depends(admin), db: AsyncSession = Depends(ge
             count += 1
     await db.commit()
     return {"created": count, "skipped": len(data)-count}
+
+
+BULK_AUDIT = "external_bulk_import"
+
+
+async def prepare_bulk(payload, user, db):
+    try:
+        raw = parse_rows(payload)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    if any(not 1 <= index <= len(raw) or len(url) > 1000 for index, url in payload.images.items()):
+        raise HTTPException(422, "Invalid photo row or URL.")
+    rows, ignored = [], set()
+    for index, item in enumerate(raw, 1):
+        row = {"row": index, "status": "invalid", "errors": [], "data": None}
+        try:
+            fields, external_id, extras = normalize(item)
+            ignored.update(extras)
+            if index in payload.images:
+                fields["representative_image_url"] = payload.images[index]
+            fields = ListingInput.model_validate(fields).model_dump()
+            image_public_id(fields["representative_image_url"], user)
+            key = source_key(fields, external_id)
+            row.update(status="valid", data=fields, key=key)
+        except ValidationError as exc:
+            row["errors"] = [f"{'.'.join(map(str, e['loc'])) or 'listing'}: {e['msg']}" for e in exc.errors(include_input=False, include_url=False)]
+        except (ValueError, HTTPException) as exc:
+            row["errors"] = [str(exc.detail) if isinstance(exc, HTTPException) else str(exc)]
+        rows.append(row)
+    valid = [row for row in rows if row["status"] == "valid"]
+    if valid:
+        keys = {row["key"] for row in valid}
+        urls = {row["data"]["source_url"] for row in valid if row["data"]["source_url"]}
+        localities = {row["data"]["locality"].lower() for row in valid}
+        # Match legacy/manual duplicates too, without touching existing records.
+        existing = (await db.scalars(select(ExternalListing).where(or_(
+            ExternalListing.source_key.in_(keys),
+            ExternalListing.source_url.in_(urls),
+            func.lower(ExternalListing.locality).in_(localities),
+        )))).all()
+        seen_keys = {r.source_key for r in existing}
+        seen_urls = {r.source_url for r in existing if r.source_url}
+        seen_fields = {fingerprint(view(r)) for r in existing}
+        for row in valid:
+            fields = row["data"]
+            url = fields["source_url"]
+            fp = fingerprint(fields)
+            if row["key"] in seen_keys or (url and url in seen_urls) or (not url and fp in seen_fields):
+                row.update(status="duplicate", errors=["Existing or repeated listing; it will not be overwritten."])
+            else:
+                seen_keys.add(row["key"])
+                if url:
+                    seen_urls.add(url)
+                seen_fields.add(fp)
+    return rows, sorted(ignored)
+
+
+def bulk_result(rows, ignored):
+    return {
+        "rows": [{k: v for k, v in row.items() if k != "key"} for row in rows],
+        "valid": sum(row["status"] == "valid" for row in rows),
+        "invalid": sum(row["status"] == "invalid" for row in rows),
+        "duplicates": sum(row["status"] == "duplicate" for row in rows),
+        "ignored_columns": ignored,
+    }
+
+
+@router.post("/admin/external-listings/bulk/preview")
+async def bulk_preview(payload: BulkRequest, user: User = Depends(admin), db: AsyncSession = Depends(get_db)):
+    rows, ignored = await prepare_bulk(payload, user, db)
+    return bulk_result(rows, ignored)
+
+
+@router.post("/admin/external-listings/bulk/import")
+async def bulk_import(payload: BulkRequest, user: User = Depends(admin), db: AsyncSession = Depends(get_db)):
+    rows, ignored = await prepare_bulk(payload, user, db)
+    report = bulk_result(rows, ignored)
+    # All-or-nothing for validation errors; duplicate rows are safely skipped.
+    if report["invalid"]:
+        raise HTTPException(422, "Correct all invalid rows before importing.")
+    valid = [row for row in rows if row["status"] == "valid"]
+    images = {row["data"]["representative_image_url"] for row in valid if row["data"]["representative_image_url"]}
+    if len(images) > 15:
+        raise HTTPException(422, "Use at most 15 different uploaded images per batch.")
+    semaphore = asyncio.Semaphore(5)
+
+    async def verify(url):
+        async with semaphore:
+            return url, await validated_image(url, user)
+
+    try:
+        verified = dict(await asyncio.wait_for(asyncio.gather(*(verify(url) for url in images)), timeout=12))
+    except HTTPException as exc:
+        raise HTTPException(422, "An uploaded image could not be verified. Check the photo fields.") from exc
+    except Exception as exc:
+        raise HTTPException(503, "Photo verification is temporarily unavailable. No listings were imported.") from exc
+    factory = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+    count = 0
+    for row in valid:
+        fields = dict(row["data"])
+        if fields["representative_image_url"]:
+            fields["representative_image_url"] = verified[fields["representative_image_url"]]
+        ident = uuid.uuid4()
+        stmt = factory(ExternalListing).values(id=ident, manager_id=user.id, source_key=row["key"], **fields)
+        result = await db.execute(stmt.on_conflict_do_nothing(index_elements=["source_key"]).returning(ExternalListing.id))
+        if result.scalar_one_or_none():
+            audit(db, user, ident, "external_listing_imported")
+            count += 1
+    skipped = len(rows) - count
+    batch_id = uuid.uuid4()
+    db.add(AdminAuditEvent(actor_id=user.id, actor_role=user.role.value, target_id=batch_id,
+                           action=BULK_AUDIT, fields=[str(len(rows)), str(count), str(skipped)]))
+    await db.commit()
+    return {"batch_id": batch_id, "created": count, "skipped": skipped}
+
+
+@router.get("/admin/external-listings/bulk/history")
+async def bulk_history(user: User = Depends(admin), db: AsyncSession = Depends(get_db)):
+    events = (await db.scalars(select(AdminAuditEvent).where(AdminAuditEvent.action == BULK_AUDIT)
+                              .order_by(AdminAuditEvent.created_at.desc(), AdminAuditEvent.id.desc()).limit(50))).all()
+    return {"items": [{"batch_id": e.target_id, "created_at": e.created_at, "actor_id": e.actor_id,
+                       "total": int(e.fields[0]), "created": int(e.fields[1]), "skipped": int(e.fields[2])}
+                      for e in events]}
 
 
 @router.post("/admin/external-listings", status_code=201)
